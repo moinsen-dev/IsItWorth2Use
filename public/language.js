@@ -31,6 +31,7 @@ export function localStatus(value) {
 }
 
 const english = {
+  'Diese Archiventscheidung ist nicht mehr aktuell.': 'This archive decision is no longer current.',
   'Test läuft': 'Tests running',
   'KI wertet aus': 'AI review in progress',
   Abgeschlossen: 'Completed',

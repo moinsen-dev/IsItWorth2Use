@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from './store.js';
-import { githubUpdates } from './github.js';
+import { githubUpdates, inspectArchiveChanges } from './github.js';
 import { evaluate } from './evaluate.js';
 import { readKajuto } from './kajuto.js';
 import { availability } from './assess.js';
@@ -14,11 +14,13 @@ const home = resolve(process.env.LAB_HOME || resolve(root, '.labor'));
 const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
 const store = openStore(home);
 const refresh = githubUpdates(store.library);
+const refreshArchive = githubUpdates(store.library, inspectArchiveChanges, true);
 const assets = new Map([
   ['/', ['public/index.html', 'text/html']],
   ['/app.js', ['public/app.js', 'text/javascript']],
   ['/lifecycle.js', ['public/lifecycle.js', 'text/javascript']],
   ['/language.js', ['public/language.js', 'text/javascript']],
+  ['/revisit.js', ['public/revisit.js', 'text/javascript']],
   ['/common.js', ['public/common.js', 'text/javascript']],
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
   ['/style.css', ['public/style.css', 'text/css']],
@@ -96,6 +98,8 @@ const server = http.createServer(async (req, res) => {
     const [, api, collection, id, action] = parts;
     if (api === 'api' && /^[a-f0-9-]{36}$/.test(id)) {
       if (collection === 'repositories' && parts.length === 5 && req.method === 'POST') {
+        if (action === 'archive-updates')
+          return json(await refreshArchive(id, (await body(req))?.force === true));
         if (action === 'storage') {
           await body(req);
           const p = await store.archive.preview(id);
@@ -154,7 +158,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PUT' && path === '/api/profile') return json(store.setProfile(await body(req)));
     if (req.method === 'POST' && path === '/api/runs') {
       const data = await body(req);
-      const job = store.start(data?.url, data?.locale);
+      const job = store.start(data?.url, data?.locale, data?.decisionId);
       void evaluate(store, home, job).catch((e) =>
         console.error('Speichern der Probe fehlgeschlagen:', e.message),
       );

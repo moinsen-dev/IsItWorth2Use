@@ -1,3 +1,4 @@
+import { archiveEvidence } from './relevance.js';
 const freshMs = 15 * 60_000;
 const retryMs = 60_000;
 const apiRoot = 'https://api.github.com';
@@ -30,6 +31,28 @@ function cleanRelease(item, repoUrl) {
   };
 }
 
+async function releasesSince(first, releasePage, since, repoUrl) {
+  let page = 1,
+    batch = first;
+  const releases = [];
+  // Publication dates can differ from tag creation order. Do not stop at the first old release.
+  while (true) {
+    releases.push(
+      ...batch.data.filter((r) => !r.draft && r.published_at).map((r) => cleanRelease(r, repoUrl)),
+    );
+    if (!since || !batch.more || page === 3) break;
+    batch = await releasePage(++page);
+  }
+  releases.sort((a, b) => b.published.localeCompare(a.published));
+  const recent = since ? releases.filter((r) => Date.parse(r.published) > Date.parse(since)) : [];
+  return {
+    releases: recent.slice(0, 10),
+    releaseCount: recent.length,
+    releasesPartial: Boolean(since && batch.more),
+    latestRelease: releases[0] || null,
+  };
+}
+
 export async function inspectGithub(repo, get = github) {
   const path = '/repos/' + new URL(repo.url).pathname.slice(1);
   const { data: meta } = await get(path);
@@ -42,19 +65,7 @@ export async function inspectGithub(repo, get = github) {
   ]);
   const head = headResult.data[0]?.sha;
   if (!/^[a-f0-9]{40}$/i.test(head)) throw new Error('GitHub lieferte keinen gültigen Commit.');
-  let page = 1,
-    batch = first;
-  const releases = [];
-  // Publication dates can differ from tag creation order. Do not stop at the first old release.
-  while (true) {
-    releases.push(
-      ...batch.data.filter((r) => !r.draft && r.published_at).map((r) => cleanRelease(r, repo.url)),
-    );
-    if (!baseline || !batch.more || page === 3) break;
-    batch = await releasePage(++page);
-  }
-  releases.sort((a, b) => b.published.localeCompare(a.published));
-  const recent = since ? releases.filter((r) => Date.parse(r.published) > Date.parse(since)) : [];
+  const releaseInfo = await releasesSince(first, releasePage, since, repo.url);
   let comparison = null;
   if (baseline) {
     const url = repo.url + '/compare/' + baseline.sha + '...' + head;
@@ -102,30 +113,69 @@ export async function inspectGithub(repo, get = github) {
     branch: meta.default_branch,
     head,
     comparison,
-    releases: recent.slice(0, 10),
-    releaseCount: recent.length,
-    releasesPartial: Boolean(baseline && batch.more),
-    latestRelease: releases[0] || null,
+    ...releaseInfo,
   };
 }
 
-export function githubUpdates(library, inspect = inspectGithub) {
+// Calendar comparison for an archive decision, including repositories discarded before their first trial.
+export async function inspectArchiveChanges(repo, get = github) {
+  const since = repo.archived.created;
+  const path = '/repos/' + new URL(repo.url).pathname.slice(1);
+  const { data: meta } = await get(path);
+  const branch = encodeURIComponent(meta.default_branch);
+  const releasePage = (page) => get(path + '/releases?per_page=30&page=' + page);
+  const [headResult, first] = await Promise.all([
+    get(path + '/commits?per_page=1&sha=' + branch),
+    releasePage(1),
+  ]);
+  const head = headResult.data[0]?.sha;
+  if (!/^[a-f0-9]{40}$/i.test(head)) throw new Error('GitHub lieferte keinen gültigen Commit.');
+  const [batch, releaseInfo] = await Promise.all([
+    get(path + '/commits?per_page=50&sha=' + head + '&since=' + encodeURIComponent(since)),
+    releasesSince(first, releasePage, since, repo.url),
+  ]);
+  const commits = batch.data
+    .filter((c) => Date.parse(c.commit.committer?.date) > Date.parse(since))
+    .map((c) => ({
+      title: c.commit.message.split('\n')[0].slice(0, 300),
+      date: c.commit.committer.date,
+      url: repo.url + '/commit/' + c.sha,
+    }));
+  return {
+    checkedAt: new Date().toISOString(),
+    head,
+    branch: meta.default_branch,
+    partial: Boolean(
+      batch.more || releaseInfo.releasesPartial || releaseInfo.releaseCount > releaseInfo.releases.length,
+    ),
+    evidence: archiveEvidence(repo.archived.reason, commits, releaseInfo.releases),
+  };
+}
+
+export function githubUpdates(library, inspect = inspectGithub, archive = false) {
   const pending = new Map();
   return async function refresh(id, force = false) {
     const repo = library.repository(id);
-    const baseId = repo.baseline?.id || null;
+    const comparisonId = (r) => (archive ? r.archived?.id : r.baseline?.id || null);
+    const baseId = comparisonId(repo);
+    if (archive && !baseId)
+      throw Object.assign(new Error('Diese Archiventscheidung ist nicht mehr aktuell.'), { status: 409 });
+    const cached = archive ? repo.archiveScan || {} : repo;
     const key = id + '/' + baseId;
     if (
       !force &&
-      ((repo.error && Date.now() - Date.parse(repo.error.at) < retryMs) ||
-        (!repo.error && repo.snapshot && Date.now() - Date.parse(repo.snapshot.checkedAt) < freshMs))
+      ((cached.error && Date.now() - Date.parse(cached.error.at) < retryMs) ||
+        (!cached.error && cached.snapshot && Date.now() - Date.parse(cached.snapshot.checkedAt) < freshMs))
     )
       return repo;
     if (pending.has(key)) return pending.get(key);
     const task = (async () => {
       try {
         const snapshot = await inspect(repo);
-        if ((library.repository(id).baseline?.id || null) === baseId) library.saveSnapshot(id, snapshot);
+        if (comparisonId(library.repository(id)) === baseId) {
+          if (archive) library.saveArchiveScan(baseId, snapshot, null);
+          else library.saveSnapshot(id, snapshot);
+        }
       } catch (error) {
         const message =
           error.name === 'TimeoutError'
@@ -133,8 +183,11 @@ export function githubUpdates(library, inspect = inspectGithub) {
             : error.message === 'fetch failed'
               ? 'GitHub ist derzeit nicht erreichbar.'
               : error.message;
-        if ((library.repository(id).baseline?.id || null) === baseId)
-          library.refreshError(id, { baselineId: baseId, at: new Date().toISOString(), message });
+        if (comparisonId(library.repository(id)) === baseId) {
+          const failure = { baselineId: baseId, at: new Date().toISOString(), message };
+          if (archive) library.saveArchiveScan(baseId, null, failure);
+          else library.refreshError(id, failure);
+        }
       }
       return library.repository(id);
     })();

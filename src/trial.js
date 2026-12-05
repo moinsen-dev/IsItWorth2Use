@@ -37,7 +37,16 @@ export function recipe(files, docs) {
   return null;
 }
 
-export async function tryRepository(source, id) {
+// Re-run identifiable archived pytest cases with their names in the new output.
+export function previousFailures(log, files) {
+  const cases = new Set();
+  for (const line of (log || '').split('\n')) {
+    const match = /^FAILED (([\w./-]+\.py)(?:::[A-Za-z_]\w*){1,2})(?=\s|$)/.exec(line);
+    if (match && !match[2].startsWith('-') && files.has(match[2])) cases.add(match[1]);
+  }
+  return [...cases].slice(0, 8);
+}
+export async function tryRepository(source, id, revisit) {
   const trial = recipe(source.files, source.evidence.docs);
   if (!trial)
     return {
@@ -69,6 +78,16 @@ export async function tryRepository(source, id) {
       display: 'MimVox-Textimport mit einer deutschen Acht-Wort-Probe',
       image: trial.image,
     });
+  }
+  if (revisit && trial.command.includes('pytest')) {
+    const cases = previousFailures(revisit.previousLog, source.files);
+    if (cases.length) {
+      result.repeated = await runTrial(source.archive, id + '-repeat', {
+        title: 'Erneuter Lauf früher fehlgeschlagener Testfälle',
+        image: trial.image,
+        command: ['python', '-m', 'pytest', '-v', '--disable-warnings', '--', ...cases],
+      });
+    }
   }
   return result;
 }
@@ -145,7 +164,7 @@ async function runTrial(archive, id, trial, bundle) {
   const noRun = result.timedOut || [78, 124, 125, 126, 127, 137].includes(result.code) || result.code == null;
   const log = [result.stdout, result.stderr].filter(Boolean).join('\n').trim().slice(-11000);
   const empty = trial.command.includes('pytest')
-    ? result.code === 5 || (result.code === 2 && /ModuleNotFoundError|ImportError/.test(log))
+    ? [4, 5].includes(result.code) || (result.code === 2 && /ModuleNotFoundError|ImportError/.test(log))
     : /(?:^|\n)(?:ℹ tests 0|# tests 0|1\.\.0)(?:\n|$)/.test(log);
   return {
     ...base,

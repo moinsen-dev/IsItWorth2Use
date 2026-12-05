@@ -72,7 +72,7 @@ export function openStore(home) {
         return profile();
       });
     },
-    start(raw, locale) {
+    start(raw, locale, decisionId) {
       const url = repoUrl(raw),
         snapshot = profile();
       if (!snapshot) throw new Error('Bitte speichere zuerst dein Interessenprofil.');
@@ -108,16 +108,25 @@ export function openStore(home) {
         atomic(db, () => {
           const repo = library.ensureRepository(url);
           archive.idle(repo.id);
-          const prior = library.repository(repo.id).decisions.find((event) => event.kind === 'archive');
+          const detail = library.repository(repo.id);
+          if (decisionId !== undefined && detail.archived?.id !== decisionId)
+            throw Object.assign(new Error('Diese Archiventscheidung ist nicht mehr aktuell.'), {
+              status: 409,
+            });
+          const prior = detail.decisions.find((event) => event.kind === 'archive');
           if (prior) {
             const row = db.prepare('SELECT data FROM runs WHERE id=?').get(prior.runId);
             const previous = row ? JSON.parse(row.data) : null;
             job.revisit = {
+              decisionId: prior.id,
               reason: prior.reason,
               date: prior.created,
               runId: prior.runId,
               commit: previous?.commit,
               trial: previous?.trial?.state,
+              previousScope: previous?.trial?.scope,
+              previousLog: previous?.trial?.log?.slice(-5000),
+              previousScenario: previous?.trial?.scenario?.scope,
               scenario: previous?.trial?.scenario?.state,
             };
           }

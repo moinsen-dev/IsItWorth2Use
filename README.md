@@ -36,6 +36,14 @@ Unter **Speicher** lassen sich außerdem Prüfdateien eines behaltenen Werkzeugs
 
 In der Seitenleiste lässt sich die Oberfläche zwischen Deutsch und Englisch umstellen. Die Sprache gilt auch für das nächste KI-Urteil. Die Sammlung zeigt, soweit vorhanden, Beschreibung, Kategorie, Tags und Eignung für das eigene Prüfprofil. Ein begründeter Score gewichtet die Aufgabenerfüllung doppelt, Zuverlässigkeit und Einrichtung einfach. Er bleibt offen, wenn praktische Belege fehlen.
 
+## Verworfene Repos erneut prüfen
+
+Auf dem Dashboard unter **Meine Projekte** vergleicht das Labor die datierten Commits des Standardzweigs und veröffentlichte Releases mit dem Zeitpunkt deiner Archiventscheidung. Das funktioniert auch bei einem Fund ohne früheren Test. Die App sucht lokal nach Begriffen aus deinem Grund und geläufigen deutsch-englischen Entsprechungen. Bei einem bekannten Hindernis wie Speicherverbrauch oder Offline-Betrieb sucht sie auch dafür einen Anhaltspunkt. Jeder Hinweis verlinkt auf die konkrete Änderung. Weitere Änderungen, offene Vergleiche und bereits geprüfte Stände lassen sich aufklappen. Ein Abruffehler wird mit dem letzten verfügbaren Stand angezeigt. [GitHub-Commits](https://docs.github.com/en/rest/commits/commits#list-commits) · [GitHub-Releases](https://docs.github.com/en/rest/releases/releases#list-releases)
+
+**Grund erneut testen** startet eine neue Laborprobe für den aktuellen Stand. Sie erhält genau die ausgewählte Archiventscheidung und verlinkt den damaligen Bericht. Bei Python-Projekten führt das Labor bis zu acht identifizierbare, früher fehlgeschlagene pytest-Testfälle zusätzlich einzeln benannt im Container aus. Im neuen Bericht stehen **Grund trifft weiterhin zu**, **Im getesteten Fall behoben** oder **Mit dieser Probe offen**. Die ersten beiden Urteile benötigen einen konkreten Beleg aus dem neuen Testprotokoll. Die Archiventscheidung bleibt bestehen, bis du das Werkzeug wieder aufnimmst.
+
+GitHub wird beim Öffnen des Dashboards oder mit **Änderungen abrufen** abgefragt. Gespeicherte Abrufe gelten 15 Minuten. Der Vergleich untersucht bis zu 50 aktuelle Commits, bis zu zehn seit der Entscheidung veröffentlichte Releases und je Release bis zu 1.600 Zeichen. Umfangreichere Historien sind als Auszug gekennzeichnet.
+
 ## Kajuto-Portfolio
 
 Unter **Meine Projekte → Aus Kajuto übernehmen** liest der Dienst die von Kajuto beobachteten Projekte über dessen lokalen MCP-Server. Er übernimmt Namen, Status und die Kurzbeschreibung aus dem Feld `report.vision` der Projektmetadaten. Die Suche findet Namen und Textstellen. **Mit Kajuto abgleichen** aktualisiert den Bestand. Projekte mit gleichem Namen werden anhand ihres Ordners unterschieden. Manuell angelegte Projekte bleiben eigenständig. Fehlt ein früherer Pfad in einem vollständigen Abgleich, bleiben seine Fragen und Zuordnungen erhalten und die Ansicht kennzeichnet den Eintrag. Ein verschobener Projektordner erscheint unter seinem neuen Pfad als eigener Eintrag.

@@ -1,4 +1,5 @@
 import { api, esc, when } from './common.js';
+import { archiveDashboard } from './revisit.js';
 import { decisionPanel, bindRestore, toolCard } from './lifecycle.js';
 import { locale, t, tr, localStatus } from './language.js';
 const main = document.querySelector('#main');
@@ -79,15 +80,16 @@ function kajutoStatus(p) {
     return tr('Geparkt bis ') + new Date(date[1]).toLocaleDateString(locale);
   return labels[p.kajutoStatus] || p.kajutoStatus;
 }
-export function projectsView(space, current, render, say) {
+export function projectsView(space, current, render, say, hasProfile) {
   const { projects } = space;
   const repositories = space.repositories.filter((r) => !r.archived);
   const questions = projects.flatMap((p) =>
     p.questions.filter((q) => q.answer === null).map((q) => ({ ...q, project: p })),
   );
   main.innerHTML = `<h1>${tr('Meine Projekte')}</h1><p class="lede">${tr('Welche Frage möchtest du mit einem Werkzeug lösen?')}</p>
-  <div class="grid"><section class="card"><h2>${projects.length ? tr('Offene Fragen') : tr('Dein erstes Projekt')}</h2>
+  <div class="grid"><div><section class="card"><h2>${projects.length ? tr('Offene Fragen') : tr('Dein erstes Projekt')}</h2>
   ${!projects.length ? projectForm() : questions.length ? `<ul class="rows">${questions.map((q) => `<li><a href="#projekt/${q.project.id}/${q.id}"><small>${esc(q.project.name)}</small><strong>${esc(q.text)}</strong></a></li>`).join('')}</ul>` : `<p>${tr('Aktuell ist keine Frage offen. Wähle ein Projekt, um eine Frage festzuhalten.')}</p>`}</section>
+  <section id="revisits" class="card section"></section></div>
   <aside class="card aside"><h2>${tr('Projekte aus Kajuto')}</h2><p>${projects.some((p) => p.kajutoStatus) ? count(projects.filter((p) => p.kajutoPresent).length, tr('Projekt im letzten Abgleich'), tr('Projekte im letzten Abgleich')) : tr('Übernimm Projektnamen, Kurzbeschreibungen und Status aus deinem lokalen Portfolio.')}</p>
   <form id="import-kajuto"><button class="subtle">${projects.some((p) => p.kajutoStatus) ? tr('Mit Kajuto abgleichen') : tr('Aus Kajuto übernehmen')}</button>${formError}</form>
   <div class="divider"></div><h2>${tr('Meine Repositories')}</h2><p>${repositories.length ? count(repositories.length, tr('gespeichertes Repository'), tr('gespeicherte Repositories')) : tr('Hier kannst du GitHub-Funde für später merken.')}</p>
@@ -102,6 +104,7 @@ export function projectsView(space, current, render, say) {
   <p id="project-count" class="metadata" aria-live="polite"></p><ul class="rows" id="project-results"></ul><button class="subtle" id="more-projects" hidden>${tr('Weitere Projekte anzeigen')}</button><details class="section"><summary>${tr('Weiteres Projekt anlegen')}</summary>${projectForm()}</details></section>`
       : ''
   }`;
+  archiveDashboard(space.repositories, hasProfile, current);
   onForm('import-kajuto', async (_, form) => {
     const button = form.querySelector('button'),
       title = button.textContent;

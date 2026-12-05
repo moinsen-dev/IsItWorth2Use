@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+5. Dezember 2026 · Das Dashboard zeigt archivierte Repos mit Änderungen seit der Entscheidung und startet über **Grund erneut testen** eine neue Probe. Beim Wiederöffnen bleiben alter Grund, damaliger Bericht und neuer Befund nachvollziehbar.
+
+1. **Umgesetzt** — Quellenverlinkter Vergleich von Releases und Commits seit dem Archivierungsdatum mit getrenntem Cache pro Entscheidung. Ergebnisse mit möglichem Bezug zum Hindernis stehen zuerst. Vergleich und Probe lassen sich getrennt anstoßen.
+2. **Praktisch geprüft** — In isolierten Archiven mit Beispielgründen lieferte GitHub einen passenden Commit zur parallelen Python-Installation unter macOS. Zwei über das Dashboard gestartete MimVox-Proben reproduzierten den Fehler bei der Cliplänge. Der zweite Lauf führte beide im alten Bericht identifizierten pytest-Fälle zusätzlich auf dem M1 aus. Soll 1,5 ± 0,1 Sekunden, gemessen 2,249 Sekunden. Beide Archivberichte blieben lesbar.
+3. **Automatisch geprüft** — 22 Tests einschließlich Datumsgrenze, fehlender früherer Probe, Cache nach erneuter Archivierung, Zitaten aus dem aktuellen Protokoll und unpassenden thematischen Treffern. Der Browsertest deckt den deutschen und englischen Dashboard-Einstieg, den echten Start-Endpunkt und einen nicht beantwortbaren Grund nach abgebrochenem Checkout ab.
+
+## Archiv und Laborspeicher
+
 5. Dezember 2026 · Variante A ist in der lokalen App umgesetzt. Die Dateivorschau führt direkt zur ausdrücklich bestätigten Archivierung und zum Abräumen. Öffentliche Repo-Links bleiben wiedererkennbar. Beim Wiederbesuch stehen der frühere Grund, das damalige Testergebnis und der aktuelle GitHub-Vergleich zusammen.
 
 1. **Umgesetzt** — Deutsche und englische Navigation mit Sammlung, Archiv und Speicher. Prüfberichte und Entscheidungen liegen getrennt vom löschbaren Testmaterial. Ein Filter ändert nur die angezeigten Pfade. Die Bestätigung nennt weiterhin die Gesamtzahl. Veränderte Vorschauen verfallen.

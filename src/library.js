@@ -66,6 +66,7 @@ export function createLibrary(db, normalizeUrl) {
     db.exec(`CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, name_key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, description TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
       CREATE TABLE IF NOT EXISTS questions(id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), text TEXT NOT NULL, answer TEXT);
       CREATE TABLE IF NOT EXISTS repositories(id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, snapshot TEXT, refresh_error TEXT);
+      CREATE TABLE IF NOT EXISTS archive_cache(id TEXT PRIMARY KEY, snapshot TEXT, error TEXT);
       CREATE TABLE IF NOT EXISTS assignments(repo_id TEXT REFERENCES repositories(id), project_id TEXT REFERENCES projects(id), question_id TEXT NOT NULL DEFAULT '', PRIMARY KEY(repo_id,project_id,question_id));`);
     if (
       !q('PRAGMA table_info(runs)')
@@ -93,6 +94,7 @@ export function createLibrary(db, normalizeUrl) {
   const historySql = `SELECT id, repo_id AS repositoryId, created, json_extract(data,'$.status') AS status,
     json_extract(data,'$.finished') AS finished, json_extract(data,'$.commit') AS sha,
     json_extract(data,'$.trial.state') AS test, json_extract(data,'$.trial.scenario.state') AS scenario,
+    json_extract(data,'$.revisit.decisionId') AS revisitDecisionId, json_extract(data,'$.revisit.date') AS revisitDate, json_extract(data,'$.assessment.reasonCheck.outcome') AS reasonOutcome,
     json_extract(data,'$.assessment.verdict') AS verdict, json_extract(data,'$.example') AS example FROM runs`;
   function entries(id, suggestions = portfolio.suggestions()) {
     const rows = id
@@ -132,10 +134,15 @@ export function createLibrary(db, normalizeUrl) {
         : null;
       const snapshot = JSON.parse(row.snapshot);
       const error = JSON.parse(row.refresh_error);
+      const archived = events.find((e) => e.kind === 'archive' && !e.restored) || null;
+      const cached = archived && q('SELECT snapshot,error FROM archive_cache WHERE id=?').get(archived.id);
       return {
         id: row.id,
         url: row.url,
-        archived: events.find((e) => e.kind === 'archive' && !e.restored) || null,
+        archived,
+        archiveScan: cached
+          ? { snapshot: JSON.parse(cached.snapshot), error: JSON.parse(cached.error) }
+          : null,
         decisions: events,
         history,
         baseline,
@@ -234,6 +241,11 @@ export function createLibrary(db, normalizeUrl) {
       )
         throw missing('Zuordnung');
       return { id };
+    },
+    saveArchiveScan(id, snapshot, error) {
+      q(
+        'INSERT INTO archive_cache(id,snapshot,error) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET snapshot=COALESCE(excluded.snapshot,archive_cache.snapshot), error=excluded.error',
+      ).run(id, snapshot ? JSON.stringify(snapshot) : null, error ? JSON.stringify(error) : null);
     },
     saveSnapshot(id, value) {
       q('UPDATE repositories SET snapshot=?, refresh_error=NULL WHERE id=?').run(JSON.stringify(value), id);

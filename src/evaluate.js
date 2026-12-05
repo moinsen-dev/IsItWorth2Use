@@ -11,7 +11,7 @@ export async function evaluate(store, home, job) {
     job.documents = [...Object.keys(source.evidence.docs), ...Object.keys(source.evidence.excerpts)];
     job.status = 'test';
     store.save(job);
-    job.trial = await tryRepository(source, job.id);
+    job.trial = await tryRepository(source, job.id, job.revisit);
     job.status = 'auswertung';
     store.save(job);
     try {

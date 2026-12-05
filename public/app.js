@@ -1,3 +1,4 @@
+import { revisitReport } from './revisit.js';
 import { api, esc, when } from './common.js';
 import { archiveView, storageView, cleanupView, ratingDetails } from './lifecycle.js';
 import { locale, t, tr, localStatus } from './language.js';
@@ -37,7 +38,7 @@ function row(project = {}) {
   div.querySelector('.remove').onclick = () => div.remove();
   return div;
 }
-function profileView(projectList, returnRepoId) {
+function profileView(projectList, returnRepoId, returnDashboard) {
   const first = !profile;
   main.innerHTML = `<h1>${first ? tr('Was interessiert dich?') : tr('Dein Prüfprofil')}</h1>
     <p class="lede">${tr('Deine Interessen bestimmen, worauf die KI in einem GitHub-Projekt achtet. Ergänze eigene Projekte, wenn du konkrete Einsatzideen suchst.')}</p>
@@ -81,7 +82,7 @@ function profileView(projectList, returnRepoId) {
         })),
       });
       say(tr('Prüfprofil gespeichert.'));
-      location.hash = returnRepoId ? 'repo/' + returnRepoId : 'projekte';
+      location.hash = returnRepoId && !returnDashboard ? 'repo/' + returnRepoId : 'projekte';
     } catch (e) {
       f.querySelector('[role=alert]').textContent = e.message;
     } finally {
@@ -97,6 +98,7 @@ function report(job, example) {
   main.innerHTML = `<a class="back" href="#${job.repositoryId ? 'repo/' + job.repositoryId : 'repos'}">← ${job.repositoryId ? tr('Zum Repository') : tr('Gespeicherte Repos')}</a><div class="report-head">
     <p class="metadata">${example || job.example ? tr('BEISPIELBERICHT · FIKTIVES PROFIL') : tr('PRÜFBERICHT')} · ${esc(when(job.created))}</p><h1>${esc(nameOf(job.url).split('/')[1])}</h1>
     <a href="${esc(job.url)}" rel="noreferrer" target="_blank">${esc(nameOf(job.url))}</a> ${example ? `<button class="subtle" id="keep-example">${tr('Mit Beispielbericht merken')}</button>` : ''}</div>
+    ${revisitReport(job, inProgress)}
     ${inProgress ? `<section class="card"><h2>${esc(words[job.status])}</h2><ol class="stage">${phases.map((p, i) => `<li class="${p === job.status ? 'current' : ''}">${i + 1}. ${[tr('Auschecken'), tr('Testen'), tr('Auswerten')][i]}</li>`).join('')}</ol><small>${tr('Dieser Bericht aktualisiert sich automatisch.')}</small></section>` : ''}
     <div class="grid section"><section class="card verdict"><h3>${tr('KI-Einschätzung')}</h3><h2>${esc(localStatus(a?.verdict) || (inProgress ? tr('In Arbeit') : tr('Urteil offen')))}</h2>
     ${
@@ -107,7 +109,7 @@ function report(job, example) {
         : `<p>${esc(job.error || tr('Die KI wertet nach dem Test die Belege und dein Profil aus.'))}</p>`
     }</section>
     <aside class="card aside"><h2>${tr('Prüfbelege')}</h2><div class="keyvalue">
-    <div><b>${tr('Softwaretest')}</b>${t ? `<span class="pill">${esc(localStatus(t.state))}</span><p>${esc(t.scope)}</p>` : tr('Steht aus')}</div>
+    <div><b>${tr('Softwaretest')}</b>${t ? `<span class="pill ${t.state === 'fehlgeschlagen' ? 'failed' : t.state === 'bestanden' ? '' : 'pending'}">${esc(localStatus(t.state))}</span><p>${esc(t.scope)}</p>` : tr('Steht aus')}</div>
     ${t?.command ? `<div><b>${tr('Testbefehl')}</b><code>${esc(t.command)}</code></div>` : ''}
     ${t?.image ? `<div><b>${tr('Laufumgebung')}</b><code>${esc(t.image)}</code>${t.imageId ? `<br><code>${esc(t.imageId.slice(0, 19))}</code>` : ''}</div>` : ''}
     ${t?.seconds != null ? `<div><b>${tr('Testdauer / Exit-Code')}</b>${t.seconds} s · ${esc(t.code ?? '—')}</div>` : ''}
@@ -159,7 +161,11 @@ async function render() {
       return cleanupView(repo, route === 'verwerfen' ? 'archive' : 'cleanup', current);
     }
     if (route === 'profil')
-      return profileView(space.projects, space.repositories.find((r) => r.id === id)?.id);
+      return profileView(
+        space.projects,
+        space.repositories.find((r) => r.id === id)?.id,
+        question === 'wiedervorlage',
+      );
     if (route === 'projekt') return projectView(space, id, question, render);
     if (route === 'repos' || route === 'labor') return repositoriesView(space, current);
     if (route === 'repo') {
@@ -182,7 +188,7 @@ async function render() {
           }
         };
       if (active(job.status)) timer = setTimeout(render, 1800);
-    } else projectsView(space, current, render, say);
+    } else projectsView(space, current, render, say, !!profile);
   } catch (e) {
     if (token === requestNumber)
       main.innerHTML = `<section class="card"><h2>${tr('Ansicht nicht verfügbar')}</h2><p>${esc(e.message)}</p><p><a href="#projekte">${tr('Zu den Projekten')}</a></p></section>`;

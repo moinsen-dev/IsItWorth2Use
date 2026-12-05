@@ -14,8 +14,16 @@ await once(reservation, 'listening');
 const port = reservation.address().port;
 await new Promise((resolve) => reservation.close(resolve));
 const home = await mkdtemp(join(tmpdir(), 'worth-browser-'));
+// Keep the retest entry point real while exercising the unavailable-checkout path offline.
+const bin = join(home, 'bin');
+await mkdir(bin);
+await writeFile(
+  join(bin, 'git'),
+  '#!/bin/sh\necho "Checkout in der Browserprobe nicht verfügbar." >&2\nexit 1\n',
+  { mode: 0o755 },
+);
 const server = spawn(process.execPath, ['src/server.js'], {
-  env: { ...process.env, LAB_PORT: String(port), LAB_HOME: home },
+  env: { ...process.env, PATH: bin + ':' + process.env.PATH, LAB_PORT: String(port), LAB_HOME: home },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 const exited = once(server, 'exit');
@@ -180,6 +188,56 @@ try {
   assert.equal(await page.getByRole('link', { name: 'example/archive-check', exact: true }).count(), 0);
   await page.getByLabel('GitHub-Repository').fill('https://github.com/EXAMPLE/archive-check.git');
   await page.getByRole('button', { name: 'Repository merken' }).click();
+  await page.getByRole('heading', { name: 'Schon einmal verworfen' }).waitFor();
+  const savedArchive = openStore(home);
+  let decision;
+  try {
+    decision = savedArchive.library.entries().find((r) => r.url.endsWith('/archive-check')).archived;
+    const now = new Date().toISOString();
+    savedArchive.library.saveArchiveScan(
+      decision.id,
+      {
+        checkedAt: now,
+        head: 'b'.repeat(40),
+        branch: 'main',
+        partial: false,
+        evidence: [
+          {
+            kind: 'release',
+            title: 'Faster installation',
+            date: now,
+            url: repo.url,
+            matched: ['einrichtung', 'dauert'],
+            relevant: true,
+            excerpt: 'Installer setup now finishes sooner.',
+          },
+        ],
+      },
+      null,
+    );
+  } finally {
+    savedArchive.close();
+  }
+  await page.getByRole('link', { name: 'Meine Projekte', exact: true }).click();
+  await page.getByRole('heading', { name: 'Diese Änderungen könnten deinen Grund betreffen' }).waitFor();
+  await page.locator('#revisits').getByText(reason, { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Faster installation ↗' }).waitFor();
+  await page.getByRole('button', { name: 'English', exact: true }).click();
+  await page.getByRole('heading', { name: 'Changes that may address your reason' }).waitFor();
+  const started = page.waitForResponse(
+    (r) => r.url().endsWith('/api/runs') && r.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Retest reason' }).click();
+  const job = await (await started).json();
+  await page.getByRole('heading', { name: 'Inconclusive in this trial' }).waitFor();
+  await page.getByText('Checkout in der Browserprobe nicht verfügbar.', { exact: false }).first().waitFor();
+  const recorded = await (await page.request.get(origin + '/api/runs/' + job.id)).json();
+  assert.equal(recorded.revisit.decisionId, decision.id);
+  assert.equal(recorded.revisit.runId, run.id);
+  assert.equal(recorded.status, 'fehlgeschlagen');
+  assert.equal(recorded.profile.locale, 'en');
+  await page.getByRole('button', { name: 'Deutsch', exact: true }).click();
+  await page.getByRole('link', { name: /Zum Repository/ }).click();
   await page.getByRole('heading', { name: 'Schon einmal verworfen' }).waitFor();
   await page.getByRole('button', { name: 'English', exact: true }).click();
   await page.getByRole('heading', { name: 'Previously discarded' }).waitFor();

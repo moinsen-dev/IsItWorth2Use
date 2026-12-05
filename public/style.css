@@ -780,3 +780,58 @@ main {
     scroll-margin: 12px;
   }
 }
+
+.revisit-header,
+.revisit-actions {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.revisit-header h2 {
+  margin: 0;
+}
+.revisit-header {
+  margin-bottom: 12px;
+}
+.revisit-group {
+  margin-top: 16px;
+}
+.revisit-card {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding: 18px 0 0;
+  overflow-wrap: anywhere;
+}
+.revisit-card h3,
+.revisit-card p {
+  margin: 4px 0 8px;
+}
+.revisit-card blockquote,
+.revisit-result blockquote {
+  margin: 12px 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--rust);
+  font-size: 1.04rem;
+}
+.change-source small,
+.change-source a {
+  display: block;
+}
+.change-source,
+.revisit-actions,
+.revisit-result h3 {
+  margin-top: 14px;
+}
+.revisit-card .error:empty {
+  display: none;
+}
+.pill.failed {
+  background: #f7e5df;
+  color: #792d1b;
+}
+.pill.pending {
+  background: var(--paper);
+  color: var(--muted);
+}

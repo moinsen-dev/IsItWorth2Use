@@ -1,0 +1,92 @@
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openStore } from './store.js';
+import { evaluate } from './evaluate.js';
+import { availability } from './assess.js';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const port = Number(process.env.LAB_PORT || 4382);
+const home = resolve(process.env.LAB_HOME || resolve(root, '.labor'));
+const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
+const store = openStore(home);
+const assets = new Map([
+  ['/', ['public/index.html', 'text/html']],
+  ['/app.js', ['public/app.js', 'text/javascript']],
+  ['/style.css', ['public/style.css', 'text/css']],
+  ['/mimvox.json', ['examples/mimvox.json', 'application/json']],
+]);
+let installed;
+async function body(req) {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json')
+    throw Object.assign(new Error('JSON erwartet.'), { status: 415 });
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 64_000) throw Object.assign(new Error('Eingabe zu lang.'), { status: 413 });
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+const server = http.createServer(async (req, res) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  );
+  res.setHeader('Cache-Control', 'no-store');
+  const json = (value, status = 200) => {
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(value));
+  };
+  try {
+    const host = req.headers.host;
+    if (
+      !hosts.has(host) ||
+      (req.headers.origin && req.headers.origin !== 'http://' + host) ||
+      req.headers['sec-fetch-site'] === 'cross-site'
+    ) {
+      return json({ error: 'Nur lokale Zugriffe vom Prüflabor sind erlaubt.' }, 403);
+    }
+    const path = req.url.split('?')[0];
+    if (req.method === 'GET') {
+      if (assets.has(path)) {
+        const [file, type] = assets.get(path);
+        const data = await readFile(resolve(root, file));
+        res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
+        return res.end(data);
+      }
+      if (path === '/api/profile') return json(store.profile());
+      if (path === '/api/system') {
+        installed ??= availability();
+        return json({
+          providers: await installed,
+          workspace: home,
+          docker: process.env.LAB_DOCKER_CONTEXT || 'Aktiver Docker-Kontext',
+          mcp: resolve(root, 'src/mcp.js'),
+        });
+      }
+      if (path === '/api/runs') return json(store.list());
+      if (/^\/api\/runs\/[\da-f-]{36}$/.test(path)) {
+        const job = store.get(path.split('/').pop());
+        return job ? json(job) : json({ error: 'Probe nicht gefunden.' }, 404);
+      }
+    }
+    if (req.method === 'PUT' && path === '/api/profile') return json(store.setProfile(await body(req)));
+    if (req.method === 'POST' && path === '/api/runs') {
+      const job = store.start((await body(req))?.url);
+      void evaluate(store, home, job).catch((e) =>
+        console.error('Speichern der Probe fehlgeschlagen:', e.message),
+      );
+      return json({ id: job.id, status: job.status }, 202);
+    }
+    json({ error: 'Nicht gefunden.' }, 404);
+  } catch (e) {
+    const message =
+      e.name === 'ZodError' ? 'Bitte Interessen, Anbieter und alle Projektfelder prüfen.' : e.message;
+    json({ error: message }, e.status || 400);
+  }
+});
+server.listen(port, '127.0.0.1', () => console.log('ItIsWorth2Use läuft unter http://127.0.0.1:' + port));

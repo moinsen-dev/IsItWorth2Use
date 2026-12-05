@@ -1,0 +1,95 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { profileSchema } from './profile.js';
+
+export function repoUrl(raw) {
+  const match = /^https:\/\/github\.com\/([a-z\d][a-z\d-]{0,38})\/([\w.-]{1,100})\/?$/i.exec(
+    String(raw).trim(),
+  );
+  const name = match?.[2].replace(/\.git$/i, '');
+  if (!name || name === '.' || name === '..')
+    throw new Error('Bitte gib einen GitHub-Link der Form https://github.com/organisation/projekt ein.');
+  return 'https://github.com/' + match[1] + '/' + name;
+}
+
+export function openStore(home) {
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const db = new DatabaseSync(resolve(home, 'labor.sqlite'));
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;
+    CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created TEXT NOT NULL, owner INTEGER, data TEXT NOT NULL);
+    CREATE UNIQUE INDEX IF NOT EXISTS one_active_run ON runs((1)) WHERE owner IS NOT NULL;`);
+  for (const row of db.prepare('SELECT * FROM runs WHERE owner IS NOT NULL').all()) {
+    try {
+      process.kill(row.owner, 0);
+    } catch (e) {
+      if (e.code === 'ESRCH')
+        save(
+          {
+            ...JSON.parse(row.data),
+            status: 'abgebrochen',
+            error: 'Der Laborprozess wurde vor Abschluss beendet.',
+          },
+          null,
+        );
+    }
+  }
+  function save(job, owner = process.pid) {
+    db.prepare('UPDATE runs SET data=?, owner=? WHERE id=?').run(JSON.stringify(job), owner, job.id);
+    return job;
+  }
+  function profile() {
+    return JSON.parse(db.prepare('SELECT body FROM settings WHERE id=1').get()?.body ?? 'null');
+  }
+  return {
+    profile,
+    save,
+    setProfile(value) {
+      const valid = profileSchema.parse(value);
+      if (new Set(valid.projects.map((p) => p.name.toLowerCase())).size !== valid.projects.length)
+        throw new Error('Jeder Projektname muss eindeutig sein.');
+      db.prepare('INSERT OR REPLACE INTO settings VALUES (1, ?)').run(JSON.stringify(valid));
+      return valid;
+    },
+    start(raw) {
+      const url = repoUrl(raw),
+        snapshot = profile();
+      if (!snapshot) throw new Error('Bitte speichere zuerst dein Interessenprofil.');
+      const job = {
+        id: randomUUID(),
+        url,
+        created: new Date().toISOString(),
+        status: 'checkout',
+        profile: snapshot,
+      };
+      try {
+        db.prepare('INSERT INTO runs VALUES (?, ?, ?, ?)').run(
+          job.id,
+          job.created,
+          process.pid,
+          JSON.stringify(job),
+        );
+      } catch (e) {
+        if (e.errcode === 2067) throw Object.assign(new Error('Eine Probe läuft bereits.'), { status: 409 });
+        throw e;
+      }
+      return job;
+    },
+    get(id) {
+      return JSON.parse(db.prepare('SELECT data FROM runs WHERE id=?').get(id)?.data ?? 'null');
+    },
+    list() {
+      return db
+        .prepare(
+          `SELECT id, created, json_extract(data, '$.url') AS url, json_extract(data,'$.status') AS status,
+        json_extract(data,'$.assessment.verdict') AS verdict FROM runs ORDER BY created DESC`,
+        )
+        .all();
+    },
+    close() {
+      db.close();
+    },
+  };
+}

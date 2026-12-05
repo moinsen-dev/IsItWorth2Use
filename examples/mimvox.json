@@ -1,0 +1,63 @@
+{
+  "id": "3f2afc9e-9e59-46d0-a07f-0812336ef933",
+  "url": "https://github.com/tarpetos/mimvox",
+  "created": "2026-12-05T07:19:23.400Z",
+  "status": "fertig",
+  "profile": {
+    "interests": "Lokale Sprachwerkzeuge für deutschsprachige Inhalte, Datenkontrolle und nachvollziehbare Installation.",
+    "projects": [
+      {
+        "name": "Podcast-Werkstatt",
+        "description": "Fiktives Projekt zum Erproben lokal produzierter, deutschsprachiger Audioentwürfe mit eigener Stimme."
+      }
+    ],
+    "provider": "codex"
+  },
+  "commit": "1920c3af1f62664f7dbeec49c3d0c39f6c65d421",
+  "files": 1328,
+  "documents": [
+    "Cargo.toml",
+    "LICENSE.md",
+    "README.md",
+    "pyproject.toml"
+  ],
+  "trial": {
+    "scope": "Python-Tests",
+    "command": "python -m pytest -q --disable-warnings --maxfail=8",
+    "image": "itisworth2use-runner:1",
+    "imageId": "sha256:d16b9646e72aa5703c9ab648179b897dd49089a2dba06e09773e998dc80a5428",
+    "state": "fehlgeschlagen",
+    "code": 1,
+    "seconds": 117,
+    "timedOut": false,
+    "log": "SKIPPED [1] engine/tests/test_omnivoice_text.py:27: num2words is not installed\nSKIPPED [1] engine/tests/test_textlang.py:48: MIMVOX_LID_MODEL names no lid.176.ftz\nSKIPPED [1] engine/tests/test_textlang.py:57: MIMVOX_LID_MODEL names no lid.176.ftz\nFAILED engine/tests/test_video_export.py::test_black_video_without_text_has_no_subtitles - assert (True, 2.249) == (True, 1.5 ± 0.1)\nFAILED engine/tests/test_video_export.py::test_a_failing_encoder_falls_back_to_the_next - assert (True, 2.249) == (True, 1.5 ± 0.1)\n2 failed, 567 passed, 3 skipped, 1 warning in 112.54s (0:01:52)",
+    "scenario": {
+      "scope": "Deutsche Hörbuchvorlage importieren",
+      "command": "MimVox-Textimport mit einer deutschen Acht-Wort-Probe",
+      "image": "itisworth2use-runner:1",
+      "imageId": "sha256:d16b9646e72aa5703c9ab648179b897dd49089a2dba06e09773e998dc80a5428",
+      "state": "bestanden",
+      "code": 0,
+      "seconds": 4,
+      "timedOut": false,
+      "log": "{\"Sprache\": \"de\", \"Wörter\": 8, \"Kapitel\": 1, \"Text vollständig\": true}"
+    }
+  },
+  "assessment": {
+    "verdict": "Bedingt interessant",
+    "summary": "Laut Hersteller bleiben Aufnahmen und Sprachsynthese lokal. Der deutsche Textimport gelang mit acht Wörtern. Die Einrichtung auf dem Zielgerät bleibt offen. Laut Hersteller dauert Stimmtraining ohne unterstützte GPU mehrere Stunden.",
+    "projects": [
+      {
+        "name": "Podcast-Werkstatt",
+        "reason": "Private deutsche Skriptentwürfe könnten mit der eigenen Stimme probegehört werden, laut Hersteller auch ohne Training."
+      }
+    ],
+    "limits": [
+      "Desktop-Installation, deutsche Sprachausgabe, Stimmähnlichkeit und Offline-Betrieb blieben ungeprüft.",
+      "567 Python-Tests bestanden. Zwei Videoexporte waren zu lang. Drei Tests wurden wegen fehlender Abhängigkeiten oder Modelleinrichtung übersprungen.",
+      "Quellcode unter PolyForm Noncommercial 1.0.0. Kommerzielle Nutzung erfordert eine separate Lizenz. OmniVoice-Gewichte laut Hersteller unter CC BY-NC 4.0."
+    ],
+    "next": "Erzeugt Mimvox nach der Einrichtung offline einen verständlichen deutschen 30-Sekunden-Clip in deiner erkennbaren Stimme?"
+  },
+  "finished": "2026-12-05T07:21:43.373Z"
+}

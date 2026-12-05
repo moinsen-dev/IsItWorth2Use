@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { atomic, createLibrary } from './library.js';
 import { createArchive } from './archive.js';
+import { followupPlan } from './followup.js';
 import { profileSchema } from './profile.js';
 
 export function repoUrl(raw) {
@@ -23,6 +24,9 @@ export function openStore(home) {
     CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created TEXT NOT NULL, owner INTEGER, data TEXT NOT NULL);
     CREATE UNIQUE INDEX IF NOT EXISTS one_active_run ON runs((1)) WHERE owner IS NOT NULL;`);
+  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS followup_request ON runs(
+    json_extract(data,'$.followup.parentId'),json_extract(data,'$.followup.requestId'))
+    WHERE json_extract(data,'$.followup.parentId') IS NOT NULL`);
   const library = createLibrary(db, repoUrl);
   const archive = createArchive(db, home, library);
   for (const row of db.prepare('SELECT * FROM runs WHERE owner IS NOT NULL').all()) {
@@ -72,50 +76,86 @@ export function openStore(home) {
         return profile();
       });
     },
-    start(raw, locale, decisionId, projectIds = []) {
-      const url = repoUrl(raw),
-        snapshot = profile();
-      if (!snapshot) throw new Error('Bitte speichere zuerst dein Interessenprofil.');
-      if (locale === 'de' || locale === 'en') snapshot.locale = locale;
-      const questions = library.projectQuestions();
-      const assigned = new Set(
+    projectPath(id) {
+      return db.prepare('SELECT path FROM kajuto_projects WHERE project_id=? AND present=1').get(id || null)
+        ?.path;
+    },
+    startFollowup(parentId, locale, requestId) {
+      if (typeof requestId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId))
+        throw new Error('Ungültiger Startschlüssel.');
+      const parent = this.get(parentId);
+      if (!parent) throw Object.assign(new Error('Probe nicht gefunden.'), { status: 404 });
+      const proposal = followupPlan(parent);
+      if (!proposal) throw new Error('Dieser Bericht enthält keine startbare Folgeprobe.');
+      const plan = { ...proposal, requestId };
+      const existing = () =>
         db
           .prepare(
-            `SELECT a.project_id FROM assignments a JOIN repositories r
-        ON r.id=a.repo_id WHERE r.url=?`,
+            `SELECT data FROM runs WHERE json_extract(data,'$.followup.parentId')=?
+        AND (json_extract(data,'$.followup.requestId')=? OR owner IS NOT NULL) ORDER BY (json_extract(data,'$.followup.requestId')=?) DESC,created DESC LIMIT 1`,
           )
-          .all(url.toLowerCase())
-          .map((p) => p.project_id),
-      );
-      const projects = library.activeProjects();
-      if (
-        !Array.isArray(projectIds) ||
-        projectIds.length > 8 ||
-        projectIds.some((id) => !projects.some((p) => p.id === id))
-      )
-        throw new Error('Wähle bis zu acht vorhandene Projekte für diese Probe.');
-      const selected = new Set(projectIds);
-      snapshot.projects = projects
-        .filter(
-          (p) =>
-            !p.kajutoStatus ||
-            selected.has(p.id) ||
-            assigned.has(p.id) ||
-            (snapshot.includeKajuto && p.kajutoPresent),
+          .get(parentId, requestId, requestId);
+      const prior = existing();
+      if (prior) return { job: JSON.parse(prior.data), started: false };
+      try {
+        const job = this.start(parent.url, locale, undefined, [], { plan, profile: parent.profile });
+        return { job, started: true };
+      } catch (e) {
+        const racing = existing();
+        if (racing) return { job: JSON.parse(racing.data), started: false };
+        throw e;
+      }
+    },
+    start(raw, locale, decisionId, projectIds = [], origin = null) {
+      const url = repoUrl(raw),
+        snapshot = origin ? structuredClone(origin.profile) : profile();
+      if (!snapshot) throw new Error('Bitte speichere zuerst dein Interessenprofil.');
+      if (locale === 'de' || locale === 'en') snapshot.locale = locale;
+      if (origin) {
+        if (origin.plan.projectId)
+          snapshot.projects = snapshot.projects.filter((p) => p.id === origin.plan.projectId);
+      } else {
+        const questions = library.projectQuestions();
+        const assigned = new Set(
+          db
+            .prepare(
+              `SELECT a.project_id FROM assignments a JOIN repositories r
+        ON r.id=a.repo_id WHERE r.url=?`,
+            )
+            .all(url.toLowerCase())
+            .map((p) => p.project_id),
+        );
+        const projects = library.activeProjects();
+        if (
+          !Array.isArray(projectIds) ||
+          projectIds.length > 8 ||
+          projectIds.some((id) => !projects.some((p) => p.id === id))
         )
-        .map((p) => ({
-          id: p.id,
-          name: p.name,
-          description: p.description,
-          ...(p.kajutoStatus ? { kajutoStatus: p.kajutoStatus } : {}),
-          questions: questions.filter((q) => q.projectId === p.id && q.answer === null).map((q) => q.text),
-        }));
+          throw new Error('Wähle bis zu acht vorhandene Projekte für diese Probe.');
+        const selected = new Set(projectIds);
+        snapshot.projects = projects
+          .filter(
+            (p) =>
+              !p.kajutoStatus ||
+              selected.has(p.id) ||
+              assigned.has(p.id) ||
+              (snapshot.includeKajuto && p.kajutoPresent),
+          )
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            ...(p.kajutoStatus ? { kajutoStatus: p.kajutoStatus } : {}),
+            questions: questions.filter((q) => q.projectId === p.id && q.answer === null).map((q) => q.text),
+          }));
+      }
       const job = {
         id: randomUUID(),
         url,
         created: new Date().toISOString(),
         status: 'checkout',
         profile: snapshot,
+        ...(origin ? { followup: origin.plan } : {}),
       };
       try {
         atomic(db, () => {

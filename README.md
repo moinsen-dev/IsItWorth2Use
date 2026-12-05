@@ -56,6 +56,12 @@ Ein Repository zeigt unter **Für deine Projekte** die belegten Einsatzvorschlä
 
 In der Repository-Ansicht lassen sich bis zu acht zusätzliche Kajuto-Projekte gezielt für die nächste Probe wählen. Ähnliche Themen aus Beschreibung, Tags und offenen Fragen erscheinen oben in der Suche. Erst die Auswahl nimmt diese Projekte ins Prüfprofil des einzelnen Laufs auf.
 
+## Folgeproben aus dem Prüfbericht
+
+Unter **Nächste sinnvolle Probe** startet **Folgeprobe starten** einen eigenen Lauf. Der neue Bericht übernimmt die konkrete Frage und den Projektkontext des ursprünglichen Berichts. Beide Berichte bleiben über den Verlauf erreichbar. Benannte Python- und Node-Testdateien oder Beispiele aus dem Checkout lassen sich gezielt ausführen. Für weitergehende Fragen kennzeichnet der Bericht, ob das tatsächlich ausgeführte Verfahren die Frage beantwortet.
+
+Für Nakama und ein aus Kajuto ausgewähltes Neon Coil kann der Bericht eine Saisonprobe vorschlagen. Zwei automatisierte Spielclients spielen im konfigurierten Docker-Labor eine vollständige Grid-Dominion-Partie. Dazu werden die benötigten versionierten Spielquellen aus dem lokalen Checkout und die geprüften Laufzeitpakete auf den konfigurierten Docker-Rechner übertragen. Ein Laboradapter trägt die bestätigten Ergebnisse in einer privaten Nakama-Übungssaison ein. Beide Konten lesen die Tabelle unabhängig. Die offizielle Saisonliga des Spiels wird zusätzlich abgefragt. Erforderlich sind die vorbereiteten Nakama-Images für das geprüfte Release und der verfügbare lokale Projektordner. Die reguläre Dateivorschau umfasst auch die Dateien der Folgeprobe.
+
 ## Reife, Qualität und Sicherheit
 
 Jede neue Probe speichert den GitHub-Stand mit Erstellungsdatum, Sternen, letztem Push, Archivstatus, Aktivität der letzten 90 Tage und jüngstem stabilen Release aus den 30 abgerufenen Veröffentlichungen. Bei mehr als 100 Commits erscheint eine Untergrenze. Der Bericht verbindet diese Angaben mit Quellenauszügen, eigenen Testdateien des Repos, Workflows und tatsächlich ausgeführten Proben. Sterne beschreiben die Verbreitung. Für das Eignungsurteil zählen überprüfte Funktionen und der konkrete Projektbedarf.

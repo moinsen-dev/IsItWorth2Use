@@ -99,9 +99,33 @@ export function documentedDemo(files, docs) {
     };
   return null;
 }
-export async function tryRepository(source, id, revisit, url, releaseTag) {
+// A named test or example in the recommendation is run directly, using only checkout-owned paths.
+export function requestedTrial(files, question) {
+  for (const match of (question || '').matchAll(
+    /(?:^|[\s`"'(])((?:[\w.-]+\/)*[\w.-]+\.(?:py|[cm]?js))(?=$|[\s`"'),;:?!]|\.(?:\s|$))/g,
+  )) {
+    const path = match[1];
+    if (!files.has(path) || path.split('/').some((part) => part === '..' || part.startsWith('-'))) continue;
+    const python = path.endsWith('.py');
+    if (/(^|\/)(?:test_|tests?\/)|(?:[._](?:test|spec))\./.test(path))
+      return {
+        title: 'Gezielter Test · ' + path,
+        command: python ? ['python', '-m', 'pytest', '-q', '--', path] : ['node', '--test', path],
+        image: 'itisworth2use-runner:1',
+      };
+    if (/^(?:examples?|demos?|samples?)\//.test(path))
+      return {
+        title: 'Gezielte Funktionsprobe · ' + path,
+        command: [python ? 'python' : 'node', path],
+        image: 'itisworth2use-runner:1',
+      };
+  }
+  return null;
+}
+export async function tryRepository(source, id, revisit, url, releaseTag, question) {
   const nakama = url?.toLowerCase() === 'https://github.com/heroiclabs/nakama';
-  const demo = documentedDemo(source.files, source.evidence.docs);
+  const requested = requestedTrial(source.files, question);
+  const demo = requested || documentedDemo(source.files, source.evidence.docs);
   const trial = recipe(source.files, source.evidence.docs);
   let bundle, dependencyError;
   const needsBundle = (plan) => ['npm', 'node'].includes(plan?.command[0]);
@@ -124,9 +148,10 @@ export async function tryRepository(source, id, revisit, url, releaseTag) {
     return runTrial(prepared?.path || source.archive, runId, plan, prepared);
   }
   const suite = runSuite(source, id, revisit, nakama, trial, execute);
-  const scenario = nakama ? nakamaDemo(id, releaseTag) : demo ? execute(demo, id + '-demo') : null;
+  const scenario =
+    nakama && !requested ? nakamaDemo(id, releaseTag) : demo ? execute(demo, id + '-demo') : null;
   const [result, practical] = await Promise.all([suite, scenario]);
-  if (practical && !result.scenario) result.scenario = practical;
+  if (practical && (requested || !result.scenario)) result.scenario = practical;
   return result;
 }
 async function runSuite(source, id, revisit, nakama, trial, execute) {

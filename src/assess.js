@@ -1,3 +1,4 @@
+import { neonProject } from './followup.js';
 import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -78,7 +79,9 @@ export async function availability() {
 
 export async function assess(job, evidence) {
   const profile = job.profile;
-  const format = job.revisit ? revisitSchema : schema;
+  let base = job.revisit ? revisitSchema : schema;
+  if (neonProject(job)) base = base.extend({ nextRecipe: z.enum(['neon-season', 'evidence']) }).strict();
+  const format = job.followup ? base.extend({ followupCheck: checkSchema }).strict() : base;
   const jsonSchema = schemaJson(format);
   const prompt = [
     'Schreibe ein kurzes, ehrliches Eignungsurteil für den angegebenen Nutzer. Gib ausschließlich JSON im vorgegebenen Schema zurück.',
@@ -93,6 +96,16 @@ export async function assess(job, evidence) {
     profile.locale === 'en'
       ? 'Write all free-text fields in English. Keep the verdict enum as specified.'
       : 'Schreibe alle Freitextfelder auf Deutsch.',
+    ...(neonProject(job)
+      ? [
+          'Für nextRecipe wähle neon-season ausschließlich wenn next genau die unabhängigen Tabellenansichten zweier Neon-Coil-Clients nach einer Dominion-Partie meint. Dieses Laborverfahren prüft eine Nakama-Übungssaison und liest die offizielle Spiel-Liga. Für andere Ziele (etwa Wiederverbindung, Saisonwechsel, Last oder eine offizielle gewertete Partie) wähle evidence.',
+        ]
+      : []),
+    ...(job.followup
+      ? [
+          'Beantworte für followupCheck genau die vorgegebene Folgefrage mit dem neuen Protokoll. resolved = Frage positiv belegt, persists = negativ belegt, inconclusive = offen. Positiv und negativ verlangen ein wörtliches konkretes Zitat aus der tatsächlich ausgeführten passenden Probe. Ist das angefragte Szenario nicht ausgeführt, antworte inconclusive. Gib in explanation die fachliche Antwort und die Grenze an.',
+        ]
+      : []),
     jsonSchema,
     JSON.stringify({
       interests: profile.interests,
@@ -102,6 +115,7 @@ export async function assess(job, evidence) {
       evidence,
       trial: job.trial,
       earlierDecision: job.revisit,
+      followupQuestion: job.followup?.question,
     }),
   ].join('\n');
   const cwd = await mkdtemp(join(tmpdir(), 'worth-review-'));
@@ -206,6 +220,7 @@ export async function assess(job, evidence) {
     if (typeof output === 'string')
       output = JSON.parse(output.trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/g, ''));
     const valid = format.parse(output);
+    if (job.followup) valid.followupCheck = checkedReason(valid.followupCheck, job.trial);
     if (job.revisit) valid.reasonCheck = checkedReason(valid.reasonCheck, job.trial);
     if (
       !['bestanden', 'fehlgeschlagen'].includes(job.trial.state) &&

@@ -1,3 +1,4 @@
+import { nextStep, bindFollowup, followupHeading, seasonReport } from './followup.js';
 import { maintenance, engineeringReport, reviewHighlights, technicalText } from './engineering.js';
 import { revisitReport, bindReportDecision } from './revisit.js';
 import { api, esc, when } from './common.js';
@@ -95,11 +96,16 @@ function report(job, example, repo) {
   const a = job.assessment,
     t = job.trial,
     inProgress = active(job.status);
+  if (job.followup?.kind === 'neon-season') {
+    main.innerHTML = seasonReport(job) + revisitReport(job, inProgress, repo);
+    return;
+  }
   const phases = ['checkout', 'test', 'auswertung'];
   const summary = a?.summary?.replace(/^[^·\n]{1,90} · (?:Fertig|Läuft|Braucht dich|Blockiert) · /, '');
   main.innerHTML = `<a class="back" href="#${job.repositoryId ? 'repo/' + job.repositoryId : 'repos'}">← ${job.repositoryId ? tr('Zum Repository') : tr('Gespeicherte Repos')}</a><div class="report-head">
     <p class="metadata">${example || job.example ? tr('BEISPIELBERICHT · FIKTIVES PROFIL') : tr('PRÜFBERICHT')} · ${esc(when(job.created))}</p><h1>${esc(nameOf(job.url).split('/')[1])}</h1>
-    <a href="${esc(job.url)}" rel="noreferrer" target="_blank">${esc(nameOf(job.url))}</a> ${example ? `<button class="subtle" id="keep-example">${tr('Mit Beispielbericht merken')}</button>` : ''}</div>
+    <a href="${esc(job.url)}" rel="noreferrer" target="_blank">${esc(nameOf(job.url))}</a> ${job.nextTrialKind && repo && !example ? `<a href="#next-trial" id="next-jump">${tr('Zur nächsten Probe')} ↓</a>` : ''} ${example ? `<button class="subtle" id="keep-example">${tr('Mit Beispielbericht merken')}</button>` : ''}</div>
+    ${followupHeading(job)}
     ${revisitReport(job, inProgress, repo)}
     ${inProgress ? `<section class="card"><h2>${esc(words[job.status])}</h2><ol class="stage">${phases.map((p, i) => `<li class="${p === job.status ? 'current' : ''}">${i + 1}. ${[tr('Auschecken'), tr('Testen'), tr('Auswerten')][i]}</li>`).join('')}</ol><small>${tr('Dieser Bericht aktualisiert sich automatisch.')}</small></section>` : ''}
     <div class="grid section"><section class="card verdict"><h3>${tr('KI-Einschätzung')}</h3><h2>${esc(localStatus(a?.verdict) || (inProgress ? tr('In Arbeit') : tr('Urteil offen')))}</h2>
@@ -107,7 +113,7 @@ function report(job, example, repo) {
       a
         ? `<p>${esc(summary)}</p>${reviewHighlights(job)}${ratingDetails(a.rating)}<div class="divider"></div><h3>${tr('Passt zu diesen Projekten')}</h3>
     ${a.projects.length ? a.projects.map((p) => `<p><b>${esc(p.name)}</b><br>${technicalText(p.reason)}</p>`).join('') : `<p>${tr('Kein konkreter Projekttreffer im hinterlegten Profil.')}</p>`}
-    <div class="divider"></div><h3>${tr('Was offen bleibt')}</h3><ul>${a.limits.map((l) => `<li>${technicalText(l)}</li>`).join('')}</ul><h3>${tr('Nächste sinnvolle Probe')}</h3><p>${esc(a.next)}</p>`
+    <div class="divider"></div><h3>${tr('Was offen bleibt')}</h3><ul>${a.limits.map((l) => `<li>${technicalText(l)}</li>`).join('')}</ul>${nextStep(job, repo, example)}`
         : `<p>${esc(job.error || tr('Die KI wertet nach dem Test die Belege und dein Profil aus.'))}</p>`
     }</section>
     <aside class="card aside"><h2>${tr('Prüfbelege')}</h2><div class="keyvalue">
@@ -199,6 +205,7 @@ async function render() {
         space.repositories.find((r) => r.id === job.repositoryId),
       );
       bindReportDecision(job, render, current);
+      bindFollowup(job.id, current);
       const keep = document.getElementById('keep-example');
       if (keep)
         keep.onclick = async () => {

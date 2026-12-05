@@ -92,7 +92,7 @@ export function createLibrary(db, normalizeUrl) {
   const projectQuestions = () =>
     q('SELECT id,project_id AS projectId,text,answer FROM questions ORDER BY rowid').all();
   const historySql = `SELECT id, repo_id AS repositoryId, created, json_extract(data,'$.status') AS status,
-    json_extract(data,'$.finished') AS finished, json_extract(data,'$.commit') AS sha,
+    json_extract(data,'$.followup.parentId') AS parentId, json_extract(data,'$.finished') AS finished, json_extract(data,'$.commit') AS sha,
     json_extract(data,'$.trial.state') AS test, json_extract(data,'$.trial.scenario.state') AS scenario,
     json_extract(data,'$.revisit.decisionId') AS revisitDecisionId, json_extract(data,'$.revisit.date') AS revisitDate, json_extract(data,'$.assessment.reasonCheck.outcome') AS reasonOutcome,
     json_extract(data,'$.assessment.verdict') AS verdict, json_extract(data,'$.example') AS example FROM runs`;

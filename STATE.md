@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+5. Dezember 2026 · Im Prüfbericht startet **Folgeprobe starten** die gespeicherte Frage mit dem ursprünglichen Projektprofil. Die Ergebnisse sind mit dem Ausgangsbericht verknüpft.
+
+1. **Nakama mit Neon Coil geprüft.** Zwei automatisierte Original-Spielclients beendeten auf einem isolierten Spielserver je eine Dominion-Partie. Ein Laboradapter schrieb den bestätigten Endstand pro Konto in Nakama 3.42.0. Beide Konten lasen unabhängig dieselbe Übungsrangliste. Beim ersten Lauf führten beide Tabellen Alpha und Beta mit je einem Punkt. Beim zweiten stand Alpha mit drei Punkten vor Beta mit einem Punkt. In beiden Läufen blieb die offizielle Liga leer. Der Raum mit zwei Spielerplätzen und zwei Bots ist ungewertet. Die vorhandene Spieloberfläche wurde nicht um Nakama erweitert. [Erste Probe](http://127.0.0.1:4382/#probe/2ac628aa-1ead-4107-aee7-7279839f4ed6) · [Wiederholung](http://127.0.0.1:4382/#probe/4f3b4979-130a-4a35-883f-aa72a19f00de)
+2. **Berichtsverlauf geprüft.** Der Start übernimmt die Frage vom Server. Bereits laufende Folgeproben lassen sich wieder öffnen. Ein bewusster erneuter Lauf erhält einen eigenen Bericht. Allgemeine Folgeproben führen im Auftrag benannte Beispiele und Tests des Checkouts gezielt aus. Fehlt ein Nachweis, zeigt der Bericht die Frage als offen.
+3. **Abnahme.** 32 automatische Tests, deutsch-englischer Browsertest und zwei über die Oberfläche gestartete Saisonproben. Spielstand `3796c3192878`. Die Dateivorschau erfasste 101 Einträge der zweiten Folgeprobe. Deren Container und internes Netz wurden entfernt. Nach der Sichtprüfung stehen der Geltungsbereich der Übung, der offizielle Ligastatus und bei Punktgleichheit die Bedeutung der Platzierung direkt an der Tabelle. Die Gegenprüfung bestätigte die Lesbarkeit beider Spalten bei großer Schrift auf dem Mobilgerät. Der allgemeine Bericht behält seine bestehenden Spalten für Urteil und Belege.
+
+## Vertiefte Repository-Prüfung
+
 5. Dezember 2026 · Neue Prüfberichte verbinden ausgeführte Funktionen, Projektpflege, Codequalität, passive Sicherheitsprüfung und die Eignung für ausgewählte Projekte. Wiederholungsberichte schließen die Archiventscheidung direkt ab.
 
 1. **Nakama praktisch geprüft.** Zwei neue Proben ergänzen den ursprünglichen Bericht ohne Spiele im Profil. Die jüngste untersuchte den Checkout `0425901138d6` mit fünf bestandenen Go-Pakettests und separat Release 3.42.0. Zwei unabhängige Clients erhielten dieselbe Rangliste (42 und 17 Punkte), traten derselben weitergeleiteten Partie bei und bestätigten Spielnachrichten in beiden Richtungen. Die Startseite der Verwaltungskonsole lieferte HTTP 200. Der vorangegangene Gesamtversuch mit `go test ./...` scheiterte mit Compiler-, Ausführungs- und Vet-Diagnosen. Die vollständige Integrationssuite, Spielphysik, Last und Betriebskosten bleiben offen. [Persönlicher Prüfbericht](http://127.0.0.1:4382/#probe/6a5e817d-fb71-49ce-b117-97ba4dccd157)

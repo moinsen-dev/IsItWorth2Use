@@ -929,3 +929,41 @@ main {
     grid-template-columns: 1fr;
   }
 }
+#next-jump {
+  margin-inline-start: 1em;
+}
+.next-trial {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.next-trial button {
+  margin: 8px 0;
+}
+.next-trial .error:empty {
+  display: none;
+}
+.next-trial small {
+  display: block;
+}
+.season-table td small {
+  display: inline-block;
+  white-space: nowrap;
+  margin-left: 0.3em;
+}
+.season-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  margin: 16px 0 8px;
+}
+.season-table td,
+.season-table th {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 6px;
+}
+.season-table caption {
+  text-align: left;
+  color: var(--muted);
+  padding-bottom: 8px;
+}

@@ -31,6 +31,9 @@ export function localStatus(value) {
 }
 
 const english = {
+  'Zur nächsten Probe': 'Go to the next trial',
+  'Dieser Bericht enthält keine startbare Folgeprobe.': 'There is no follow-up to start for this report.',
+  'Ungültiger Startschlüssel.': 'Invalid trial request.',
   'Dateien im Checkout': 'files in the checkout',
   'Diese Entscheidung braucht eine abgeschlossene Wiederholungsprobe.':
     'Complete the retest before deciding.',

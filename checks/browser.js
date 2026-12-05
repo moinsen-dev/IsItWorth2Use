@@ -265,6 +265,42 @@ try {
   await page.getByRole('heading', { name: 'Decision', exact: true }).waitFor();
   await page.getByText('Decision history', { exact: true }).click();
   await page.getByText(reason, { exact: false }).first().waitFor();
+  const followupStore = openStore(home);
+  let seed;
+  const question = 'Run tests/test_layout.py with the larger font.';
+  try {
+    seed = followupStore.start('https://github.com/example/followup-check');
+    followupStore.save(
+      {
+        ...seed,
+        status: 'fertig',
+        assessment: { verdict: 'Ausprobieren', projects: [], limits: [], next: question },
+      },
+      null,
+    );
+  } finally {
+    followupStore.close();
+  }
+  await page.goto(origin + '/#probe/' + seed.id);
+  await page.getByRole('link', { name: 'Go to the next trial' }).click();
+  assert.equal(await page.locator('#next-trial').evaluate((el) => el === document.activeElement), true);
+  const followupResponse = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/followup'),
+  );
+  await page.getByRole('button', { name: 'Start follow-up', exact: true }).click();
+  const response = await followupResponse;
+  assert.equal(response.status(), 202);
+  const child = await response.json();
+  await page.getByRole('heading', { name: 'Inconclusive', exact: true }).waitFor();
+  await page.getByText(question, { exact: true }).waitFor();
+  const saved = await (await page.request.get(origin + '/api/runs/' + child.id)).json();
+  assert.equal(saved.followup.parentId, seed.id);
+  assert.equal(saved.followup.question, question);
+  await page.getByRole('link', { name: 'Original trial report' }).click();
+  assert.equal(
+    await page.getByRole('link', { name: 'Open follow-up report' }).getAttribute('href'),
+    '#probe/' + child.id,
+  );
   assert.deepEqual(errors, []);
   console.log(
     'Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Deutsch und Englisch geprüft.',

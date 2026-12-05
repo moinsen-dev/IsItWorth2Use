@@ -4,12 +4,12 @@ import { dirname, join } from 'node:path';
 import { run } from './process.js';
 
 // Fetch only content-addressed public registry tarballs. No package code or project npm config runs here.
-export function planPackages(lock) {
+export function planPackages(lock, runtimeOnly = false) {
   if (![2, 3].includes(lock.lockfileVersion) || !lock.packages)
     throw new Error('Das Prüflabor benötigt ein npm-Lockfile der Version 2 oder 3.');
   const downloads = new Map();
   for (const [path, entry] of Object.entries(lock.packages)) {
-    if (!path || entry.link || entry.inBundle) continue;
+    if (!path || entry.link || entry.inBundle || (runtimeOnly && entry.dev)) continue;
     if (
       !entry.resolved ||
       !/^https:\/\/registry\.npmjs\.org\/(?:@[\w.-]+\/)?[\w.-]+\/-\/[\w.+-]+\.tgz$/.test(entry.resolved) ||
@@ -36,8 +36,11 @@ export async function nodeBundle(source) {
     limit: 2_000_010,
   });
   if (raw.code !== 0 || raw.truncated) throw new Error('npm-Lockfile konnte nicht gelesen werden.');
-  const lock = JSON.parse(raw.stdout);
-  const downloads = planPackages(lock);
+  return bundlePackages(dir, JSON.parse(raw.stdout));
+}
+
+export async function bundlePackages(dir, lock, runtimeOnly = false) {
+  const downloads = planPackages(lock, runtimeOnly);
   if (!downloads.size) return null;
   const cache = join(dir, 'packages');
   await mkdir(cache, { recursive: true, mode: 0o700 });

@@ -9,11 +9,13 @@ export function nakamaImage(tag) {
 }
 const postgres = 'postgres:17-alpine',
   client = 'itisworth2use-runner:1';
-export async function nakamaDemo(id, tag) {
+export async function nakamaDemo(id, tag, season) {
   const image = nakamaImage(tag);
   if (!image)
     return {
-      scope: 'Nakama · Release-Funktionsprobe',
+      scope: season
+        ? 'Neon Coil · Saisonrangliste nach einer Dominion-Partie'
+        : 'Nakama · Release-Funktionsprobe',
       state: 'ungeprüft',
       log: 'Kein prüfbarer stabiler Release ermittelt.',
     };
@@ -34,12 +36,17 @@ export async function nakamaDemo(id, tag) {
       'Geräteanmeldung → Rangliste vergleichen → Konsole öffnen → Spielnachrichten in beide Richtungen',
     image,
   };
+  if (season) {
+    base.scope = 'Neon Coil · Saisonrangliste nach einer Dominion-Partie';
+    base.command = 'Zwei Spielclients verbinden → Partie beenden → Saisontabellen unabhängig lesen';
+  }
   const owned = [];
   let network = false,
     executed = false;
   const started = Date.now();
   const password = randomBytes(16).toString('hex'),
-    key = randomBytes(16).toString('hex');
+    key = randomBytes(16).toString('hex'),
+    rpcKey = randomBytes(16).toString('hex');
   async function must(args, options) {
     const result = await docker(args, options);
     if (result.code !== 0)
@@ -96,8 +103,11 @@ export async function nakamaDemo(id, tag) {
     ]);
     owned.push(db);
     await ready(['exec', db, 'pg_isready', '-U', 'postgres', '-d', 'nakama']);
+    const lua = season
+      ? await readFile(new URL('../runner/neon-season.lua', import.meta.url), 'utf8')
+      : 'local nk=require("nakama"); nk.leaderboard_create("lab_scores",false,"desc","best")';
     const init =
-      'mkdir -p /tmp/modules && printf "%s\\n" \'local nk=require("nakama"); nk.leaderboard_create("lab_scores",false,"desc","best")\' > /tmp/modules/lab.lua && /nakama/nakama migrate up --database.address "$DB" && exec /nakama/nakama --database.address "$DB" --runtime.path /tmp/modules --socket.server_key "$KEY"';
+      'mkdir -p /tmp/modules && printf "%s" "$LAB_MODULE" > /tmp/modules/lab.lua && /nakama/nakama migrate up --database.address "$DB" && exec /nakama/nakama --database.address "$DB" --runtime.path /tmp/modules --socket.server_key "$KEY" --runtime.http_key "$LAB_RPC_KEY"';
     await must([
       'run',
       '-d',
@@ -106,6 +116,10 @@ export async function nakamaDemo(id, tag) {
       ...restricted,
       '--user',
       '65534:65534',
+      '-e',
+      'LAB_MODULE=' + lua,
+      '-e',
+      'LAB_RPC_KEY=' + rpcKey,
       '-e',
       'DB=postgres:' + password + '@' + db + ':5432/nakama',
       '-e',
@@ -119,7 +133,9 @@ export async function nakamaDemo(id, tag) {
     owned.push(server);
     await ready(['exec', server, '/nakama/nakama', 'healthcheck']);
     const setupSeconds = (Date.now() - started) / 1000;
-    const script = await readFile(new URL('../runner/nakama-demo.mjs', import.meta.url), 'utf8');
+    const script = season
+      ? null
+      : await readFile(new URL('../runner/nakama-demo.mjs', import.meta.url), 'utf8');
     executed = true;
     const log = await must(
       [
@@ -128,7 +144,7 @@ export async function nakamaDemo(id, tag) {
         '-i',
         '--name',
         name + '-client',
-        ...restricted,
+        ...restricted.map((arg) => (season && arg.startsWith('/tmp:') ? arg.replace('64m', '192m') : arg)),
         '--user',
         '65534:65534',
         '-e',
@@ -136,28 +152,45 @@ export async function nakamaDemo(id, tag) {
         '-e',
         'NAKAMA_HOST=' + server,
         '--entrypoint',
-        'node',
-        client,
-        '--input-type=module',
-        '-',
+        ...(season
+          ? [
+              'sh',
+              '-e',
+              'LAB_RPC_KEY=' + rpcKey,
+              '-e',
+              'HOME=/tmp',
+              '--tmpfs',
+              '/work:rw,nosuid,nodev,size=320m,mode=1777',
+              client,
+              '-ec',
+              'cd /tmp && tar xf - && cd /work && tar xzf /tmp/source.tar.gz --no-same-owner && cp /tmp/offline-lock.json package-lock.json && cp /tmp/neon-season.mjs . && npm ci --offline --omit=dev --ignore-scripts --no-audit --no-fund && exec node neon-season.mjs',
+            ]
+          : ['node', client, '--input-type=module', '-']),
       ],
-      { input: script },
+      season ? { inputFile: season.bundlePath, timeout: 330000, limit: 16000 } : { input: script },
     );
+    const line = season && log.split('\n').find((l) => l.startsWith('SEASON_RESULT '));
+    if (season && !line) throw new Error('Kein auswertbarer Saisonvergleich im Prüfprotokoll.');
+    const comparison = line ? JSON.parse(line.slice('SEASON_RESULT '.length)) : null;
     return {
       ...base,
-      state: 'bestanden',
+      ...(comparison ? { season: comparison } : {}),
+      state: comparison && comparison.outcome !== 'match' ? 'fehlgeschlagen' : 'bestanden',
       seconds: (Date.now() - started) / 1000,
       log:
         'Fresh PostgreSQL database, schema migration and Nakama health check completed in ' +
         setupSeconds.toFixed(1) +
         ' s.\n' +
-        log,
+        (line ? log.replace(line, '').trim() : log),
     };
   } catch (error) {
     return {
       ...base,
       state: executed ? 'fehlgeschlagen' : 'ungeprüft',
-      log: error.message.replaceAll(password, '[redacted]').replaceAll(key, '[redacted]'),
+      log: error.message
+        .replaceAll(password, '[redacted]')
+        .replaceAll(key, '[redacted]')
+        .replaceAll(rpcKey, '[redacted]'),
     };
   } finally {
     if (executed) await docker(['rm', '-f', name + '-client']);

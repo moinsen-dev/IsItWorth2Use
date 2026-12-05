@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from './store.js';
 import { githubUpdates, inspectArchiveChanges } from './github.js';
+import { followupPlan } from './followup.js';
 import { evaluate } from './evaluate.js';
 import { readKajuto } from './kajuto.js';
 import { availability } from './assess.js';
@@ -20,6 +21,7 @@ const assets = new Map([
   ['/app.js', ['public/app.js', 'text/javascript']],
   ['/lifecycle.js', ['public/lifecycle.js', 'text/javascript']],
   ['/language.js', ['public/language.js', 'text/javascript']],
+  ['/followup.js', ['public/followup.js', 'text/javascript']],
   ['/revisit.js', ['public/revisit.js', 'text/javascript']],
   ['/common.js', ['public/common.js', 'text/javascript']],
   ['/project-matches.js', ['public/project-matches.js', 'text/javascript']],
@@ -40,6 +42,11 @@ async function body(req) {
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+function launch(job) {
+  void evaluate(store, home, job).catch((e) =>
+    console.error('Speichern der Probe fehlgeschlagen:', e.message),
+  );
 }
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -82,7 +89,9 @@ const server = http.createServer(async (req, res) => {
       if (path === '/api/runs') return json(store.list());
       if (/^\/api\/runs\/[\da-f-]{36}$/.test(path)) {
         const job = store.get(path.split('/').pop());
-        return job ? json(job) : json({ error: 'Probe nicht gefunden.' }, 404);
+        if (!job) return json({ error: 'Probe nicht gefunden.' }, 404);
+        const plan = followupPlan(job);
+        return json(plan ? { ...job, nextTrialKind: plan.kind } : job);
       }
     }
     if (req.method === 'POST' && path === '/api/kajuto/import') {
@@ -99,6 +108,12 @@ const server = http.createServer(async (req, res) => {
     const parts = path.split('/');
     const [, api, collection, id, action] = parts;
     if (api === 'api' && /^[a-f0-9-]{36}$/.test(id)) {
+      if (collection === 'runs' && parts.length === 5 && action === 'followup' && req.method === 'POST') {
+        const data = await body(req);
+        const { job, started } = store.startFollowup(id, data?.locale, data?.requestId);
+        if (started) launch(job);
+        return json({ id: job.id, status: job.status }, started ? 202 : 200);
+      }
       if (
         collection === 'runs' &&
         parts.length === 5 &&
@@ -176,9 +191,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/runs') {
       const data = await body(req);
       const job = store.start(data?.url, data?.locale, data?.decisionId, data?.projectIds);
-      void evaluate(store, home, job).catch((e) =>
-        console.error('Speichern der Probe fehlgeschlagen:', e.message),
-      );
+      launch(job);
       return json({ id: job.id, status: job.status }, 202);
     }
     json({ error: 'Nicht gefunden.' }, 404);

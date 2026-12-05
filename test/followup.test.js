@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openStore } from '../src/store.js';
+import { followupPlan, seasonTrial } from '../src/followup.js';
+import { requestedTrial } from '../src/trial.js';
+
+const url = 'https://github.com/heroiclabs/nakama';
+const question =
+  'Mit zwei Neon-Coil-Clients prüfen, ob beide nach einer abgeschlossenen Partie dieselbe Rangfolge in der Saisonrangliste sehen.';
+const parent = {
+  id: randomUUID(),
+  url,
+  status: 'fertig',
+  profile: { projects: [{ name: 'neon_coil', id: randomUUID() }] },
+  trial: { scenario: { image: 'registry.heroiclabs.com/heroiclabs/nakama:3.42.0' } },
+  assessment: { next: question },
+};
+
+test('Folgeprobe verwendet den gespeicherten Auftrag, das ausgewählte Spiel und das geprüfte Release', () => {
+  const plan = followupPlan(parent);
+  assert.deepEqual(plan, {
+    parentId: parent.id,
+    question,
+    kind: 'neon-season',
+    projectId: parent.profile.projects[0].id,
+    projectName: 'neon_coil',
+    release: '3.42.0',
+  });
+  const localized = {
+    next: 'Do the two clients read the same practice standings?',
+    nextRecipe: 'neon-season',
+  };
+  assert.equal(followupPlan({ ...parent, assessment: localized }).question, localized.next);
+  assert.equal(followupPlan({ ...parent, assessment: localized }).kind, 'neon-season');
+  assert.equal(followupPlan({ ...parent, profile: { projects: [] } }).kind, 'evidence');
+  assert.equal(followupPlan({ ...parent, url: 'https://github.com/example/nakama' }).kind, 'evidence');
+  assert.equal(
+    followupPlan({ ...parent, assessment: { next: 'Nach einem Reconnect die Saisonrangliste vergleichen.' } })
+      .kind,
+    'evidence',
+  );
+  for (const patch of [
+    { assessment: { next: ' ' } },
+    { example: true },
+    { status: 'test' },
+    { status: 'abgebrochen' },
+  ])
+    assert.equal(followupPlan({ ...parent, ...patch }), null);
+});
+test('Start, doppelte Klicks, eigener Verlauf und späterer Wiederholungsversuch bleiben eindeutig', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'worth-followup-'));
+  const store = openStore(dir);
+  t.after(async () => {
+    store.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  store.setProfile({
+    interests: 'Spiele',
+    provider: 'codex',
+    projects: [{ name: 'neon_coil' }, { name: 'Anderes Spiel' }],
+  });
+  const run = store.start(url);
+  store.save({ ...run, trial: parent.trial, status: 'fertig', assessment: parent.assessment }, null);
+  const original = store.get(run.id);
+  store.setProfile({ interests: 'Andere Ziele', provider: 'claude', projects: [] });
+  assert.throws(() => store.startFollowup(run.id, 'de', 'kein Schlüssel'), /Startschlüssel/);
+  const busy = store.start('https://github.com/example/other');
+  assert.throws(() => store.startFollowup(run.id, 'en', randomUUID()), /läuft bereits/);
+  store.save({ ...busy, status: 'fertig' }, null);
+  const key = randomUUID();
+  const first = store.startFollowup(run.id, 'en', key);
+  assert.equal(first.started, true);
+  assert.deepEqual(
+    first.job.profile.projects,
+    original.profile.projects.filter((p) => p.name === 'neon_coil'),
+  );
+  assert.equal(first.job.profile.locale, 'en');
+  assert.equal(first.job.profile.provider, 'codex');
+  assert.equal(first.job.followup.question, question);
+  for (const token of [key, randomUUID()]) {
+    const concurrent = store.startFollowup(run.id, 'de', token);
+    assert.equal(concurrent.job.id, first.job.id);
+    assert.equal(concurrent.started, false);
+  }
+  store.save({ ...first.job, status: 'fertig' }, null);
+  assert.equal(store.startFollowup(run.id, 'de', key).started, false);
+  const repeat = store.startFollowup(run.id, 'de', randomUUID());
+  assert.equal(repeat.started, true);
+  assert.equal(store.startFollowup(run.id, 'en', key).job.id, first.job.id);
+  const detail = store.library.repository(original.repositoryId);
+  assert.deepEqual(
+    detail.history.filter((h) => h.parentId === run.id).map((h) => h.id),
+    [repeat.job.id, first.job.id],
+  );
+  assert.deepEqual(store.get(run.id), original);
+  assert.throws(() => store.startFollowup(repeat.job.id, 'de', randomUUID()), /keine startbare/);
+});
+test('Fehlender lokaler Spielstand lässt die Saisonfrage offen', async () => {
+  const trial = await seasonTrial('/unbenutzt', { id: randomUUID() }, undefined);
+  assert.equal(trial.state, 'ungeprüft');
+  assert.equal(trial.season, undefined);
+});
+test('Eine im Folgeauftrag benannte Testdatei wird ausschließlich aus dem vorhandenen Checkout gewählt', () => {
+  const files = new Map(
+    [
+      'tests/test_join.py',
+      'demo/league.mjs',
+      'src/league.mjs',
+      '../tests/test_escape.py',
+      'tests/-flags.js',
+    ].map((x) => [x, {}]),
+  );
+  assert.deepEqual(requestedTrial(files, 'Bitte tests/test_join.py prüfen.').command, [
+    'python',
+    '-m',
+    'pytest',
+    '-q',
+    '--',
+    'tests/test_join.py',
+  ]);
+  assert.deepEqual(requestedTrial(files, 'Run demo/league.mjs.').command, ['node', 'demo/league.mjs']);
+  for (const input of [
+    'src/league.mjs',
+    'missing.py',
+    '../tests/test_escape.py',
+    'tests/-flags.js',
+    'http://example.org/demo/league.mjs',
+  ])
+    assert.equal(requestedTrial(files, input), null);
+});

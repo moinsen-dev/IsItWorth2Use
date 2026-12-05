@@ -9,6 +9,7 @@ const repoName = (url) => url.replace('https://github.com/', '');
 const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const reportText = (r) =>
   [
+    r.parentId ? t('Folgeprobe', 'Follow-up') : null,
     r.example ? tr('Beispielprofil') : null,
     r.test
       ? 'Test ' + localStatus(r.test)

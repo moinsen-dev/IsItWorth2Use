@@ -107,6 +107,9 @@ export async function inspectGithub(repo, get = github) {
   return {
     baselineId: baseline?.id || null,
     checkedAt: new Date().toISOString(),
+    created: meta.created_at,
+    stars: meta.stargazers_count,
+    pushed: meta.pushed_at,
     description: meta.description || '',
     topics: Array.isArray(meta.topics) ? meta.topics : [],
     language: meta.language || null,
@@ -198,4 +201,56 @@ export function githubUpdates(library, inspect = inspectGithub, archive = false)
       pending.delete(key);
     }
   };
+}
+
+export async function projectMaturity(url, get = github, now = new Date()) {
+  const path = '/repos/' + new URL(url).pathname.slice(1),
+    checkedAt = now.toISOString();
+  try {
+    const { data: repo } = await get(path);
+    const since = new Date(now.getTime() - 90 * 86400000).toISOString();
+    const [activity, releases, advisories] = await Promise.allSettled([
+      get(
+        path +
+          '/commits?sha=' +
+          encodeURIComponent(repo.default_branch) +
+          '&since=' +
+          encodeURIComponent(since) +
+          '&per_page=100',
+      ),
+      get(path + '/releases?per_page=30'),
+      get(path + '/security-advisories?per_page=30'),
+    ]);
+    const commits = activity.value?.data,
+      published = releases.value?.data
+        .filter((r) => !r.draft && r.published_at)
+        .sort((a, b) => b.published_at.localeCompare(a.published_at));
+    const latest = published?.find((r) => !r.prerelease);
+    return {
+      checkedAt,
+      created: repo.created_at,
+      stars: repo.stargazers_count,
+      pushed: repo.pushed_at,
+      archived: repo.archived,
+      branch: repo.default_branch,
+      license: repo.license?.spdx_id,
+      description: repo.description,
+      topics: repo.topics || [],
+      commits90: commits?.length ?? null,
+      commitsPartial: activity.value?.more ?? false,
+      latestCommit: commits?.[0]?.commit?.committer?.date || null,
+      release: latest
+        ? {
+            tag: latest.tag_name,
+            published: latest.published_at,
+            url: url + '/releases/tag/' + encodeURIComponent(latest.tag_name),
+          }
+        : null,
+      releaseAvailable: releases.status === 'fulfilled',
+      advisories: advisories.value?.data.map((a) => ({ id: a.ghsa_id, severity: a.severity })) ?? null,
+      advisoriesPartial: advisories.value?.more ?? false,
+    };
+  } catch {
+    return { checkedAt, unavailable: true };
+  }
 }

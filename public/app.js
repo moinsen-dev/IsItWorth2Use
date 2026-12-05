@@ -1,4 +1,5 @@
-import { revisitReport } from './revisit.js';
+import { maintenance, engineeringReport, reviewHighlights, technicalText } from './engineering.js';
+import { revisitReport, bindReportDecision } from './revisit.js';
 import { api, esc, when } from './common.js';
 import { archiveView, storageView, cleanupView, ratingDetails } from './lifecycle.js';
 import { locale, t, tr, localStatus } from './language.js';
@@ -90,34 +91,44 @@ function profileView(projectList, returnRepoId, returnDashboard) {
     }
   };
 }
-function report(job, example) {
+function report(job, example, repo) {
   const a = job.assessment,
     t = job.trial,
     inProgress = active(job.status);
   const phases = ['checkout', 'test', 'auswertung'];
+  const summary = a?.summary?.replace(/^[^·\n]{1,90} · (?:Fertig|Läuft|Braucht dich|Blockiert) · /, '');
   main.innerHTML = `<a class="back" href="#${job.repositoryId ? 'repo/' + job.repositoryId : 'repos'}">← ${job.repositoryId ? tr('Zum Repository') : tr('Gespeicherte Repos')}</a><div class="report-head">
     <p class="metadata">${example || job.example ? tr('BEISPIELBERICHT · FIKTIVES PROFIL') : tr('PRÜFBERICHT')} · ${esc(when(job.created))}</p><h1>${esc(nameOf(job.url).split('/')[1])}</h1>
     <a href="${esc(job.url)}" rel="noreferrer" target="_blank">${esc(nameOf(job.url))}</a> ${example ? `<button class="subtle" id="keep-example">${tr('Mit Beispielbericht merken')}</button>` : ''}</div>
-    ${revisitReport(job, inProgress)}
+    ${revisitReport(job, inProgress, repo)}
     ${inProgress ? `<section class="card"><h2>${esc(words[job.status])}</h2><ol class="stage">${phases.map((p, i) => `<li class="${p === job.status ? 'current' : ''}">${i + 1}. ${[tr('Auschecken'), tr('Testen'), tr('Auswerten')][i]}</li>`).join('')}</ol><small>${tr('Dieser Bericht aktualisiert sich automatisch.')}</small></section>` : ''}
     <div class="grid section"><section class="card verdict"><h3>${tr('KI-Einschätzung')}</h3><h2>${esc(localStatus(a?.verdict) || (inProgress ? tr('In Arbeit') : tr('Urteil offen')))}</h2>
     ${
       a
-        ? `<p>${esc(a.summary)}</p>${ratingDetails(a.rating)}<div class="divider"></div><h3>${tr('Passt zu diesen Projekten')}</h3>
-    ${a.projects.length ? a.projects.map((p) => `<p><b>${esc(p.name)}</b><br>${esc(p.reason)}</p>`).join('') : `<p>${tr('Kein konkreter Projekttreffer im hinterlegten Profil.')}</p>`}
-    <div class="divider"></div><h3>${tr('Was offen bleibt')}</h3><ul>${a.limits.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><h3>${tr('Nächste sinnvolle Probe')}</h3><p>${esc(a.next)}</p>`
+        ? `<p>${esc(summary)}</p>${reviewHighlights(job)}${ratingDetails(a.rating)}<div class="divider"></div><h3>${tr('Passt zu diesen Projekten')}</h3>
+    ${a.projects.length ? a.projects.map((p) => `<p><b>${esc(p.name)}</b><br>${technicalText(p.reason)}</p>`).join('') : `<p>${tr('Kein konkreter Projekttreffer im hinterlegten Profil.')}</p>`}
+    <div class="divider"></div><h3>${tr('Was offen bleibt')}</h3><ul>${a.limits.map((l) => `<li>${technicalText(l)}</li>`).join('')}</ul><h3>${tr('Nächste sinnvolle Probe')}</h3><p>${esc(a.next)}</p>`
         : `<p>${esc(job.error || tr('Die KI wertet nach dem Test die Belege und dein Profil aus.'))}</p>`
     }</section>
     <aside class="card aside"><h2>${tr('Prüfbelege')}</h2><div class="keyvalue">
-    <div><b>${tr('Softwaretest')}</b>${t ? `<span class="pill ${t.state === 'fehlgeschlagen' ? 'failed' : t.state === 'bestanden' ? '' : 'pending'}">${esc(localStatus(t.state))}</span><p>${esc(t.scope)}</p>` : tr('Steht aus')}</div>
+    ${t?.scenario ? `<div><b>${tr('Funktionsprobe')}</b><a class="pill ${t.scenario.state === 'bestanden' ? '' : t.scenario.state === 'fehlgeschlagen' ? 'failed' : 'pending'}" href="#scenario-detail" id="scenario-jump">${esc(localStatus(t.scenario.state))}</a><p>${esc(tr(t.scenario.scope))}</p></div>` : ''}
+    <div><b>${tr('Softwaretest')}</b>${t ? `<span class="pill ${t.state === 'fehlgeschlagen' ? 'failed' : t.state === 'bestanden' ? '' : 'pending'}">${esc(localStatus(t.state))}</span><p>${esc(tr(t.scope))}</p>` : tr('Steht aus')}</div>
     ${t?.command ? `<div><b>${tr('Testbefehl')}</b><code>${esc(t.command)}</code></div>` : ''}
-    ${t?.image ? `<div><b>${tr('Laufumgebung')}</b><code>${esc(t.image)}</code>${t.imageId ? `<br><code>${esc(t.imageId.slice(0, 19))}</code>` : ''}</div>` : ''}
-    ${t?.seconds != null ? `<div><b>${tr('Testdauer / Exit-Code')}</b>${t.seconds} s · ${esc(t.code ?? '—')}</div>` : ''}
-    ${job.commit ? `<div><b>${tr('Geprüfter Stand')}</b><a href="${esc(job.url)}/tree/${esc(job.commit)}" target="_blank" rel="noreferrer"><code>${esc(job.commit.slice(0, 12))}</code></a> · ${esc(job.files)} ${tr('Dateien')}</div>` : ''}
+    ${t?.image ? `<div><b>${tr('Laufumgebung')}</b><code>${esc(t.image)}</code>${t.imageId ? `<br><code>${esc(t.imageId.slice(0, 19))}…</code>` : ''}</div>` : ''}
+    ${t?.seconds != null ? `<div><b>${tr('Testdauer / Exit-Code')}</b>${t.seconds} s · Exit ${esc(t.code ?? '—')}</div>` : ''}
+    ${job.commit ? `<div><b>${tr('Geprüfter Stand')}</b><a href="${esc(job.url)}/tree/${esc(job.commit)}" target="_blank" rel="noreferrer"><code>${esc(job.commit.slice(0, 12))}</code></a> · ${esc(job.files)} ${tr('Dateien im Checkout')}</div>` : ''}
     <div><b>${tr('KI-Anbieter')}</b>${esc(system.providers[job.profile.provider].label)}</div></div></aside></div>
-    ${t?.scenario ? `<section class="card section"><h2>${tr('Funktionsprobe')}</h2><h3>${esc(t.scenario.scope)} · ${esc(localStatus(t.scenario.state))}</h3><p>${esc(t.scenario.command)}</p><pre>${esc(t.scenario.log)}</pre></section>` : ''}
+    ${maintenance(job.maturity, job.url)}
+    ${t?.scenario ? `<section class="card section" id="scenario-detail"><h2>${tr('Funktionsprobe')}</h2><h3>${esc(tr(t.scenario.scope))} · ${esc(localStatus(t.scenario.state))}</h3><p>${esc(tr(t.scenario.command))}</p>${t.scenario.image ? `<code>${esc(t.scenario.image)}</code>` : ''}<pre>${esc(t.scenario.log)}</pre></section>` : ''}
+    ${engineeringReport(job)}
     ${t?.log ? `<details class="card section"><summary>${tr('Testprotokoll (Auszug) anzeigen')}</summary><pre>${esc(t.log)}</pre></details>` : ''}
     <details class="card section"><summary>${tr('Verwendetes Profil und Quellen')}</summary><p class="hint">${esc(job.profile.interests)}</p>${job.profile.projects.map((p) => `<p><b>${esc(p.name)}</b> · ${esc(p.description)}</p>`).join('')}<p class="metadata">${esc(job.documents?.join(' · '))}</p></details>`;
+  const jump = document.getElementById('scenario-jump');
+  if (jump)
+    jump.onclick = (ev) => {
+      ev.preventDefault();
+      document.getElementById('scenario-detail')?.scrollIntoView();
+    };
 }
 async function render() {
   clearTimeout(timer);
@@ -133,14 +144,15 @@ async function render() {
     if (!current()) return;
     system = available;
     profile = settings;
-    const repoId =
-      route === 'probe' ? space.repositories.find((r) => r.history.some((run) => run.id === id))?.id : id;
+    const repoId = ['probe', 'pruefdateien'].includes(route)
+      ? space.repositories.find((r) => r.history.some((run) => run.id === id))?.id
+      : id;
     const archived = space.repositories.find((r) => r.id === repoId)?.archived;
     const nav = ['archiv', 'speicher', 'profil'].includes(route)
       ? route
       : route === 'aufraeumen'
         ? 'speicher'
-        : ['repo', 'repos', 'verwerfen', 'labor', 'probe', 'beispiel'].includes(route)
+        : ['repo', 'repos', 'verwerfen', 'labor', 'probe', 'beispiel', 'pruefdateien'].includes(route)
           ? archived
             ? 'archiv'
             : 'repos'
@@ -151,6 +163,11 @@ async function render() {
     });
     if (route === 'archiv') return archiveView(space.repositories);
     if (route === 'speicher') return storageView(space.repositories, current);
+    if (route === 'pruefdateien') {
+      const repo = space.repositories.find((r) => r.id === repoId);
+      if (!repo) throw new Error(t('Probe nicht gefunden.', 'Trial not found.'));
+      return cleanupView(repo, 'cleanup', current, id);
+    }
     if (route === 'verwerfen' || route === 'aufraeumen') {
       const repo = space.repositories.find((r) => r.id === id);
       if (!repo) throw new Error(t('Repository nicht gefunden.', 'Repository not found.'));
@@ -176,7 +193,12 @@ async function render() {
     if (route === 'beispiel' || route === 'probe') {
       const job = await api(route === 'beispiel' ? '/mimvox.json' : '/api/runs/' + encodeURIComponent(id));
       if (!current()) return;
-      report(job, route === 'beispiel');
+      report(
+        job,
+        route === 'beispiel',
+        space.repositories.find((r) => r.id === job.repositoryId),
+      );
+      bindReportDecision(job, render, current);
       const keep = document.getElementById('keep-example');
       if (keep)
         keep.onclick = async () => {

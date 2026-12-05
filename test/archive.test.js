@@ -129,3 +129,49 @@ test('Gleichzeitige Bestätigungen und beispielhafte Fremdberichte bleiben konsi
   assert(outcomes.some((x) => x.status === 'fulfilled'));
   assert.equal(store.library.repository(repo.id).decisions.length, 1);
 });
+test('Berichtsentscheidung räumt genau eine Probe ab und behält Grund und Ergebnis', async (t) => {
+  const { home, store, repo, dir, run, api } = await fixture(t);
+  const reason = 'Für unser Spiel zu langsam.';
+  await api.commit(repo.id, { kind: 'archive', reason, token: (await api.preview(repo.id)).token });
+  const archive = store.library.repository(repo.id).archived;
+  const older = store.start(repo.url, 'de', archive.id);
+  store.save({ ...older, status: 'fertig' }, null);
+  const oldDir = join(home, 'proben', older.id, 'repo');
+  await mkdir(oldDir, { recursive: true });
+  await writeFile(join(oldDir, 'alt'), 'andere Probe');
+  const current = store.start(repo.url, 'de', archive.id);
+  assert.throws(() => api.decide(repo.id, current.id, { choice: 'stay' }));
+  store.save({ ...current, status: 'fertig', trial: { state: 'bestanden', log: 'Vergleichsbeleg' } }, null);
+  const newDir = join(home, 'proben', current.id);
+  await mkdir(join(newDir, 'repo'), { recursive: true });
+  await writeFile(join(newDir, 'repo', 'neu'), 'neue Prüfdatei');
+  await writeFile(join(newDir, 'export'), 'Eigener Export');
+  await assert.rejects(api.preview(repo.id, current.id), /zuerst/);
+  assert.deepEqual(api.decide(repo.id, current.id, { choice: 'stay' }), { choice: 'stay' });
+  assert.deepEqual(api.decide(repo.id, current.id, { choice: 'stay' }), { choice: 'stay' });
+  const whole = await api.preview(repo.id);
+  const scoped = await api.preview(repo.id, current.id);
+  assert(scoped.bytes > 0);
+  assert(scoped.files.every((f) => f.path.startsWith('proben/' + current.id)));
+  await assert.rejects(api.commit(repo.id, { kind: 'cleanup', token: whole.token }, current.id), /Vorschau/);
+  await assert.rejects(api.commit(repo.id, { kind: 'cleanup', token: scoped.token }), /Vorschau/);
+  const deleted = await api.commit(repo.id, { kind: 'cleanup', token: scoped.token }, current.id);
+  assert.equal(deleted.bytes, scoped.bytes);
+  assert.deepEqual(await api.commit(repo.id, { kind: 'cleanup', token: scoped.token }, current.id), deleted);
+  assert.equal(await readFile(join(newDir, 'export'), 'utf8'), 'Eigener Export');
+  assert.equal(await readFile(join(oldDir, 'alt'), 'utf8'), 'andere Probe');
+  await assert.rejects(lstat(join(newDir, 'repo')), { code: 'ENOENT' });
+  assert.equal(store.library.repository(repo.id).archived.reason, reason);
+  assert.equal(store.get(current.id).trial.log, 'Vergleichsbeleg');
+  assert.equal(store.get(run.id).trial.log, 'Echte Prüfdaten');
+  assert.throws(() => api.decide(repo.id, current.id, { choice: 'restore' }));
+  api.decide(repo.id, current.id, { choice: 'restore', previous: 'stay' });
+  assert.equal(store.library.repository(repo.id).archived, null);
+  await api.commit(repo.id, {
+    kind: 'archive',
+    reason: 'Neuer Grund',
+    token: (await api.preview(repo.id)).token,
+  });
+  assert.throws(() => api.decide(repo.id, older.id, { choice: 'restore' }), /aktuell/);
+  await assert.rejects(api.preview(repo.id, current.id), /aktuell/);
+});

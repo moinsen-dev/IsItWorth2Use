@@ -1,5 +1,5 @@
 import { api, esc, when } from './common.js';
-import { locale, t, tr } from './language.js';
+import { locale, t, tr, bytes } from './language.js';
 
 const outcome = (value) =>
   ({
@@ -8,7 +8,7 @@ const outcome = (value) =>
     inconclusive: t('Mit dieser Probe offen', 'Inconclusive in this trial'),
   })[value] || t('Mit dieser Probe offen', 'Inconclusive in this trial');
 
-function measurement(quote) {
+function measurement(quote, explanation) {
   // Pytest prints simple numeric expected/actual comparisons in the assertion excerpt.
   const match =
     /(?:^|\s)assert (?:\((?:True|False), )?(-?\d+(?:\.\d+)?)\)? == (?:\((?:True|False), )?(-?\d+(?:\.\d+)?) ± (\d+(?:\.\d+)?)(?:\)|$)/m.exec(
@@ -16,9 +16,67 @@ function measurement(quote) {
     );
   if (!match) return '';
   const value = (n) => new Intl.NumberFormat(locale, { maximumSignificantDigits: 16 }).format(Number(n));
-  return `<p><b>${t('Gemessen', 'Measured')}</b> ${value(match[1])} · <b>${t('Erwartet', 'Expected')}</b> ${value(match[2])} ± ${value(match[3])}</p>`;
+  const seconds =
+    /\b(?:sekunden|seconds)\b/i.test(explanation || '') &&
+    /(?:sekunden|seconds| s\b)/i.test(
+      (explanation || '').replace(/[,]/g, '.').split(match[1]).slice(1).join(''),
+    );
+  const unit = seconds ? ' s' : '';
+  return `<p><b>${t('Gemessen', 'Measured')}</b> ${value(match[1])}${unit} · <b>${t('Erwartet im Test', 'Expected by the test')}</b> ${value(match[2])} ± ${value(match[3])}${unit}</p>`;
 }
-export function revisitReport(job, running) {
+function decisionControls(job, repo) {
+  if (!repo || job.example) return '';
+  const archive = repo.archived,
+    prior = job.revisit;
+  const current =
+    archive && (prior.decisionId ? archive.id === prior.decisionId : archive.created === prior.date);
+  const choice = repo.decisions.find(
+    (event) => event.runId === job.id && ['stay', 'restore'].includes(event.kind),
+  )?.kind;
+  const cleanup = repo.decisions.find((event) => event.runId === job.id && event.kind === 'trial-cleanup');
+  const restore = t('In die Sammlung aufnehmen', 'Restore to collection'),
+    stay = t('Im Archiv lassen', 'Keep archived');
+  const outcome = job.assessment?.reasonCheck?.outcome;
+  const restoreButton = `<button class="${outcome === 'resolved' ? '' : 'subtle'}" data-choice="restore">${restore}</button>`;
+  let content;
+  if (!current) {
+    content = repo.archived
+      ? t('Das Repo wurde inzwischen erneut archiviert.', 'This repository has since been archived again.')
+      : t('Das Repo ist in deiner Sammlung.', 'The repository is in your collection.');
+    content += ` <a href="#repo/${repo.id}">${t('Repository öffnen', 'Open repository')}</a>`;
+  } else if (choice === 'stay') {
+    content = `<p>${t('Du hast das Repo im Archiv gelassen.', 'You kept the repository archived.')}</p>
+    ${cleanup?.result?.complete ? `<p role="status">${t('Prüfdateien dieser Probe abgeräumt', 'Trial files cleaned up')} · ${bytes(cleanup.result.bytes)}</p>` : `<p><a href="#pruefdateien/${job.id}">${t('Prüfdateien dieser Probe ansehen und aufräumen', 'Review and clean up this trial’s files')}</a></p>`}
+    <button class="subtle" data-choice="restore" data-previous="stay">${restore}</button>`;
+  } else {
+    content = `<p>${t('Wenn das Repo im Archiv bleibt, kannst du anschließend die Dateien dieser Probe aufräumen.', 'If you keep it archived, you can review and clean up this trial’s files next.')}</p><div class="report-choices">${restoreButton}<button class="${outcome === 'persists' ? '' : 'subtle'}" data-choice="stay">${stay}</button></div>`;
+  }
+  return `<div id="report-decision" class="section"><h3>${t('Deine Entscheidung', 'Your decision')}</h3>${content}<p role="alert" class="error"></p></div>`;
+}
+export function bindReportDecision(job, render, current) {
+  const panel = document.querySelector('#report-decision');
+  if (!panel) return;
+  panel.onclick = async (ev) => {
+    const button = ev.target.closest('button[data-choice]');
+    if (!button || button.disabled) return;
+    const buttons = panel.querySelectorAll('button');
+    buttons.forEach((b) => (b.disabled = true));
+    try {
+      await api('/api/runs/' + job.id + '/decision', 'POST', {
+        choice: button.dataset.choice,
+        previous: button.dataset.previous,
+      });
+      if (!current()) return;
+      if (button.dataset.choice === 'stay') location.hash = 'pruefdateien/' + job.id;
+      else await render();
+    } catch (error) {
+      if (current()) panel.querySelector('[role=alert]').textContent = error.message;
+    } finally {
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  };
+}
+export function revisitReport(job, running, repo) {
   if (!job.revisit) return '';
   const prior = job.revisit,
     check = job.assessment?.reasonCheck,
@@ -28,8 +86,8 @@ export function revisitReport(job, running) {
   <p>${t('Damals verworfen am', 'Originally discarded on')} ${esc(when(prior.date))}${prior.runId ? ` · <a href="#probe/${prior.runId}">${t('Damaliger Prüfbericht', 'Original trial report')}</a>` : ''}</p>
   <h3>${running ? t('Wiederholungsprobe läuft', 'Retest in progress') : outcome(check?.outcome)}</h3>
   ${running ? '' : `<p>${esc(check?.explanation || t('Es fehlt ein Prüfergebnis, das diesen Grund direkt beantwortet.', 'No test result directly answers this reason.'))}</p>`}
-  ${check?.quote ? `${measurement(check.quote)}<details class="hint"><summary>${t('Beleg aus dem neuen Testprotokoll', 'Evidence from the new test log')}</summary><pre>${esc(check.quote)}</pre></details>` : ''}
-  ${repeat ? `<details><summary>${t('Wiederholte Testfälle ansehen', 'View repeated test cases')}</summary><code>${esc(repeat.command)}</code><pre>${esc(repeat.log)}</pre></details>` : ''}</section>`;
+  ${check?.quote ? `${measurement(check.quote, check.explanation)}<details class="hint"><summary>${t('Beleg aus dem neuen Testprotokoll', 'Evidence from the new test log')}</summary><pre>${esc(check.quote)}</pre></details>` : ''}
+  ${repeat ? `<details><summary>${t('Wiederholte Testfälle ansehen', 'View repeated test cases')}</summary><code>${esc(repeat.command)}</code><pre>${esc(repeat.log)}</pre></details>` : ''}${running ? '' : decisionControls(job, repo)}</section>`;
 }
 const running = (run) => ['checkout', 'test', 'auswertung'].includes(run.status);
 function recentTrial(repo) {

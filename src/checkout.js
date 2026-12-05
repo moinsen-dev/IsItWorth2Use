@@ -1,3 +1,4 @@
+import { inspectEngineering, isTest } from './engineering.js';
 import { mkdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { run } from './process.js';
@@ -70,7 +71,7 @@ export async function checkout(url, dir) {
         docs[name] = JSON.stringify({
           name: packageName,
           description,
-          scripts: { test: scripts?.test },
+          scripts: { test: scripts?.test, demo: scripts?.demo, example: scripts?.example },
           engines,
         });
         continue;
@@ -80,11 +81,12 @@ export async function checkout(url, dir) {
     }
     docs[name] = content.slice(0, 9000);
   }
-  const tests = [...files.keys()].filter(
-    (p) =>
-      !/(^|\/)(vendor|node_modules)\//.test(p) &&
-      /(^|\/)(tests?|__tests__)\/|[._](test|spec)\.[jt]s$/.test(p),
-  );
+  const tests = [...files.keys()].filter(isTest);
+  const engineering = await inspectEngineering(files, async (path) => {
+    const f = files.get(path);
+    if (!f || f.size > 3_000_000) return null;
+    return git(inRepo(['cat-file', 'blob', f.oid]), { limit: 3_100_000 });
+  });
   const entrypoints = [...files.keys()]
     .filter(
       (path) =>
@@ -101,12 +103,13 @@ export async function checkout(url, dir) {
     const { oid, size } = files.get(path);
     if (size > 180_000) continue;
     const content = await git(inRepo(['cat-file', 'blob', oid]), { limit: 190_000 });
-    excerpts[path] = content.slice(0, 1300);
+    excerpts[path] = content.slice(0, 4200);
   }
   return {
     archive,
     files,
     evidence: {
+      engineering,
       commit,
       files: files.size,
       archiveBytes: (await stat(archive)).size,

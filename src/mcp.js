@@ -69,9 +69,9 @@ serveStdio(() => {
   tool(
     'start_evaluation',
     'Startet eine isolierte Probe für ein öffentliches GitHub-Repository mit dem gespeicherten Profil. Liefert eine Lauf-ID. Ergebnis mit get_evaluation abrufen.',
-    z.object({ url: z.string().max(250) }),
+    z.object({ url: z.string().max(250), projectIds: z.array(z.uuid()).max(8).optional() }),
     false,
-    ({ url }) => request('/api/runs', 'POST', { url }),
+    (input) => request('/api/runs', 'POST', input),
   );
   tool(
     'list_evaluations',

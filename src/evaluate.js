@@ -1,9 +1,12 @@
 import { join } from 'node:path';
 import { checkout } from './checkout.js';
 import { tryRepository } from './trial.js';
+import { projectMaturity } from './github.js';
+import { dependencyAudit } from './engineering.js';
 import { assess } from './assess.js';
 
 export async function evaluate(store, home, job) {
+  const maturity = projectMaturity(job.url);
   try {
     const source = await checkout(job.url, join(home, 'proben', job.id));
     job.commit = source.evidence.commit;
@@ -11,11 +14,19 @@ export async function evaluate(store, home, job) {
     job.documents = [...Object.keys(source.evidence.docs), ...Object.keys(source.evidence.excerpts)];
     job.status = 'test';
     store.save(job);
-    job.trial = await tryRepository(source, job.id, job.revisit);
+    const { packages, ...code } = source.evidence.engineering;
+    const [health, audit, trial] = await Promise.all([
+      maturity,
+      dependencyAudit(packages),
+      maturity.then((health) => tryRepository(source, job.id, job.revisit, job.url, health.release?.tag)),
+    ]);
+    job.maturity = health;
+    job.engineering = { ...code, dependencies: audit };
+    job.trial = trial;
     job.status = 'auswertung';
     store.save(job);
     try {
-      job.assessment = await assess(job, source.evidence);
+      job.assessment = await assess(job, { ...source.evidence, engineering: job.engineering });
       job.status = 'fertig';
     } catch (e) {
       job.status = 'teilweise';
@@ -25,6 +36,7 @@ export async function evaluate(store, home, job) {
           : e.message;
     }
   } catch (e) {
+    job.maturity = await maturity;
     job.status = 'fehlgeschlagen';
     job.error = e.message;
   }

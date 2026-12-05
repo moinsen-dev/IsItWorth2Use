@@ -1,7 +1,12 @@
+import { nakamaDemo } from './nakama.js';
 import { nodeBundle } from './npm-packages.js';
 import { readFile } from 'node:fs/promises';
 import { run } from './process.js';
 
+function goImage(docs) {
+  const version = /^go\s+(\d+\.\d+)(?:\.\d+)?\s*$/m.exec(docs['go.mod'] || '')?.[1] || '1.26';
+  return 'golang:' + version + '-bookworm';
+}
 export function recipe(files, docs) {
   if (
     files.has('pyproject.toml') ||
@@ -26,8 +31,13 @@ export function recipe(files, docs) {
       return { title: 'Node-Tests', command: ['node', '--test'], image: 'itisworth2use-runner:1' };
     }
   }
-  if (files.has('go.mod'))
-    return { title: 'Go-Tests ohne Netz', command: ['go', 'test', './...'], image: 'golang:1.26-bookworm' };
+  if (files.has('go.mod')) {
+    return {
+      title: 'Go-Tests ohne Netz',
+      command: ['go', 'test', './...'],
+      image: goImage(docs),
+    };
+  }
   if (files.has('Cargo.toml'))
     return {
       title: 'Rust-Tests ohne Netz',
@@ -46,27 +56,96 @@ export function previousFailures(log, files) {
   }
   return [...cases].slice(0, 8);
 }
-export async function tryRepository(source, id, revisit) {
+export function documentedDemo(files, docs) {
+  const readme = Object.entries(docs).find(([name]) => /^readme\b/i.test(name))?.[1] || '';
+  for (const match of readme.matchAll(
+    /^\s*(?:\$ )?(python3?|node) (?:\.\/)?((?:examples?|demos?|samples?)\/[a-zA-Z0-9_./-]+\.(?:py|[cm]?js))\s*$/gm,
+  )) {
+    const [, program, path] = match;
+    if (path.split('/').includes('..') || !files.has(path)) continue;
+    return {
+      title: 'Dokumentierte Demo · ' + path,
+      command: [program, path],
+      image: 'itisworth2use-runner:1',
+    };
+  }
+  const npm = /^\s*(?:\$ )?npm run (demo|example)\s*$/m.exec(readme);
+  if (npm && files.has('package.json')) {
+    try {
+      const script = npm[1];
+      if (JSON.parse(docs['package.json']).scripts?.[script])
+        return {
+          title: 'Dokumentierte Demo · npm run ' + script,
+          command: ['npm', 'run', script],
+          image: 'itisworth2use-runner:1',
+        };
+    } catch {}
+  }
+  const go = /^\s*(?:\$ )?go run \.\/((?:examples?|demos?|samples?)\/[A-Za-z0-9_/-]+)\s*$/m.exec(readme);
+  if (go && files.has('go.mod') && files.has(go[1] + '/main.go')) {
+    const image = goImage(docs);
+    return { title: 'Dokumentierte Demo · ' + go[1], command: ['go', 'run', './' + go[1]], image };
+  }
+  const rust = /^\s*(?:\$ )?cargo run --example ([A-Za-z0-9_-]+)\s*$/m.exec(readme);
+  if (
+    rust &&
+    files.has('Cargo.toml') &&
+    (files.has('examples/' + rust[1] + '.rs') || files.has('examples/' + rust[1] + '/main.rs'))
+  )
+    return {
+      title: 'Dokumentierte Demo · ' + rust[1],
+      command: ['cargo', 'run', '--offline', '--example', rust[1]],
+      image: 'rust:1-bookworm',
+    };
+  return null;
+}
+export async function tryRepository(source, id, revisit, url, releaseTag) {
+  const nakama = url?.toLowerCase() === 'https://github.com/heroiclabs/nakama';
+  const demo = documentedDemo(source.files, source.evidence.docs);
   const trial = recipe(source.files, source.evidence.docs);
+  let bundle, dependencyError;
+  const needsBundle = (plan) => ['npm', 'node'].includes(plan?.command[0]);
+  if (needsBundle(trial) || needsBundle(demo)) {
+    try {
+      bundle = await nodeBundle(source);
+    } catch (error) {
+      dependencyError = error.message;
+    }
+  }
+  function execute(plan, runId) {
+    if (needsBundle(plan) && dependencyError)
+      return {
+        state: 'ungeprüft',
+        scope: plan.title,
+        command: plan.command.join(' '),
+        log: 'Abhängigkeiten konnten nicht vorbereitet werden. ' + dependencyError,
+      };
+    const prepared = needsBundle(plan) ? bundle : null;
+    return runTrial(prepared?.path || source.archive, runId, plan, prepared);
+  }
+  const suite = runSuite(source, id, revisit, nakama, trial, execute);
+  const scenario = nakama ? nakamaDemo(id, releaseTag) : demo ? execute(demo, id + '-demo') : null;
+  const [result, practical] = await Promise.all([suite, scenario]);
+  if (practical && !result.scenario) result.scenario = practical;
+  return result;
+}
+async function runSuite(source, id, revisit, nakama, trial, execute) {
   if (!trial)
     return {
       state: 'ungeprüft',
       scope: 'Für diesen Projektaufbau ist kein ausführbares Testverfahren hinterlegt.',
     };
-  let bundle;
-  if (trial.command[0] === 'npm' || trial.command[0] === 'node') {
-    try {
-      bundle = await nodeBundle(source);
-    } catch (e) {
-      return {
-        state: 'ungeprüft',
-        scope: trial.title,
-        command: trial.command.join(' '),
-        log: 'Abhängigkeiten konnten nicht vorbereitet werden. ' + e.message,
-      };
-    }
+  // These upstream packages run without the separate server/database integration environment.
+  const packages = ['console/acl', 'internal/cronexpr', 'internal/skiplist', 'iap', 'social'];
+  if (
+    nakama &&
+    trial.command[0] === 'go' &&
+    packages.every((dir) => [...source.files.keys()].some((path) => path.startsWith(dir + '/')))
+  ) {
+    trial.title = 'Nakama-Checkout · fünf Go-Pakete ohne Datenbank (Auswahl)';
+    trial.command = ['go', 'test', '-vet=off', ...packages.map((dir) => './' + dir)];
   }
-  const result = await runTrial(bundle?.path || source.archive, id, trial, bundle);
+  const result = await execute(trial, id);
   if (
     source.files.has('engine/src/mimvox_engine/textimport.py') &&
     source.files.has('engine/src/mimvox_engine/registry.py')
@@ -131,6 +210,18 @@ async function runTrial(archive, id, trial, bundle) {
     'nofile=1024:1024',
     '--tmpfs',
     '/tmp:rw,nosuid,nodev,size=1152m,mode=1777',
+    ...(trial.command[0] === 'go' || trial.command[0] === 'cargo'
+      ? [
+          '--tmpfs',
+          '/tmp/build:rw,exec,nosuid,nodev,size=384m,mode=1777',
+          '-e',
+          'TMPDIR=/tmp/build',
+          '-e',
+          'GOFLAGS=-p=1',
+          '-e',
+          'CARGO_TARGET_DIR=/tmp/build/cargo-target',
+        ]
+      : []),
     '--workdir=/tmp',
     '-e',
     'HOME=/tmp',
@@ -140,6 +231,10 @@ async function runTrial(archive, id, trial, bundle) {
     'OPENBLAS_NUM_THREADS=1',
     '-e',
     'GOPROXY=off',
+    '-e',
+    'GOCACHE=/tmp/go-cache',
+    '-e',
+    'GOPATH=/tmp/go',
     '-e',
     'GOTOOLCHAIN=local',
     '-e',
@@ -166,10 +261,16 @@ async function runTrial(archive, id, trial, bundle) {
   const empty = trial.command.includes('pytest')
     ? [4, 5].includes(result.code) || (result.code === 2 && /ModuleNotFoundError|ImportError/.test(log))
     : /(?:^|\n)(?:ℹ tests 0|# tests 0|1\.\.0)(?:\n|$)/.test(log);
+  const goSetup =
+    trial.command[0] === 'go' &&
+    result.code !== 0 &&
+    /no space left on device|module lookup disabled|go.mod requires go >=|connection refused|cannot find module providing package/.test(
+      log,
+    );
   return {
     ...base,
     imageId: image.stdout.trim(),
-    state: noRun || empty ? 'ungeprüft' : result.code === 0 ? 'bestanden' : 'fehlgeschlagen',
+    state: noRun || empty || goSetup ? 'ungeprüft' : result.code === 0 ? 'bestanden' : 'fehlgeschlagen',
     code: result.code,
     seconds: Math.round(result.ms / 1000),
     timedOut: result.timedOut || result.code === 124,

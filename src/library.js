@@ -129,7 +129,7 @@ export function createLibrary(db, normalizeUrl) {
       const latestReport = history.find((r) => r.verdict);
       const insights = latestReport
         ? q(
-            `SELECT data -> 'assessment' ->> 'summary' AS summary, data -> 'assessment' ->> 'next' AS next, data -> 'assessment' -> 'rating' AS rating, data -> 'assessment' ->> 'category' AS category, data -> 'assessment' -> 'tags' AS tags FROM runs WHERE id=?`,
+            `SELECT data -> 'maturity' AS maturity,data -> 'assessment' ->> 'summary' AS summary, data -> 'assessment' ->> 'next' AS next, data -> 'assessment' -> 'rating' AS rating, data -> 'assessment' ->> 'category' AS category, data -> 'assessment' -> 'tags' AS tags FROM runs WHERE id=?`,
           ).get(latestReport.id)
         : null;
       const snapshot = JSON.parse(row.snapshot);
@@ -149,6 +149,7 @@ export function createLibrary(db, normalizeUrl) {
         insight: insights
           ? {
               ...insights,
+              maturity: JSON.parse(insights.maturity),
               rating: JSON.parse(insights.rating),
               tags: JSON.parse(insights.tags) || [],
               runId: latestReport.id,

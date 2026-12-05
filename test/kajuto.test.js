@@ -74,6 +74,13 @@ test('Übernahme ist stabil, lässt Beziehungen und Handarbeit bestehen und häl
     null,
   );
   assert.equal(l.repository(repo.id).suggestions.length, 2);
+  const extra = projects.at(-1);
+  assert.throws(() => s.start(sample.url, 'de', undefined, ['fremd']), /vorhandene Projekte/);
+  const selected = s.start(sample.url, 'de', undefined, [extra.id]);
+  assert(selected.profile.projects.some((p) => p.id === extra.id));
+  assert.equal(selected.profile.projects.length, 3);
+  assert(!l.repository(repo.id).links.some((p) => p.projectId === extra.id));
+  s.save({ ...selected, status: 'fertig' }, null);
   s.setProfile({ ...s.profile(), includeKajuto: true });
   const broad = s.start(sample.url);
   assert.equal(broad.profile.projects.length, 111);

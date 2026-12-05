@@ -236,13 +236,32 @@ try {
   assert.equal(recorded.revisit.runId, run.id);
   assert.equal(recorded.status, 'fehlgeschlagen');
   assert.equal(recorded.profile.locale, 'en');
+  const retestDir = join(home, 'proben', job.id, 'repo');
+  await mkdir(retestDir, { recursive: true });
+  await writeFile(join(retestDir, 'neu.txt'), 'Neue Prüfdatei');
+  await page.getByRole('button', { name: 'Keep archived', exact: true }).click();
+  await page.getByRole('heading', { name: 'Clean up this trial' }).waitFor();
+  await page.getByText('repo/neu.txt', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.getByRole('link', { name: 'Back to trial report', exact: true }).click();
+  await page.reload();
+  await page.getByRole('link', { name: 'Review and clean up this trial’s files' }).click();
+  await page.getByRole('button', { name: 'Delete trial files', exact: true }).click();
+  await page.getByText(/Trial files cleaned up/).waitFor();
+  assert.equal(
+    (await (await page.request.get(origin + '/api/runs/' + job.id)).json()).revisit.reason,
+    reason,
+  );
   await page.getByRole('button', { name: 'Deutsch', exact: true }).click();
   await page.getByRole('link', { name: /Zum Repository/ }).click();
   await page.getByRole('heading', { name: 'Schon einmal verworfen' }).waitFor();
   await page.getByRole('button', { name: 'English', exact: true }).click();
   await page.getByRole('heading', { name: 'Previously discarded' }).waitFor();
   await page.locator('.archive-reason').filter({ hasText: reason }).waitFor();
+  await page.goto(origin + '/#probe/' + job.id);
   await page.getByRole('button', { name: 'Restore to collection', exact: true }).click();
+  await page.getByText('The repository is in your collection.', { exact: false }).waitFor();
+  await page.getByRole('link', { name: 'Open repository', exact: true }).click();
   await page.getByRole('heading', { name: 'Decision', exact: true }).waitFor();
   await page.getByText('Decision history', { exact: true }).click();
   await page.getByText(reason, { exact: false }).first().waitFor();

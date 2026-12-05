@@ -22,6 +22,8 @@ const assets = new Map([
   ['/language.js', ['public/language.js', 'text/javascript']],
   ['/revisit.js', ['public/revisit.js', 'text/javascript']],
   ['/common.js', ['public/common.js', 'text/javascript']],
+  ['/project-matches.js', ['public/project-matches.js', 'text/javascript']],
+  ['/engineering.js', ['public/engineering.js', 'text/javascript']],
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
   ['/style.css', ['public/style.css', 'text/css']],
   ['/mimvox.json', ['examples/mimvox.json', 'application/json']],
@@ -97,6 +99,21 @@ const server = http.createServer(async (req, res) => {
     const parts = path.split('/');
     const [, api, collection, id, action] = parts;
     if (api === 'api' && /^[a-f0-9-]{36}$/.test(id)) {
+      if (
+        collection === 'runs' &&
+        parts.length === 5 &&
+        req.method === 'POST' &&
+        ['decision', 'cleanup-preview', 'cleanup'].includes(action)
+      ) {
+        const job = store.get(id);
+        if (!job) return json({ error: 'Probe nicht gefunden.' }, 404);
+        const input = await body(req);
+        if (action === 'decision') return json(store.archive.decide(job.repositoryId, id, input));
+        if (action === 'cleanup-preview') return json(await store.archive.preview(job.repositoryId, id));
+        return json(
+          await store.archive.commit(job.repositoryId, { kind: 'cleanup', token: input?.token }, id),
+        );
+      }
       if (collection === 'repositories' && parts.length === 5 && req.method === 'POST') {
         if (action === 'archive-updates')
           return json(await refreshArchive(id, (await body(req))?.force === true));
@@ -158,7 +175,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PUT' && path === '/api/profile') return json(store.setProfile(await body(req)));
     if (req.method === 'POST' && path === '/api/runs') {
       const data = await body(req);
-      const job = store.start(data?.url, data?.locale, data?.decisionId);
+      const job = store.start(data?.url, data?.locale, data?.decisionId, data?.projectIds);
       void evaluate(store, home, job).catch((e) =>
         console.error('Speichern der Probe fehlgeschlagen:', e.message),
       );

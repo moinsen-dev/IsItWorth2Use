@@ -31,6 +31,21 @@ export function localStatus(value) {
 }
 
 const english = {
+  'Dateien im Checkout': 'files in the checkout',
+  'Diese Entscheidung braucht eine abgeschlossene Wiederholungsprobe.':
+    'Complete the retest before deciding.',
+  'Zu dieser Probe wurde bereits anders entschieden.': 'This trial already has a different decision.',
+  'Entscheide zuerst im Prüfbericht, ob das Repository im Archiv bleibt.':
+    'First decide in the trial report whether to keep this repository archived.',
+  'Wähle bis zu acht vorhandene Projekte für diese Probe.':
+    'Choose up to eight existing projects for this trial.',
+  'Nakama-Checkout · fünf Go-Pakete ohne Datenbank (Auswahl)':
+    'Nakama checkout · five selected Go packages without a database',
+  'Nakama 3.42.0 · Zwei Spieler, Rangliste und Echtzeitpartie':
+    'Nakama 3.42.0 · Two players, leaderboard and realtime match',
+  'Geräteanmeldung → Rangliste vergleichen → Konsole öffnen → Spielnachrichten in beide Richtungen':
+    'Device login → compare leaderboard → open console → exchange game messages in both directions',
+
   'Diese Archiventscheidung ist nicht mehr aktuell.': 'This archive decision is no longer current.',
   'Test läuft': 'Tests running',
   'KI wertet aus': 'AI review in progress',
@@ -272,6 +287,11 @@ const english = {
 };
 export function tr(value) {
   if (locale !== 'en' || !value) return value;
+  if (/^Nakama [\d.]+ · Zwei Spieler, Rangliste und Echtzeitpartie$/.test(value))
+    return value.replace(
+      'Zwei Spieler, Rangliste und Echtzeitpartie',
+      'Two players, leaderboard and realtime match',
+    );
   const key = value.trim();
   return Object.hasOwn(english, key) ? value.replace(key, () => english[key]) : value;
 }

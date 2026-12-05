@@ -1,3 +1,5 @@
+import { projectMatches } from './project-matches.js';
+import { maintenance } from './engineering.js';
 import { api, esc, when } from './common.js';
 import { archiveDashboard } from './revisit.js';
 import { decisionPanel, bindRestore, toolCard } from './lifecycle.js';
@@ -374,12 +376,24 @@ function changes(repo) {
           : ''
     }`;
 }
+function trialProjectPicker(space, repo, profile) {
+  if (!profile || profile.includeKajuto) return '';
+  const available = space.projects.filter(
+    (p) => p.kajutoStatus && !repo.links.some((l) => l.projectId === p.id),
+  );
+  if (!available.length) return '';
+  return `<details class="trial-projects"><summary>${t('Projekte für diese Probe wählen', 'Choose projects for this trial')}</summary>
+  <p>${t('Wähle bis zu acht zusätzliche Kajuto-Projekte. Die KI erhält ihre Beschreibungen und offenen Fragen für die nächste Probe.', 'Choose up to eight additional Kajuto projects. The AI receives their descriptions and open questions for the next trial.')}</p>
+  <label>${t('Projekte suchen', 'Search projects')}<input type="search" id="trial-project-search" autocomplete="off"></label>
+  <div class="project-choices">${available.map((p) => `<label class="trial-project"><input type="checkbox" name="projectId" value="${p.id}"><span>${esc(p.name)}</span></label>`).join('')}</div><p id="selected-projects" aria-live="polite"></p></details>`;
+}
 export function repositoryView(space, repo, profile, current, render) {
   const insight = repo.insight;
   const activeRun = repo.history.find((r) => ['checkout', 'test', 'auswertung'].includes(r.status));
   main.innerHTML = `<a class="back" href="#${repo.archived ? 'archiv' : 'repos'}">${repo.archived ? t('← Archiv', '← Archive') : tr('← Gespeicherte Repos')}</a><div class="report-head"><p class="metadata">${esc(repoName(repo.url).split('/')[0])}</p><h1>${esc(repoName(repo.url).split('/')[1])}</h1>
   <p id="repo-description">${esc(repo.snapshot?.description)}</p><a href="${esc(repo.url)}" rel="noreferrer" target="_blank">${tr('Repository auf GitHub ↗')}</a></div>
   ${decisionPanel(repo)}
+  ${maintenance(repo.insight?.maturity, repo.url)}
   ${
     repo.suggestions.length
       ? `<section class="card fit-section"><h2>${tr('Für deine Projekte')}</h2>
@@ -398,7 +412,7 @@ export function repositoryView(space, repo, profile, current, render) {
   <div class="grid"><section class="card"><div id="changes">${changes(repo)}</div><button id="refresh" class="subtle section">${tr('GitHub-Stand aktualisieren')}</button></section>
   <aside class="card aside"><h2>${tr('Bisherige Proben')}</h2>${repo.history.length ? `<ul class="rows">${repo.history.map((r) => `<li><a href="#probe/${r.id}"><strong>${esc(reportText(r))}</strong><small>${esc(when(r.created))}${r.sha ? ' · ' + esc(r.sha.slice(0, 10)) : ''}</small></a></li>`).join('')}</ul>` : `<p>${tr('Dieses Repository wurde noch nicht ausprobiert.')}</p>`}
   ${insight ? `<details class="hint"><summary>${tr('Letzte KI-Einschätzung')}${insight.example ? tr(' (Beispielprofil)') : ''}</summary><p class="hint">${esc(insight.summary)}</p><p><strong>${tr('Nächste sinnvolle Probe')}</strong><br>${esc(insight.next)}</p></details>` : ''}
-  ${activeRun ? `<a href="#probe/${activeRun.id}">${tr('Laufende Probe öffnen')}</a>` : profile ? `<form class="hint" id="start"><button>${repo.history.length ? tr('Erneut prüfen') : tr('Probe starten')}</button>${formError}</form>` : `<p><a href="#profil/${repo.id}">${tr('Für eine eigene Probe das Prüfprofil einrichten →')}</a></p>`}
+  ${activeRun ? `<a href="#probe/${activeRun.id}">${tr('Laufende Probe öffnen')}</a>` : profile ? `<form class="hint" id="start">${trialProjectPicker(space, repo, profile)}<button>${repo.history.length ? tr('Erneut prüfen') : tr('Probe starten')}</button>${formError}</form>` : `<p><a href="#profil/${repo.id}">${tr('Für eine eigene Probe das Prüfprofil einrichten →')}</a></p>`}
   <div class="divider"></div><h3>${tr('Projektbezug')}</h3>${repo.links.length ? `<ul>${repo.links.map((l, i) => `<li><a href="#projekt/${l.projectId}/${l.questionId}">${esc(l.name)}${l.question ? ' · ' + esc(l.question) : ''}</a><form id="unlink-${i}"><button class="subtle">${tr('Zuordnung lösen')}</button>${formError}</form></li>`).join('')}</ul>` : ''}
   ${
     space.projects.length
@@ -420,8 +434,51 @@ export function repositoryView(space, repo, profile, current, render) {
       await render();
     }),
   );
-  onForm('start', async () => {
-    const j = await api('/api/runs', 'POST', { url: repo.url, locale });
+  const search = document.getElementById('trial-project-search');
+  function suggestProjects(detail) {
+    if (!search) return;
+    const container = main.querySelector('.project-choices'),
+      labels = [...container.children];
+    const byId = new Map(labels.map((label) => [label.querySelector('input').value, label]));
+    const candidates = space.projects.filter((p) => byId.has(p.id));
+    const matches = projectMatches(detail, candidates);
+    for (const label of labels) label.querySelector('small')?.remove();
+    for (const match of matches.reverse()) {
+      const label = byId.get(match.id);
+      const note = document.createElement('small');
+      note.textContent = t('Themenbezug', 'Related topics') + ' · ' + match.matched.slice(0, 3).join(', ');
+      label.append(note);
+      container.prepend(label);
+    }
+  }
+  if (search) {
+    const choices = main.querySelector('.project-choices'),
+      summary = document.getElementById('selected-projects');
+    function showSelected() {
+      const selected = [...choices.querySelectorAll('input:checked')].map(
+        (input) => input.nextElementSibling.textContent,
+      );
+      summary.textContent =
+        t('Zusätzlich ausgewählt', 'Additional selection') +
+        ' (' +
+        selected.length +
+        '/8)' +
+        (selected.length ? ' · ' + selected.join(', ') : '');
+      for (const input of choices.querySelectorAll('input'))
+        input.disabled = selected.length >= 8 && !input.checked;
+    }
+    choices.onchange = showSelected;
+    showSelected();
+  }
+  suggestProjects(repo);
+  if (search)
+    search.oninput = () => {
+      for (const option of document.querySelectorAll('.trial-project'))
+        option.hidden = !option.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+    };
+  onForm('start', async (_, form) => {
+    const projectIds = new FormData(form).getAll('projectId');
+    const j = await api('/api/runs', 'POST', { url: repo.url, locale, projectIds });
     location.hash = 'probe/' + j.id;
   });
   repo.links.forEach((l, i) =>
@@ -444,6 +501,7 @@ export function repositoryView(space, repo, profile, current, render) {
     try {
       const latest = await api('/api/repositories/' + repo.id + '/updates', 'POST', { force });
       if (!current()) return;
+      suggestProjects(latest);
       document.getElementById('changes').innerHTML = changes(latest);
       document.getElementById('repo-description').textContent = latest.snapshot?.description || '';
     } catch (e) {

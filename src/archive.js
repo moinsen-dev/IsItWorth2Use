@@ -48,7 +48,54 @@ export function createArchive(db, home, library) {
       if (error.code === 'ESRCH') q('UPDATE decisions SET owner=NULL WHERE id=?').run(row.id);
     }
   }
-  function context(id) {
+  function review(id, runId) {
+    const repo = library.repository(id);
+    const run = repo.history.find((r) => r.id === runId);
+    if (!run || run.example || !['fertig', 'teilweise', 'fehlgeschlagen', 'abgebrochen'].includes(run.status))
+      throw conflict('Diese Entscheidung braucht eine abgeschlossene Wiederholungsprobe.');
+    const archived = repo.archived;
+    if (
+      !archived ||
+      !(run.revisitDecisionId ? run.revisitDecisionId === archived.id : run.revisitDate === archived.created)
+    )
+      throw conflict('Diese Archiventscheidung ist nicht mehr aktuell.');
+    return archived;
+  }
+  function decide(id, runId, input) {
+    const { choice, previous } = z
+      .object({ choice: z.enum(['restore', 'stay']), previous: z.literal('stay').optional() })
+      .parse(input);
+    const token = 'review/' + runId + '/' + choice;
+    return atomic(db, () => {
+      idle(id);
+      const prior = q(
+        "SELECT kind FROM decisions WHERE repo_id=? AND run_id=? AND kind IN ('stay','restore') ORDER BY rowid DESC LIMIT 1",
+      ).get(id, runId);
+      if (prior) {
+        if (prior.kind === choice) {
+          if (choice === 'stay') review(id, runId);
+          else if (library.repository(id).archived)
+            throw conflict('Diese Archiventscheidung ist nicht mehr aktuell.');
+          return { choice };
+        }
+        if (previous !== prior.kind || choice !== 'restore')
+          throw conflict('Zu dieser Probe wurde bereits anders entschieden.');
+      }
+      const archive = review(id, runId);
+      const now = new Date().toISOString();
+      q("INSERT INTO decisions(id,repo_id,kind,reason,created,run_id,token) VALUES(?,?,?,'',?,?,?)").run(
+        randomUUID(),
+        id,
+        choice,
+        now,
+        runId,
+        token,
+      );
+      if (choice === 'restore') q('UPDATE decisions SET restored=? WHERE id=?').run(now, archive.id);
+      return { choice };
+    });
+  }
+  function context(id, runId) {
     if (!q('SELECT 1 FROM repositories WHERE id=?').get(id))
       throw Object.assign(new Error('Repository nicht gefunden.'), { status: 404 });
     const rows = q(
@@ -56,15 +103,26 @@ export function createArchive(db, home, library) {
     ).all(id);
     if (rows.some((r) => r.owner !== null))
       throw conflict('Eine Probe läuft. Bitte nach ihrem Abschluss erneut öffnen.');
+    if (runId) {
+      review(id, runId);
+      if (
+        !q("SELECT 1 FROM decisions WHERE repo_id=? AND token=? AND kind='stay'").get(
+          id,
+          'review/' + runId + '/stay',
+        )
+      )
+        throw conflict('Entscheide zuerst im Prüfbericht, ob das Repository im Archiv bleibt.');
+    }
     const latest = q('SELECT id,restored FROM decisions WHERE repo_id=? ORDER BY rowid DESC LIMIT 1').get(id);
     return {
-      runs: rows.filter((r) => !r.example).map((r) => r.id),
+      runs: runId ? [runId] : rows.filter((r) => !r.example).map((r) => r.id),
       context: [
         id,
         rows.map((r) => r.id),
         latest || null,
         q("SELECT id FROM decisions WHERE repo_id=? AND kind='archive' AND restored IS NULL").get(id)?.id ||
           null,
+        ...(runId ? ['trial-cleanup', runId] : []),
       ],
     };
   }
@@ -72,11 +130,11 @@ export function createArchive(db, home, library) {
     if (q('SELECT 1 FROM decisions WHERE repo_id=? AND owner IS NOT NULL').get(id))
       throw conflict('Der Prüfbereich wird gerade abgeräumt.');
   }
-  async function preview(id) {
+  async function preview(id, runId) {
     idle(id);
-    return trialFiles(home, context(id));
+    return trialFiles(home, context(id, runId));
   }
-  async function commit(id, input) {
+  async function commit(id, input, runId) {
     const { token, reason, kind } = z
       .object({
         token: z.string().regex(/^[a-f0-9]{64}$/),
@@ -84,18 +142,27 @@ export function createArchive(db, home, library) {
         kind: z.enum(['archive', 'cleanup']),
       })
       .parse(input);
+    if (runId && kind !== 'cleanup')
+      throw conflict('Für diese Probe können nur Prüfdateien abgeräumt werden.');
+    const eventKind = runId ? 'trial-cleanup' : kind;
     if (kind === 'archive' && !reason) throw new Error('Bitte gib einen Grund für das Verwerfen an.');
     const prior = q('SELECT * FROM decisions WHERE repo_id=? AND token=?').get(id, token);
-    if (prior?.result && prior.kind === kind && prior.reason === reason) return JSON.parse(prior.result);
+    if (
+      prior?.result &&
+      prior.kind === eventKind &&
+      prior.reason === reason &&
+      (!runId || prior.run_id === runId)
+    )
+      return JSON.parse(prior.result);
     idle(id);
-    const before = context(id);
+    const before = context(id, runId);
     const check = await trialFiles(home, before);
     if (check.token !== token)
       throw conflict('Die Vorschau hat sich geändert. Bitte öffne eine neue Dateivorschau.');
     const event = randomUUID();
     atomic(db, () => {
       idle(id);
-      if (JSON.stringify(context(id)) !== JSON.stringify(before))
+      if (JSON.stringify(context(id, runId)) !== JSON.stringify(before))
         throw conflict('Der Prüfstand hat sich geändert. Bitte öffne eine neue Dateivorschau.');
       const current = library.repository(id);
       if (kind === 'archive' && current.archived) throw conflict('Dieses Repository ist bereits archiviert.');
@@ -104,10 +171,10 @@ export function createArchive(db, home, library) {
       ).run(
         event,
         id,
-        kind,
+        eventKind,
         reason,
         new Date().toISOString(),
-        current.history[0]?.id ?? null,
+        runId ?? current.history[0]?.id ?? null,
         token,
         process.pid,
       );
@@ -138,7 +205,7 @@ export function createArchive(db, home, library) {
       idle(id);
       const repo = library.repository(id);
       if (repo.archived) throw conflict('Dieses Repository ist bereits archiviert.');
-      if (repo.decisions.find((e) => e.kind !== 'cleanup')?.kind !== 'keep') {
+      if (repo.decisions.find((e) => ['keep', 'archive', 'restore'].includes(e.kind))?.kind !== 'keep') {
         q(
           "INSERT INTO decisions(id,repo_id,kind,reason,created,run_id,token) VALUES(?,?,'keep','',?,?,?)",
         ).run(randomUUID(), id, new Date().toISOString(), repo.history[0]?.id ?? null, randomUUID());
@@ -146,5 +213,5 @@ export function createArchive(db, home, library) {
       return { id };
     });
   }
-  return { preview, commit, restore, idle, keep };
+  return { preview, commit, restore, idle, keep, decide };
 }

@@ -72,7 +72,7 @@ export function openStore(home) {
         return profile();
       });
     },
-    start(raw, locale, decisionId) {
+    start(raw, locale, decisionId, projectIds = []) {
       const url = repoUrl(raw),
         snapshot = profile();
       if (!snapshot) throw new Error('Bitte speichere zuerst dein Interessenprofil.');
@@ -87,9 +87,22 @@ export function openStore(home) {
           .all(url.toLowerCase())
           .map((p) => p.project_id),
       );
-      snapshot.projects = library
-        .activeProjects()
-        .filter((p) => !p.kajutoStatus || assigned.has(p.id) || (snapshot.includeKajuto && p.kajutoPresent))
+      const projects = library.activeProjects();
+      if (
+        !Array.isArray(projectIds) ||
+        projectIds.length > 8 ||
+        projectIds.some((id) => !projects.some((p) => p.id === id))
+      )
+        throw new Error('Wähle bis zu acht vorhandene Projekte für diese Probe.');
+      const selected = new Set(projectIds);
+      snapshot.projects = projects
+        .filter(
+          (p) =>
+            !p.kajutoStatus ||
+            selected.has(p.id) ||
+            assigned.has(p.id) ||
+            (snapshot.includeKajuto && p.kajutoPresent),
+        )
         .map((p) => ({
           id: p.id,
           name: p.name,

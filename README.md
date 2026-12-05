@@ -42,6 +42,8 @@ Auf dem Dashboard unter **Meine Projekte** vergleicht das Labor die datierten Co
 
 **Grund erneut testen** startet eine neue Laborprobe für den aktuellen Stand. Sie erhält genau die ausgewählte Archiventscheidung und verlinkt den damaligen Bericht. Bei Python-Projekten führt das Labor bis zu acht identifizierbare, früher fehlgeschlagene pytest-Testfälle zusätzlich einzeln benannt im Container aus. Im neuen Bericht stehen **Grund trifft weiterhin zu**, **Im getesteten Fall behoben** oder **Mit dieser Probe offen**. Die ersten beiden Urteile benötigen einen konkreten Beleg aus dem neuen Testprotokoll. Die Archiventscheidung bleibt bestehen, bis du das Werkzeug wieder aufnimmst.
 
+Nach der Wiederholungsprobe bietet der Prüfbericht **In die Sammlung aufnehmen** und **Im Archiv lassen** an. Beim Verbleib öffnet sich die Dateivorschau genau dieses Laufs mit Pfaden und geschätzter Freigabe. Erst die Bestätigung löscht die angezeigten Prüfdateien. Der Bericht hält die Entscheidung und den Beleg für das Abräumen fest.
+
 GitHub wird beim Öffnen des Dashboards oder mit **Änderungen abrufen** abgefragt. Gespeicherte Abrufe gelten 15 Minuten. Der Vergleich untersucht bis zu 50 aktuelle Commits, bis zu zehn seit der Entscheidung veröffentlichte Releases und je Release bis zu 1.600 Zeichen. Umfangreichere Historien sind als Auszug gekennzeichnet.
 
 ## Kajuto-Portfolio
@@ -51,6 +53,14 @@ Unter **Meine Projekte → Aus Kajuto übernehmen** liest der Dienst die von Kaj
 Der Standardpfad ist `/Applications/Kajuto.app/Contents/MacOS/kajuto-mcp`. Für andere Installationen kann `LAB_KAJUTO_MCP` auf das lokale Programm zeigen. Bei einem fehlgeschlagenen oder unvollständigen Abruf bleibt der bisherige Bestand erhalten.
 
 Ein Repository zeigt unter **Für deine Projekte** die belegten Einsatzvorschläge aus eigenen Proben oder einem nachträglichen Portfolioabgleich per MCP. Jeder nachträgliche Vorschlag nennt Projektquelle, Prüfbericht und eine konkrete nächste Probe. Ein Klick ordnet den Fund dem Projekt zu. Der ursprüngliche Bericht behält das beim Test verwendete Profil. Im Prüfprofil kann das gesamte aktuelle Kajuto-Portfolio ausdrücklich für die gewählte KI einbezogen werden. Standardmäßig erhält die CLI nur manuell angelegte Projekte und diesem Repository zugeordnete Kajuto-Projekte. Lokale Ordnerpfade werden beim Abgleich mit der CLI ausgelassen.
+
+In der Repository-Ansicht lassen sich bis zu acht zusätzliche Kajuto-Projekte gezielt für die nächste Probe wählen. Ähnliche Themen aus Beschreibung, Tags und offenen Fragen erscheinen oben in der Suche. Erst die Auswahl nimmt diese Projekte ins Prüfprofil des einzelnen Laufs auf.
+
+## Reife, Qualität und Sicherheit
+
+Jede neue Probe speichert den GitHub-Stand mit Erstellungsdatum, Sternen, letztem Push, Archivstatus, Aktivität der letzten 90 Tage und jüngstem stabilen Release aus den 30 abgerufenen Veröffentlichungen. Bei mehr als 100 Commits erscheint eine Untergrenze. Der Bericht verbindet diese Angaben mit Quellenauszügen, eigenen Testdateien des Repos, Workflows und tatsächlich ausgeführten Proben. Sterne beschreiben die Verbreitung. Für das Eignungsurteil zählen überprüfte Funktionen und der konkrete Projektbedarf.
+
+Die passive Sicherheitsprüfung gleicht bis zu 100 festgelegte Paketversionen aus unterstützten npm-, Go-, Python- und Rust-Projektdateien mit OSV ab. Hinzu kommen öffentliche Repository-Advisories auf GitHub und Fundstellen in bis zu zwölf Containerkonfigurationen. Treffer zeigen Paketversion, Meldung und Prüfgrenze. Der Bericht unterscheidet fehlende Daten, keine bekannten Treffer und ungeklärte Erreichbarkeit im Zielbetrieb. Die KI begründet ihren Wartungsausblick mit den datierten Signalen. [OSV-Abgleich](https://google.github.io/osv.dev/api/post-v1-querybatch/)
 
 ## Prüfbereich und Ausführung
 
@@ -64,6 +74,8 @@ Der Labordienst klont und liest Git-Objekte. Repositorycode läuft als unprivile
 | Node.js | Testskript aus package.json oder erkannte Node-Testdateien. Bei unterstütztem npm-Lockfile werden öffentliche Tarballs per SHA-512 geprüft und im Container offline mit deaktivierten Installationsskripten eingerichtet. |
 | Go und Rust | Go-Tests bzw. Cargo-Tests ohne Netz, sofern das entsprechende offizielle Docker-Image im gewählten Kontext vorhanden ist. Fehlende Images werden im Bericht ausgewiesen. |
 | MimVox | Zusätzlich ein echter deutscher Textimport mit Prüfung von Wortzahl, Kapitel und vollständig erhaltenem Text. |
+| Nakama | Fünf eigenständig ausführbare Go-Pakete des Checkouts und eine separate Spielprobe mit dem offiziellen, bei dieser Probe ermittelten stabilen Release-Image (am 5. Dezember 2026 Version 3.42.0). Zwei Laborkonten prüfen Rangliste, Konsolenstartseite und wechselseitige Nachrichten in einer gemeinsamen Partie mit PostgreSQL in einem kurzlebigen internen Docker-Netz. Die Images bereitet `npm run runner:prepare -- --nakama` im konfigurierten Kontext vor. |
+| Dokumentierte Demos | Einfache README-Aufrufe wie `python examples/demo.py` sowie dokumentierte Node-, npm-, Go- und Cargo-Beispiele laufen im isolierten Container mit Zeitlimit. |
 | Weitere Aufbauten | Quellenauswertung mit ausdrücklicher Kennzeichnung der fehlenden Laufzeitprobe. |
 
 Der Runner wählt bei gemischten Projekten ein Testverfahren. Desktop-Oberflächen, GPU-Modelle und Hörqualität brauchen eine eigene praktische Probe. Der gespeicherte Bericht unterscheidet Testfehler, ausgebliebene Ausführung und fehlendes KI-Urteil. Quelldateien und begrenzte Logauszüge bleiben für die Nachprüfung erhalten. Gleichzeitige Starts werden abgefangen. Ein nach einem Neustart aufgefundener unterbrochener Lauf ist als abgebrochen sichtbar.

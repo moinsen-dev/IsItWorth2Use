@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+5. Dezember 2026 · Neue Prüfberichte verbinden ausgeführte Funktionen, Projektpflege, Codequalität, passive Sicherheitsprüfung und die Eignung für ausgewählte Projekte. Wiederholungsberichte schließen die Archiventscheidung direkt ab.
+
+1. **Nakama praktisch geprüft.** Zwei neue Proben ergänzen den ursprünglichen Bericht ohne Spiele im Profil. Die jüngste untersuchte den Checkout `0425901138d6` mit fünf bestandenen Go-Pakettests und separat Release 3.42.0. Zwei unabhängige Clients erhielten dieselbe Rangliste (42 und 17 Punkte), traten derselben weitergeleiteten Partie bei und bestätigten Spielnachrichten in beiden Richtungen. Die Startseite der Verwaltungskonsole lieferte HTTP 200. Der vorangegangene Gesamtversuch mit `go test ./...` scheiterte mit Compiler-, Ausführungs- und Vet-Diagnosen. Die vollständige Integrationssuite, Spielphysik, Last und Betriebskosten bleiben offen. [Persönlicher Prüfbericht](http://127.0.0.1:4382/#probe/6a5e817d-fb71-49ce-b117-97ba4dccd157)
+2. **Belegte Einschätzung.** GitHub meldete Erstellung am 13. Januar 2017, 13.812 Sterne und 49 Commits im Standardzweig in 90 Tagen. OSV meldete für 68 geprüfte Go-Paketversionen zwei Treffer. Der Bericht hält die Erreichbarkeit im Zielbetrieb offen. Codex empfiehlt einen Prototyp für Neon Coil und benennt konkrete Teilfunktionen für Klystron und die Wettbewerbs-API. Die drei Kajuto-Projekte wurden nur für diese Probe ausgewählt. [Repository](https://github.com/heroiclabs/nakama) · [Release](https://github.com/heroiclabs/nakama/releases/tag/v3.42.0)
+3. **Abnahme.** 28 automatische Tests und der deutsch-englische Browsertest sind grün. In einer getrennten MimVox-Kopie enthielt die Dateivorschau nur die neue Probe mit 113,66 MiB. Nach Bestätigung waren Berichtsinhalt, früherer Grund und eigener Export unverändert. Anschließend ließ sich der Fund direkt im Bericht zurückholen. Die Sichtprüfung führte zu deutlicherer Archivaktion, sichtbarem Sicherheits- und Testumfang sowie einer filterunabhängigen Projektzusammenfassung. Eine eigenständige npm-Demo und der Unit-Test desselben Beispielrepos liefen beide im isolierten Container.
+
+## Wiedervorlage im Dashboard
+
 5. Dezember 2026 · Das Dashboard zeigt archivierte Repos mit Änderungen seit der Entscheidung und startet über **Grund erneut testen** eine neue Probe. Beim Wiederöffnen bleiben alter Grund, damaliger Bericht und neuer Befund nachvollziehbar.
 
 1. **Umgesetzt** — Quellenverlinkter Vergleich von Releases und Commits seit dem Archivierungsdatum mit getrenntem Cache pro Entscheidung. Ergebnisse mit möglichem Bezug zum Hindernis stehen zuerst. Vergleich und Probe lassen sich getrennt anstoßen.

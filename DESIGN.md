@@ -21,5 +21,5 @@ spacing: { xs: 4px, sm: 8px, md: 16px, lg: 24px, xl: 40px }
 
 Prüflabor mit dunkler Kopfzeile, cremefarbenen Arbeitsflächen und rostfarbenen Aktionen.
 Große Serifentitel, gut lesbare Formulare und Monospace für Prüfbefehle, Laufzeiten und Commit.
-Das Profil kommt beim ersten Öffnen zuerst. Später stehen Linkeingabe, Verlauf und ausgewählter Bericht im Mittelpunkt.
+Die Startseite gruppiert offene Fragen und Werkzeugfunde um eigene Projekte. In der zweiten Ansicht stehen Repo, bisherige Tests und Änderungen seit der letzten Probe nebeneinander. Das Prüfprofil ist über die Navigation erreichbar.
 Status und Testergebnis sind ausgeschrieben. Tastaturfokus bleibt sichtbar, lange Protokolle lassen sich aufklappen.

@@ -56,3 +56,5 @@ Der geb체ndelte stdio-Server nutzt das offizielle TypeScript-SDK v2 und unterst�
 | get_evaluation | Mit der Lauf-ID den Fortschritt oder den abgeschlossenen Bericht abrufen |
 
 `npm test` pr체ft unter anderem die Profilspeicherung, konkurrierende Starts und den Aufruf aller f체nf Werkzeuge mit einem auf die aktuelle Revision festgelegten MCP-Client.
+
+Mit `npm run test:ui` pr체ft ein echter Chromium-Browser das Speichern des Profils, die Linkeingabe und den Beispielbericht in einem tempor채ren Labor. Der Test verwendet installiertes Google Chrome. `CHROME_PATH` kann auf ein anderes Chromium-Programm verweisen.

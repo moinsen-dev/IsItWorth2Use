@@ -101,6 +101,13 @@ export function createLibrary(db, normalizeUrl) {
     const runs = id
       ? q(historySql + ' WHERE repo_id=? ORDER BY created DESC,rowid DESC').all(id)
       : q(historySql + ' ORDER BY created DESC,rowid DESC').all();
+    const decisions =
+      q(`SELECT id,repo_id AS repoId,kind,reason,created,run_id AS runId,restored,result,owner IS NOT NULL AS busy
+      FROM decisions ${id ? 'WHERE repo_id=?' : ''} ORDER BY rowid DESC`).all(...(id ? [id] : []));
+    const byDecision = Map.groupBy(
+      decisions.map((event) => ({ ...event, result: JSON.parse(event.result) })),
+      (event) => event.repoId,
+    );
     const byRepo = Map.groupBy(runs, (run) => run.repositoryId);
     const links = q(
       'SELECT a.repo_id AS repoId,p.id AS projectId,p.name,a.question_id AS questionId,s.text AS question FROM assignments a JOIN projects p ON p.id=a.project_id LEFT JOIN questions s ON a.question_id=s.id WHERE p.active=1',
@@ -116,21 +123,31 @@ export function createLibrary(db, normalizeUrl) {
             (['bestanden', 'fehlgeschlagen'].includes(r.test) ||
               ['bestanden', 'fehlgeschlagen'].includes(r.scenario)),
         ) || null;
+      const events = byDecision.get(row.id) || [];
       const latestReport = history.find((r) => r.verdict);
-      const insights =
-        id && latestReport
-          ? q(
-              `SELECT data -> 'assessment' ->> 'summary' AS summary, data -> 'assessment' ->> 'next' AS next FROM runs WHERE id=?`,
-            ).get(latestReport.id)
-          : null;
+      const insights = latestReport
+        ? q(
+            `SELECT data -> 'assessment' ->> 'summary' AS summary, data -> 'assessment' ->> 'next' AS next, data -> 'assessment' -> 'rating' AS rating, data -> 'assessment' ->> 'category' AS category, data -> 'assessment' -> 'tags' AS tags FROM runs WHERE id=?`,
+          ).get(latestReport.id)
+        : null;
       const snapshot = JSON.parse(row.snapshot);
       const error = JSON.parse(row.refresh_error);
       return {
         id: row.id,
         url: row.url,
+        archived: events.find((e) => e.kind === 'archive' && !e.restored) || null,
+        decisions: events,
         history,
         baseline,
-        insight: insights ? { ...insights, runId: latestReport.id, example: !!latestReport.example } : null,
+        insight: insights
+          ? {
+              ...insights,
+              rating: JSON.parse(insights.rating),
+              tags: JSON.parse(insights.tags) || [],
+              runId: latestReport.id,
+              example: !!latestReport.example,
+            }
+          : null,
         links: byAssignment.get(row.id) || [],
         suggestions: suggestions.filter((s) => s.repoId === row.id),
         snapshot: snapshot?.baselineId === (baseline?.id || null) ? snapshot : null,

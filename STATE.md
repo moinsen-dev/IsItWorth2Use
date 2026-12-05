@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+5. Dezember 2026 · Variante A ist in der lokalen App umgesetzt. Die Dateivorschau führt direkt zur ausdrücklich bestätigten Archivierung und zum Abräumen. Öffentliche Repo-Links bleiben wiedererkennbar. Beim Wiederbesuch stehen der frühere Grund, das damalige Testergebnis und der aktuelle GitHub-Vergleich zusammen.
+
+1. **Umgesetzt** — Deutsche und englische Navigation mit Sammlung, Archiv und Speicher. Prüfberichte und Entscheidungen liegen getrennt vom löschbaren Testmaterial. Ein Filter ändert nur die angezeigten Pfade. Die Bestätigung nennt weiterhin die Gesamtzahl. Veränderte Vorschauen verfallen.
+2. **Praktisch geprüft** — Eine Kopie des tatsächlichen MimVox-Prüflaufs enthielt 1.342 Dateien und Verweise sowie 212 Ordner mit 119.185.408 belegten Bytes. Nach dem Abräumen war das gespeicherte Berichts-JSON bytegenau identisch. Ein eigener Export blieb im Prüfverzeichnis. Die persönliche Instanz enthält weiterhin 313 Kajuto-Projekte und fünf MimVox-Vorschläge. Für deren importierten Bericht beträgt die Vorschau 0 B.
+3. **Automatisch geprüft** — 18 Tests einschließlich Parallelzugriff, veralteter Vorschau, Hardlinks, Symlinks und Neustart. Der Browsertest deckt Vorschau, Abbruch, Bestätigen, Wiedererkennen und Wiederaufnahme ab. [Prüflabor](http://127.0.0.1:4382/#repos) · [Test und Betrieb](README.md).
+
+## Kajuto-Übernahme
+
 5. Dezember 2026 · Das lokale Labor hat 313 Projekte aus Kajuto übernommen. Für das gespeicherte MimVox liegen fünf begründete Einsatzvorschläge mit Projektquelle, Prüfbeleg und Vergleichsaufgabe vor. Die persönlichen Inhalte liegen in der lokalen Labordatenbank.
 
 1. **Übernommen und geprüft** — 310 Projekte mit Kurzbeschreibung, drei mit Namen und Status. Drei gleichnamige Paare bleiben unterscheidbar. Ein zweiter Abgleich über den Browser meldete null neue und null veränderte Einträge. Alle 313 Projektkennungen blieben stabil.

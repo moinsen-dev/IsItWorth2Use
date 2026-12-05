@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { atomic, createLibrary } from './library.js';
+import { createArchive } from './archive.js';
 import { profileSchema } from './profile.js';
 
 export function repoUrl(raw) {
@@ -23,6 +24,7 @@ export function openStore(home) {
     CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created TEXT NOT NULL, owner INTEGER, data TEXT NOT NULL);
     CREATE UNIQUE INDEX IF NOT EXISTS one_active_run ON runs((1)) WHERE owner IS NOT NULL;`);
   const library = createLibrary(db, repoUrl);
+  const archive = createArchive(db, home, library);
   for (const row of db.prepare('SELECT * FROM runs WHERE owner IS NOT NULL').all()) {
     try {
       process.kill(row.owner, 0);
@@ -48,6 +50,7 @@ export function openStore(home) {
   }
   return {
     library,
+    archive,
     profile,
     save,
     setProfile(value) {
@@ -61,6 +64,7 @@ export function openStore(home) {
         db.prepare('INSERT OR REPLACE INTO settings VALUES (1, ?)').run(
           JSON.stringify({
             interests: valid.interests,
+            locale: valid.locale,
             provider: valid.provider,
             includeKajuto: valid.includeKajuto,
           }),
@@ -68,10 +72,11 @@ export function openStore(home) {
         return profile();
       });
     },
-    start(raw) {
+    start(raw, locale) {
       const url = repoUrl(raw),
         snapshot = profile();
       if (!snapshot) throw new Error('Bitte speichere zuerst dein Interessenprofil.');
+      if (locale === 'de' || locale === 'en') snapshot.locale = locale;
       const questions = library.projectQuestions();
       const assigned = new Set(
         db
@@ -102,6 +107,20 @@ export function openStore(home) {
       try {
         atomic(db, () => {
           const repo = library.ensureRepository(url);
+          archive.idle(repo.id);
+          const prior = library.repository(repo.id).decisions.find((event) => event.kind === 'archive');
+          if (prior) {
+            const row = db.prepare('SELECT data FROM runs WHERE id=?').get(prior.runId);
+            const previous = row ? JSON.parse(row.data) : null;
+            job.revisit = {
+              reason: prior.reason,
+              date: prior.created,
+              runId: prior.runId,
+              commit: previous?.commit,
+              trial: previous?.trial?.state,
+              scenario: previous?.trial?.scenario?.state,
+            };
+          }
           db.prepare('INSERT INTO runs(id,created,owner,data,repo_id) VALUES (?,?,?,?,?)').run(
             job.id,
             job.created,

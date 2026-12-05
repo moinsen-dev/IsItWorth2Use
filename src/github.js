@@ -97,6 +97,8 @@ export async function inspectGithub(repo, get = github) {
     baselineId: baseline?.id || null,
     checkedAt: new Date().toISOString(),
     description: meta.description || '',
+    topics: Array.isArray(meta.topics) ? meta.topics : [],
+    language: meta.language || null,
     branch: meta.default_branch,
     head,
     comparison,

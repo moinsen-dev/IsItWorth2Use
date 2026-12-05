@@ -17,6 +17,9 @@ const refresh = githubUpdates(store.library);
 const assets = new Map([
   ['/', ['public/index.html', 'text/html']],
   ['/app.js', ['public/app.js', 'text/javascript']],
+  ['/lifecycle.js', ['public/lifecycle.js', 'text/javascript']],
+  ['/language.js', ['public/language.js', 'text/javascript']],
+  ['/common.js', ['public/common.js', 'text/javascript']],
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
   ['/style.css', ['public/style.css', 'text/css']],
   ['/mimvox.json', ['examples/mimvox.json', 'application/json']],
@@ -92,6 +95,26 @@ const server = http.createServer(async (req, res) => {
     const parts = path.split('/');
     const [, api, collection, id, action] = parts;
     if (api === 'api' && /^[a-f0-9-]{36}$/.test(id)) {
+      if (collection === 'repositories' && parts.length === 5 && req.method === 'POST') {
+        if (action === 'storage') {
+          await body(req);
+          const p = await store.archive.preview(id);
+          return json({ bytes: p.bytes, count: p.files.length });
+        }
+        if (action === 'cleanup-preview') {
+          await body(req);
+          return json(await store.archive.preview(id));
+        }
+        if (action === 'discard') return json(await store.archive.commit(id, await body(req)));
+        if (action === 'keep') {
+          await body(req);
+          return json(store.archive.keep(id));
+        }
+        if (action === 'restore') {
+          await body(req);
+          return json(store.archive.restore(id));
+        }
+      }
       if (
         collection === 'repositories' &&
         action === 'assignment' &&
@@ -130,7 +153,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'PUT' && path === '/api/profile') return json(store.setProfile(await body(req)));
     if (req.method === 'POST' && path === '/api/runs') {
-      const job = store.start((await body(req))?.url);
+      const data = await body(req);
+      const job = store.start(data?.url, data?.locale);
       void evaluate(store, home, job).catch((e) =>
         console.error('Speichern der Probe fehlgeschlagen:', e.message),
       );

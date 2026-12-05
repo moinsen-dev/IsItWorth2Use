@@ -2,7 +2,8 @@ import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { openStore } from '../src/store.js';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -133,9 +134,63 @@ try {
   await page.getByText('Bereits zugeordnet', { exact: true }).waitFor();
   const updated = await (await page.request.get(origin + '/api/repositories/' + repo.id)).json();
   assert(updated.links.some((item) => item.projectId === project.id));
+  const store = openStore(home);
+  let run;
+  try {
+    run = store.start('https://github.com/example/archive-check');
+    store.save(
+      {
+        ...run,
+        status: 'fertig',
+        commit: 'a'.repeat(40),
+        trial: { state: 'bestanden', log: 'Prüfprotokoll bleibt erhalten.' },
+      },
+      null,
+    );
+  } finally {
+    store.close();
+  }
+  const trialRepo = join(home, 'proben', run.id, 'repo');
+  await mkdir(trialRepo, { recursive: true });
+  await writeFile(join(trialRepo, 'Beispiel.txt'), 'Testmaterial');
+  await page.getByRole('link', { name: 'Gespeicherte Repos', exact: true }).first().click();
+  await page.getByRole('link', { name: 'example/archive-check', exact: true }).click();
+  const preview = page.getByRole('link', { name: /Dateivorschau zum Verwerfen/ });
+  await preview.click();
+  await page.getByLabel('Dateiliste durchsuchen').fill('Beispiel.txt');
+  await page.getByText('repo/Beispiel.txt', { exact: true }).waitFor();
+  assert.match(await page.locator('#file-count').innerText(), /1 von 3 Einträgen/);
+  assert.match(await page.locator('#confirm-panel .cleanup-scope').innerText(), /3 Einträge insgesamt/);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.getByRole('link', { name: 'Zurück zum Werkzeug' }).click();
+  assert.equal(await readFile(join(trialRepo, 'Beispiel.txt'), 'utf8'), 'Testmaterial');
+  await preview.click();
+  const reason = 'Die Einrichtung dauert für dieses Projekt zu lange.';
+  await page.getByLabel(/Warum verwirfst du/).fill(reason);
+  await page.getByRole('button', { name: 'Archivieren und Prüfdateien löschen' }).click();
+  await page.getByRole('heading', { name: 'Schon einmal verworfen' }).waitFor();
+  await assert.rejects(readFile(join(trialRepo, 'Beispiel.txt')), { code: 'ENOENT' });
+  await page.getByRole('link', { name: 'Archiv', exact: true }).click();
+  await page.locator('.archive-reason').filter({ hasText: reason }).waitFor();
+  await page.getByRole('link', { name: /Prüfbericht · Softwaretest bestanden/ }).click();
+  await page.getByText('Testprotokoll (Auszug) anzeigen', { exact: true }).click();
+  await page.getByText('Prüfprotokoll bleibt erhalten.', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Gespeicherte Repos', exact: true }).click();
+  await page.getByRole('heading', { name: 'Sammlung', exact: true }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'example/archive-check', exact: true }).count(), 0);
+  await page.getByLabel('GitHub-Repository').fill('https://github.com/EXAMPLE/archive-check.git');
+  await page.getByRole('button', { name: 'Repository merken' }).click();
+  await page.getByRole('heading', { name: 'Schon einmal verworfen' }).waitFor();
+  await page.getByRole('button', { name: 'English', exact: true }).click();
+  await page.getByRole('heading', { name: 'Previously discarded' }).waitFor();
+  await page.locator('.archive-reason').filter({ hasText: reason }).waitFor();
+  await page.getByRole('button', { name: 'Restore to collection', exact: true }).click();
+  await page.getByRole('heading', { name: 'Decision', exact: true }).waitFor();
+  await page.getByText('Decision history', { exact: true }).click();
+  await page.getByText(reason, { exact: false }).first().waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    'Projektstart, Fragen, Repo-Zuordnung, Testhistorie und Änderungsvergleich im Browser geprüft.',
+    'Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Deutsch und Englisch geprüft.',
   );
 } finally {
   await browser?.close();

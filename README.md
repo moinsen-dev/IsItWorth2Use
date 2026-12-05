@@ -26,6 +26,16 @@ Für sichtbare Sammlungseinträge und beim Öffnen eines Repositories fragt das 
 
 Bestehende Profildaten und Prüfläufe werden beim ersten Start der neuen Version in der lokalen SQLite-Datenbank den Projekten und Repositories zugeordnet. Die archivierten Prüfberichte behalten ihre ursprünglichen Inhalte.
 
+## Verwerfen und später wiederfinden
+
+Öffne unter **Gespeicherte Repos** ein Werkzeug und wähle **Dateivorschau zum Verwerfen**. Die Vorschau zeigt Pfade, Dateigrößen, Ordner und die geschätzte Freigabe auf diesem Rechner. Die Suche filtert die Anzeige. Am Bestätigungsknopf steht die Gesamtzahl der zu löschenden Einträge. Gib deinen Grund ein und bestätige. Hat sich der Bestand inzwischen verändert, verlangt das Labor eine neue Vorschau. Ein Repo ohne lokale Prüfdateien kann mit 0 B archiviert werden.
+
+Das **Archiv** bewahrt die Entscheidung mit Datum, Grund und Verweis auf den damaligen Prüfbericht. Derselbe GitHub-Link öffnet diesen Eintrag erneut, auch nach einem Neustart. Die Detailansicht fragt den aktuellen GitHub-Stand ab. Bei einer erneuten Probe erhält die gewählte KI den ursprünglichen Verwerfungsgrund und das frühere Ergebnis. Auch nach der Wiederaufnahme in die Sammlung ist die alte Entscheidung im Verlauf lesbar.
+
+Unter **Speicher** lassen sich außerdem Prüfdateien eines behaltenen Werkzeugs abräumen. Dafür braucht das Labor auf macOS oder Linux lokales Python 3. Es erfasst Checkout, Quellenarchiv, Paketablage, Offline-Lockdatei und Testbundle im Ordner der jeweiligen eigenen Probe. Ein importierter Beispielbericht bringt keine lokalen Prüfdateien mit. Die Schätzung zählt belegte Blöcke und berücksichtigt gemeinsam genutzte Hardlinks. Der Entscheidungsverlauf zeigt anschließend die Belegung der entfernten Einträge und, soweit vom System verfügbar, die gemessene Veränderung des freien Platzes auf dem gesamten Volume. Snapshots, Dateisystemkopien und parallele Schreibvorgänge können beide Werte auseinanderlaufen lassen.
+
+In der Seitenleiste lässt sich die Oberfläche zwischen Deutsch und Englisch umstellen. Die Sprache gilt auch für das nächste KI-Urteil. Die Sammlung zeigt, soweit vorhanden, Beschreibung, Kategorie, Tags und Eignung für das eigene Prüfprofil. Ein begründeter Score gewichtet die Aufgabenerfüllung doppelt, Zuverlässigkeit und Einrichtung einfach. Er bleibt offen, wenn praktische Belege fehlen.
+
 ## Kajuto-Portfolio
 
 Unter **Meine Projekte → Aus Kajuto übernehmen** liest der Dienst die von Kajuto beobachteten Projekte über dessen lokalen MCP-Server. Er übernimmt Namen, Status und die Kurzbeschreibung aus dem Feld `report.vision` der Projektmetadaten. Die Suche findet Namen und Textstellen. **Mit Kajuto abgleichen** aktualisiert den Bestand. Projekte mit gleichem Namen werden anhand ihres Ordners unterschieden. Manuell angelegte Projekte bleiben eigenständig. Fehlt ein früherer Pfad in einem vollständigen Abgleich, bleiben seine Fragen und Zuordnungen erhalten und die Ansicht kennzeichnet den Eintrag. Ein verschobener Projektordner erscheint unter seinem neuen Pfad als eigener Eintrag.

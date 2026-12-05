@@ -27,6 +27,7 @@ const assets = new Map([
   ['/project-matches.js', ['public/project-matches.js', 'text/javascript']],
   ['/engineering.js', ['public/engineering.js', 'text/javascript']],
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
+  ['/workbench.js', ['public/workbench.js', 'text/javascript']],
   ['/style.css', ['public/style.css', 'text/css']],
   ['/mimvox.json', ['examples/mimvox.json', 'application/json']],
 ]);

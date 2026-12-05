@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+5. Dezember 2026 · Die [Werkbank](http://127.0.0.1:4382/#repos) ist die zweite Ansicht nach den eigenen Projekten und offenen Fragen.
+
+1. **Sammlung.** Die ganze Werkzeugzeile öffnet ihren Prüfbeleg. Der Score hat einen eigenen Schalter. Fachliche Tags und GitHub-Themen sind direkt anklickbar, über die Auswahlliste vollständig filterbar und mit der Textsuche kombinierbar.
+2. **Bewertung.** Eine vollständige Bewertung erklärt die drei Teilwerte, ihre Gewichtung (50/25/25), die Beiträge und den Quellbericht. Fehlende praktische Ergebnisse, fehlende Teilwerte und Beispielberichte erhalten eigene Erklärungen. Neue KI-Aufträge fordern die konkrete Beleglücke an. Bei historischen Berichten bleiben nicht aufgezeichnete Gründe ausdrücklich unbekannt.
+3. **Abnahme.** 34 automatische Tests und der erweiterte deutsche/englische Browsertest sind grün. Ein zusätzlicher Durchlauf mit den gespeicherten Berichten von Nakama und MimVox bestätigte die freie Klickfläche, Filter, beide Erklärungen, Quelle und schmale Ansicht. Die Sichtprüfung führte zu getrennten Öffnungsanzeigen, datierten Befunden und expliziter Gewichtung. Der allgemeine mobile Navigationskopf behält das bestehende Layout.
+
+## Vorheriger Stand zur offiziellen Liga
+
 5. Dezember 2026 · Der [Nakama-Übungsbericht](http://127.0.0.1:4382/#probe/4f3b4979-130a-4a35-883f-aa72a19f00de) startet jetzt die nächste Probe zur offiziellen Neon-Coil-Liga. Beide Läufe ergaben denselben Befund. [Prüfbericht der offiziellen Liga](http://127.0.0.1:4382/#probe/3ac964ca-1fab-4b7d-bb29-bed45e8ec8ff)
 
 1. **Echter Spielstand geprüft.** Zwei im Labor vorqualifizierte Konten nahmen das vom originalen Ligadienst angesetzte Duell an. Beide Spielclients und der Server bestätigten das Ende derselben Partie. Im verfügbaren Raum spielten zwei Clients und zwei Bots. Das offizielle Duell blieb angenommen, ohne bestätigte Wertung. Vor und nach der Partie lieferten beide unabhängigen Abfragen der weltweiten Saisonrangliste für `2026-pilot` jeweils null Einträge. Gespielt wurde mit Neon Coil `3796c3192878` auf einem isolierten lokalen Server.

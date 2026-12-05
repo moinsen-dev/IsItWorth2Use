@@ -111,7 +111,7 @@ function report(job, example, repo) {
     <div class="grid section"><section class="card verdict"><h3>${tr('KI-Einschätzung')}</h3><h2>${esc(localStatus(a?.verdict) || (inProgress ? tr('In Arbeit') : tr('Urteil offen')))}</h2>
     ${
       a
-        ? `<p>${esc(summary)}</p>${reviewHighlights(job)}${ratingDetails(a.rating)}<div class="divider"></div><h3>${tr('Passt zu diesen Projekten')}</h3>
+        ? `<p>${esc(summary)}</p>${reviewHighlights(job)}${ratingDetails(a, example ? { ...job, example: true } : job)}<div class="divider"></div><h3>${tr('Passt zu diesen Projekten')}</h3>
     ${a.projects.length ? a.projects.map((p) => `<p><b>${esc(p.name)}</b><br>${technicalText(p.reason)}</p>`).join('') : `<p>${tr('Kein konkreter Projekttreffer im hinterlegten Profil.')}</p>`}
     <div class="divider"></div><h3>${tr('Was offen bleibt')}</h3><ul>${a.limits.map((l) => `<li>${technicalText(l)}</li>`).join('')}</ul>${nextStep(job, repo, example)}`
         : `<p>${esc(job.error || tr('Die KI wertet nach dem Test die Belege und dein Profil aus.'))}</p>`

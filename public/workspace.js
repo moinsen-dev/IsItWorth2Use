@@ -1,8 +1,9 @@
+import { mountWorkbench } from './workbench.js';
 import { projectMatches } from './project-matches.js';
 import { maintenance } from './engineering.js';
 import { api, esc, when } from './common.js';
 import { archiveDashboard } from './revisit.js';
-import { decisionPanel, bindRestore, toolCard } from './lifecycle.js';
+import { decisionPanel, bindRestore } from './lifecycle.js';
 import { locale, t, tr, localStatus } from './language.js';
 const main = document.querySelector('#main');
 const repoName = (url) => url.replace('https://github.com/', '');
@@ -100,7 +101,6 @@ export function projectsView(space, current, render, say, hasProfile) {
     .slice(0, 3)
     .map((r) => `<p>${repoLink(r)}</p>`)
     .join('')}<p><a class="textlink" href="#repos">${tr('Zur Sammlung →')}</a></p></aside></div>
-  ${repositories.length ? `<section class="section"><h2>${t('Meine Werkzeuge', 'My tools')}</h2><div class="tool-grid">${repositories.slice(0, 6).map(toolCard).join('')}</div></section>` : ''}
   ${
     projects.length
       ? `<section class="card section"><h2>${tr('Projekte')}</h2><label>${tr('Projekte durchsuchen')}<input type="search" id="project-search" placeholder="${tr('Name oder Kurzbeschreibung')}"></label>
@@ -264,77 +264,13 @@ function changeSummary(repo) {
     return tr('Keine Änderungen seit der Probe');
   return count(c.ahead, tr('neuer Commit'), tr('neue Commits')) + ' · ' + releases;
 }
-function libraryRow(repo) {
-  return `<div class="repo-row" data-pick="${repo.id}">${toolCard(repo)}<div data-repo="${repo.id}" class="delta">${esc(changeSummary(repo))}</div></div>`;
-}
 export function repositoriesView(space, current) {
-  const list = space.repositories.filter((r) => !r.archived);
-  main.innerHTML = `<h1>${tr('Gespeicherte Repos')}</h1><p class="lede">${tr('Deine GitHub-Funde mit Testergebnissen und Änderungen seit der letzten Probe.')}</p>
-    <div class="grid"><section class="card"><h2>${tr('Sammlung')}</h2>${list.length ? `<label>${t('Werkzeuge filtern', 'Filter tools')}<input type="search" id="filter-tools" placeholder="${t('Name, Kategorie oder Tag', 'Name, category or tag')}"></label><p hidden id="no-tools">${t('Keine passenden Werkzeuge.', 'No matching tools.')}</p>` : ''}${list.map(libraryRow).join('') || `<p>${tr('Deine Sammlung ist noch leer.')}</p>`}</section>
-    <aside class="card aside"><h2>${tr('Fund merken')}</h2>${bookmarkForm(null, list)}
-    <div class="divider"></div><a href="#beispiel">${tr('Beispielbericht MimVox ansehen →')}</a></aside></div>`;
-  bindBookmark(undefined, (r) => {
-    location.hash = 'repo/' + r.id;
-  });
-  const filter = document.getElementById('filter-tools');
-  if (filter)
-    filter.oninput = () => {
-      const term = filter.value.trim().toLocaleLowerCase(locale);
-      let shown = false;
-      for (const r of list) {
-        const matches = [
-          r.url,
-          r.insight?.category,
-          r.insight?.summary,
-          r.snapshot?.description,
-          r.snapshot?.language,
-          ...(r.insight?.tags || []),
-          ...(r.snapshot?.topics || []),
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLocaleLowerCase(locale)
-          .includes(term);
-        main.querySelector('[data-pick="' + r.id + '"]').hidden = !matches;
-        shown ||= matches;
-      }
-      document.getElementById('no-tools').hidden = shown;
-    };
-  // Read only visible rows, with at most two GitHub requests in flight. Preserve the active form.
-  const queue = [];
-  let workers = 0;
-  async function drain() {
-    workers++;
-    try {
-      while (current() && queue.length) {
-        const element = queue.shift(),
-          id = element.dataset.repo;
-        try {
-          const latest = await api('/api/repositories/' + id + '/updates', 'POST', {});
-          if (current())
-            element.textContent =
-              changeSummary(latest) +
-              (latest.error && latest.snapshot ? tr(' · Letzter Abruf fehlgeschlagen') : '');
-        } catch (e) {
-          if (current()) element.textContent = e.message;
-        }
-      }
-    } finally {
-      workers--;
-    }
-  }
-  const observer = new IntersectionObserver(
-    (items) => {
-      for (const entry of items.filter((item) => item.isIntersecting)) {
-        observer.unobserve(entry.target);
-        queue.push(entry.target);
-      }
-      if (current()) while (workers < 2 && queue.length) void drain();
-    },
-    { rootMargin: '100px' },
-  );
-  for (const element of main.querySelectorAll('[data-repo]')) observer.observe(element);
-  addEventListener('hashchange', () => observer.disconnect(), { once: true });
+  const list = space.repositories.filter(r => !r.archived);
+  main.innerHTML = `<section class="workbench" aria-labelledby="bench-title"><div class="bench-heading"><h1 id="bench-title">${tr('Sammlung')}</h1>
+    <details class="bench-bookmark" ${list.length ? '' : 'open'}><summary>${tr('Fund merken')}</summary><div>${bookmarkForm(null, list)}
+    <a href="#beispiel">${tr('Beispielbericht MimVox ansehen →')}</a></div></details></div><div id="bench-list"></div></section>`;
+  bindBookmark(undefined, repo => { location.hash = 'repo/' + repo.id; });
+  mountWorkbench(document.getElementById('bench-list'), list, current, changeSummary);
 }
 
 function archiveComparison(repo) {

@@ -93,6 +93,9 @@ export function createLibrary(db, normalizeUrl) {
     q('SELECT id,project_id AS projectId,text,answer FROM questions ORDER BY rowid').all();
   const historySql = `SELECT id, repo_id AS repositoryId, created, json_extract(data,'$.status') AS status,
     json_extract(data,'$.followup.parentId') AS parentId, json_extract(data,'$.finished') AS finished, json_extract(data,'$.commit') AS sha,
+    json_extract(data,'$.followup.projectName') AS followupProject, json_extract(data,'$.followup.question') AS followupQuestion,
+    json_extract(data,'$.trial.official.outcome') AS officialOutcome, json_extract(data,'$.trial.season.outcome') AS seasonOutcome,
+    json_extract(data,'$.assessment.followupCheck.explanation') AS followupFinding,
     json_extract(data,'$.trial.state') AS test, json_extract(data,'$.trial.scenario.state') AS scenario,
     json_extract(data,'$.revisit.decisionId') AS revisitDecisionId, json_extract(data,'$.revisit.date') AS revisitDate, json_extract(data,'$.assessment.reasonCheck.outcome') AS reasonOutcome,
     json_extract(data,'$.assessment.verdict') AS verdict, json_extract(data,'$.example') AS example FROM runs`;
@@ -129,7 +132,7 @@ export function createLibrary(db, normalizeUrl) {
       const latestReport = history.find((r) => r.verdict);
       const insights = latestReport
         ? q(
-            `SELECT data -> 'maturity' AS maturity,data -> 'assessment' ->> 'summary' AS summary, data -> 'assessment' ->> 'next' AS next, data -> 'assessment' -> 'rating' AS rating, data -> 'assessment' ->> 'category' AS category, data -> 'assessment' -> 'tags' AS tags FROM runs WHERE id=?`,
+            `SELECT data -> 'maturity' AS maturity,data -> 'assessment' ->> 'summary' AS summary, data -> 'assessment' ->> 'next' AS next, data -> 'assessment' -> 'rating' AS rating, data -> 'assessment' ->> 'ratingGap' AS ratingGap, data -> 'assessment' ->> 'category' AS category, data -> 'assessment' -> 'tags' AS tags FROM runs WHERE id=?`,
           ).get(latestReport.id)
         : null;
       const snapshot = JSON.parse(row.snapshot);

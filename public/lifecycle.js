@@ -12,26 +12,63 @@ const tested = (run) =>
     .filter(Boolean)
     .join(' · ');
 const url = (id, action) => '/api/repositories/' + id + '/' + action;
-function grade(rating) {
-  return rating ? (rating.task * 2 + rating.reliability + rating.setup) * 5 : null;
-}
-export function ratingDetails(rating) {
-  if (!rating) return '';
-  return `<details><summary>${t('Persönlicher Score', 'Personal score')} · ${grade(rating)}/100</summary><p>${t('Aufgabe (doppelt gewichtet)', 'Task fit (double weight)')} ${rating.task}/5 · ${t('Zuverlässigkeit', 'Reliability')} ${rating.reliability}/5 · ${t('Einfachheit der Einrichtung', 'Ease of setup')} ${rating.setup}/5</p><p>${esc(rating.evidence)}</p></details>`;
-}
-export function toolCard(repo) {
-  const a = repo.insight,
-    s = repo.snapshot,
-    score = grade(a?.rating),
-    run = repo.history[0];
-  const tags = [...new Set([...(a?.tags || []), ...(s?.topics || []), s?.language].filter(Boolean))].slice(
-    0,
-    5,
+const criteria = [
+  { key: 'task', label: t('Aufgabenerfüllung', 'Task fit'), weight: 50 },
+  { key: 'reliability', label: t('Zuverlässigkeit', 'Reliability'), weight: 25 },
+  { key: 'setup', label: t('Einfache Einrichtung', 'Ease of setup'), weight: 25 },
+];
+export function scoreInfo(assessment, run) {
+  const rating = assessment?.rating;
+  const complete = criteria.every(
+    ({ key }) => Number.isInteger(rating?.[key]) && rating[key] >= 0 && rating[key] <= 5,
   );
-  return `<article class="tool-card"><div class="tool-top"><span class="metadata">${esc(a?.category || s?.language || t('Werkzeug', 'Tool'))}</span><strong class="${score == null ? 'pending-score' : ''}">${score == null ? t('Score offen', 'Score pending') : score + '/100'}</strong></div><h3>${link(repo)}</h3>
-    ${s?.description ? `<p>${esc(s.description)}</p>` : ''}<div class="tags">${tags.map((tag) => `<span>${esc(tag)}</span>`).join('')}</div>
-    <p>${esc(a?.summary || tested(run) || t('Für dieses Werkzeug liegt noch kein Urteil vor.', 'This tool has no verdict yet.'))}</p>
-    <small>${run ? esc(when(run.created)) + ' · ' + esc(t('Prüflauf', 'Trial') + ' ' + localStatus(run.status)) : t('Bisher ohne Probe', 'No trial yet')}${a?.example ? ' · ' + t('Beispielprofil', 'Example profile') : ''}</small></article>`;
+  const example = run?.example || assessment?.example;
+  let label, reason;
+  if (complete) {
+    const total = criteria.reduce((sum, { key, weight }) => sum + (rating[key] * weight) / 5, 0);
+    label = (example ? t('Beispielscore', 'Example score') : 'Score') + ' ' + total + '/100';
+    reason = rating.evidence;
+  } else if (example) {
+    label = t('Beispiel ohne Score', 'Unscored example');
+    reason = t(
+      'Dieser importierte Beispielbericht enthält keinen Score. Eine eigene Probe bewertet das Werkzeug für dein Profil.',
+      'This imported example has no score. Run your own trial to assess the tool for your profile.',
+    );
+  } else if (!assessment) {
+    label = t('Noch kein Score', 'Not scored yet');
+    reason = !run
+      ? t('Hier wurde noch keine Probe durchgeführt.', 'This tool has no trials yet.')
+      : t(
+          'Es liegt noch kein Prüfbericht mit einer persönlichen Bewertung vor.',
+          'No trial report has provided a personal assessment yet.',
+        );
+  } else {
+    label = t('Teilwerte fehlen', 'Missing scores');
+    const tested = [run?.test ?? run?.trial?.state, run?.scenario ?? run?.trial?.scenario?.state].some(
+      (state) => ['bestanden', 'fehlgeschlagen'].includes(state),
+    );
+    reason = !tested
+      ? t(
+          'Dieser Bericht enthält keinen abgeschlossenen Softwaretest oder Funktionsversuch mit Ergebnis.',
+          'This report records no completed software test or functional trial with a result.',
+        )
+      : assessment.ratingGap ||
+        t(
+          'Der Prüfbericht enthält keine vollständige Bewertung der drei Kriterien. Welche Beobachtung damals fehlte, wurde nicht festgehalten.',
+          'The report does not include all three evidence-backed scores. The missing observation was not recorded.',
+        );
+  }
+  const parts = complete
+    ? `<dl class="score-parts">${criteria.map(({ key, label, weight }) => `<div><dt>${label} · ${t('Gewicht', 'Weight')} ${weight} %</dt><dd>${rating[key]}/5 · ${(rating[key] * weight) / 5} ${t('Punkte', 'points')}</dd></div>`).join('')}</dl>`
+    : `<p class="score-weights"><b>${t('Gewichtung', 'Weights')}</b> · ${criteria.map(({ label, weight }) => label + ' ' + weight + ' %').join(' · ')}</p>`;
+  return {
+    label,
+    body: `<p>${esc(reason)}</p>${parts}<small>${t('Jeder Teilwert reicht von 0 bis 5. Die gewichtete Summe ergibt bis zu 100 Punkte.', 'Each criterion is rated from 0 to 5. The weighted total is worth up to 100 points.')}</small>`,
+  };
+}
+export function ratingDetails(assessment, run) {
+  const score = scoreInfo(assessment, run);
+  return `<details class="score-details"><summary>${score.label}</summary>${score.body}</details>`;
 }
 function receipt(event) {
   if (['stay', 'restore'].includes(event.kind)) return '';
@@ -58,8 +95,8 @@ export function decisionPanel(repo) {
   const run = e && repo.history.find((r) => r.id === e.runId);
   return `<section class="card decision section"><h2>${e ? t('Schon einmal verworfen', 'Previously discarded') : t('Entscheidung', 'Decision')}</h2>
  ${e ? `<small>${t('Archiviert am', 'Archived on')} ${esc(when(e.created))}</small><p class="archive-reason"><b>${t('Grund', 'Reason')} · </b>${esc(e.reason)}</p><p>${run ? `<a href="#probe/${run.id}">${t('Prüfbericht', 'Trial report')} · ${esc(tested(run) || localStatus(run.status))}</a>` : t('Damals ohne Probe archiviert.', 'Archived before a trial was run.')}</p><small>${esc(receipt(e))}</small>` : ''}
- ${ratingDetails(repo.insight?.rating)}
- <div class="decision-actions">${e ? `<button id="restore" class="subtle">${t('Wieder in die Sammlung aufnehmen', 'Restore to collection')}</button>` : kept ? `<strong>${t('Behalten', 'Kept')}</strong>` : `<button id="keep">${t('Für die Sammlung behalten', 'Keep in collection')}</button>`}
+ ${ratingDetails(repo.insight, repo.history.find(r => r.id === repo.insight?.runId) || repo.history[0])}
+ <div class="decision-actions">${e ? `<button id="restore" class="subtle">${t('Wieder in die Sammlung aufnehmen', 'Restore to collection')}</button>` : kept ? `<strong>${t('Entscheidung: behalten', 'Decision: keep')}</strong>` : `<button id="keep">${t('Für die Sammlung behalten', 'Keep in collection')}</button>`}
  ${active ? t('Eine Probe läuft. Nach ihrem Abschluss ist die Dateivorschau verfügbar.', 'A trial is running. File preview will be available when it finishes.') : `<a href="#${e ? 'aufraeumen' : 'verwerfen'}/${repo.id}">${e ? t('Verbliebene Prüfdateien ansehen', 'Review remaining trial files') : t('Dateivorschau zum Verwerfen …', 'Preview files before discarding …')}</a>`}</div><p id="decision-error" role="alert" class="error"></p>
  ${events.length ? `<details><summary>${t('Entscheidungsverlauf', 'Decision history')}</summary><ul>${events.map((v) => `<li><strong>${esc(when(v.created))}</strong> · ${v.kind === 'archive' ? esc(v.reason) : v.kind === 'keep' ? t('Behalten', 'Kept') : v.kind === 'stay' ? t('Im Archiv gelassen', 'Kept archived') : v.kind === 'restore' ? t('Zurückgeholt', 'Restored to collection') : v.kind === 'trial-cleanup' ? t('Prüfdateien dieser Probe', 'Files from this trial') : t('Speicher abgeräumt', 'Storage cleanup')}${receipt(v) ? ' · ' + esc(receipt(v)) : ''}${v.result?.volumeDelta != null ? ' · ' + t('Änderung des freien Platzes auf dem Volume während des Abräumens', 'Change in free space on the volume during cleanup') + ' ' + (v.result.volumeDelta < 0 ? '−' : '+') + bytes(Math.abs(v.result.volumeDelta)) : ''}${v.runId ? ` · <a href="#probe/${v.runId}">${t('Prüfbericht', 'Trial report')}</a>` : ''}${v.restored ? ' · ' + t('Zurück in der Sammlung', 'Restored to collection') + ' ' + esc(when(v.restored)) : ''}</li>`).join('')}</ul></details>` : ''}</section>`;
 }

@@ -101,6 +101,7 @@ try {
   await page.getByRole('heading', { name: 'Meine Projekte', exact: true }).waitFor();
   await page.getByRole('link', { name: 'Gespeicherte Repos', exact: true }).click();
   await page.getByText('Bisher ohne Probe', { exact: true }).waitFor();
+  await page.getByText('Fund merken', { exact: true }).click();
   await page.getByRole('link', { name: /Beispielbericht MimVox/ }).click();
   await page.getByRole('heading', { name: 'Bedingt interessant' }).waitFor();
   await page.getByRole('button', { name: 'Mit Beispielbericht merken' }).click();
@@ -162,7 +163,8 @@ try {
   await mkdir(trialRepo, { recursive: true });
   await writeFile(join(trialRepo, 'Beispiel.txt'), 'Testmaterial');
   await page.getByRole('link', { name: 'Gespeicherte Repos', exact: true }).first().click();
-  await page.getByRole('link', { name: 'example/archive-check', exact: true }).click();
+  await page.getByRole('button', { name: 'archive-check', exact: true }).click();
+  await page.getByRole('link', { name: /Werkzeugdetails öffnen/ }).click();
   const preview = page.getByRole('link', { name: /Dateivorschau zum Verwerfen/ });
   await preview.click();
   await page.getByLabel('Dateiliste durchsuchen').fill('Beispiel.txt');
@@ -185,7 +187,8 @@ try {
   await page.getByText('Prüfprotokoll bleibt erhalten.', { exact: true }).waitFor();
   await page.getByRole('link', { name: 'Gespeicherte Repos', exact: true }).click();
   await page.getByRole('heading', { name: 'Sammlung', exact: true }).waitFor();
-  assert.equal(await page.getByRole('link', { name: 'example/archive-check', exact: true }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'archive-check', exact: true }).count(), 0);
+  await page.getByText('Fund merken', { exact: true }).click();
   await page.getByLabel('GitHub-Repository').fill('https://github.com/EXAMPLE/archive-check.git');
   await page.getByRole('button', { name: 'Repository merken' }).click();
   await page.getByRole('heading', { name: 'Schon einmal verworfen' }).waitFor();
@@ -345,9 +348,79 @@ try {
     await page.getByRole('link', { name: 'Back to practice report' }).getAttribute('href'),
     '#probe/' + practice.id,
   );
+  // Persist two assessments to exercise the score and its source through the real collection.
+  const scores = openStore(home);
+  let rated;
+  try {
+    for (const [name, rating] of [
+      ['score-complete', { task: 4, reliability: 3, setup: 2, evidence: 'Two independent reads matched.' }],
+      ['score-missing', null],
+    ]) {
+      const job = scores.start('https://github.com/example/' + name);
+      scores.save(
+        {
+          ...job,
+          status: 'fertig',
+          trial: { state: 'bestanden' },
+          assessment: {
+            verdict: 'Ausprobieren',
+            summary: 'Test assessment.',
+            category: 'Backend',
+            tags: ['Multiplayer', 'multiplayer', name],
+            projects: [],
+            limits: [],
+            rating,
+            ratingGap: rating ? null : 'Setup on a clean device has not been tested.',
+          },
+        },
+        null,
+      );
+      if (rating) rated = job;
+    }
+  } finally {
+    scores.close();
+  }
+  await page.goto(origin + '/#repos');
+  const complete = page
+    .locator('.bench-row')
+    .filter({ has: page.getByRole('button', { name: 'score-complete', exact: true }) });
+  await complete.getByRole('button', { name: /Explain score for/ }).click();
+  await complete.getByText('Two independent reads matched.').waitFor();
+  assert.equal(
+    await complete.getByRole('link', { name: 'Open assessment report' }).getAttribute('href'),
+    '#probe/' + rated.id,
+  );
+  assert.match(
+    await complete.locator('section:visible').innerText(),
+    /50 %[\s\S]*4\/5[\s\S]*25 %[\s\S]*3\/5[\s\S]*25 %[\s\S]*2\/5/,
+  );
+  assert.match(await complete.locator('[data-open=score]').innerText(), /65\/100/);
+  await page.getByRole('button', { name: /Explain score for score-missing/ }).click();
+  await page.getByText('Setup on a clean device has not been tested.', { exact: true }).waitFor();
+  const selectTag = page.getByRole('combobox', { name: 'Filter by tag', exact: true });
+  await complete.getByRole('button', { name: 'Filter by tag · Multiplayer', exact: true }).press('Enter');
+  assert.equal(await selectTag.inputValue(), 'multiplayer');
+  assert.equal(await page.locator('.bench-row:visible').count(), 2);
+  assert.equal(await selectTag.locator('option[value=multiplayer]').count(), 1);
+  await page.getByRole('searchbox').fill('score-missing');
+  assert.equal(await page.locator('.bench-row:visible').count(), 1);
+  await page.getByRole('searchbox').fill('no match');
+  await page.getByRole('button', { name: 'Reset filters' }).click();
+  assert.equal(await selectTag.inputValue(), '');
+  await complete.getByRole('button', { name: 'score-complete', exact: true }).press('Enter');
+  assert.equal(
+    await complete.getByRole('link', { name: 'Read latest report' }).getAttribute('href'),
+    '#probe/' + rated.id,
+  );
+  // A hover filter on the title used to shrink the stretched hit target to the text.
+  const face = complete.locator('.bench-face');
+  await face.scrollIntoViewIfNeeded();
+  const bounds = await face.boundingBox();
+  await page.mouse.click(bounds.x + bounds.width - 6, bounds.y + bounds.height - 6);
+  assert.equal(await complete.locator('[data-open=info]').getAttribute('aria-expanded'), 'false');
   assert.deepEqual(errors, []);
   console.log(
-    'Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Deutsch und Englisch geprüft.',
+    'Werkbank mit Zeilenklick, Tagfilter, Score und Quellbericht, Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Deutsch und Englisch geprüft.',
   );
 } finally {
   await browser?.close();

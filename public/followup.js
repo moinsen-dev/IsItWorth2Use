@@ -65,6 +65,23 @@ export function followupHeading(job) {
   <h2>${t('Frage der Folgeprobe', 'Follow-up question')}</h2><p>${esc(f.question)}</p>
   ${f.kind === 'evidence' && !running(job.status) ? `<h3>${check?.outcome === 'resolved' ? t('Positiv belegt', 'Supported') : check?.outcome === 'persists' ? t('Gegenbeleg gefunden', 'Contrary evidence') : t('Antwort offen', 'Inconclusive')}</h3><p>${esc(check?.explanation || t('Die vorliegenden Prüfbelege beantworten die Frage noch nicht.', 'The available evidence does not answer the question yet.'))}</p>${check?.quote ? `<blockquote>${esc(check.quote)}</blockquote>` : ''}` : ''}</section>`;
 }
+export function practiceVerdict(agree) {
+  return agree === 'match'
+      ? t('Übungsrangliste identisch', 'Practice standings match')
+      : agree === 'different'
+        ? t('Übungsranglisten weichen ab', 'Practice standings differ')
+        : t('Erwarteter Endstand fehlt', 'Expected match result missing');
+}
+export function leagueVerdict(outcome) {
+  const titles = {
+    bots: t('Kein botfreies Duell', 'The duel contained bots'),
+    unrated: t('Die offizielle Wertung fehlt', 'No official rating recorded'),
+    different: t('Die offiziellen Tabellen weichen ab', 'Official standings differ'),
+    missing: t('Erwartete Ranglisteneinträge fehlen', 'Expected standings missing'),
+    match: t('Gewertetes Duell mit identischer Rangliste', 'Ranked duel with identical standings'),
+  };
+  return titles[outcome];
+}
 export function seasonReport(job) {
   const trial = job.trial,
     result = trial?.season;
@@ -92,12 +109,7 @@ export function seasonReport(job) {
         ' · ' +
         result.clients.map((name, i) => esc(name) + ' ' + esc(counts[i])).join(' / ');
   const agree = result.outcome || 'match';
-  const verdict =
-    agree === 'match'
-      ? t('Übungsrangliste identisch', 'Practice standings match')
-      : agree === 'different'
-        ? t('Übungsranglisten weichen ab', 'Practice standings differ')
-        : t('Erwarteter Endstand fehlt', 'Expected match result missing');
+  const verdict = practiceVerdict(agree);
   const cell = (r) =>
     r
       ? `<span>${esc(r.rank)}. ${esc(r.name)}</span> <small>${esc(r.score)}&nbsp;${r.score === 1 ? t('Punkt', 'point') : t('Punkte', 'points')}</small>`
@@ -131,13 +143,6 @@ function officialReport(job) {
     };
     return `<section class="card section" aria-live="polite"><h2>${active ? t('Liga-Probe läuft', 'League trial in progress') : t('Liga-Probe offen', 'League trial inconclusive')}</h2><p>${esc(job.followup.question)}</p>${active ? `<p role="status">${phases[job.leaguePhase?.name] || t('Das Labor bereitet den Spielserver und zwei Ligakonten vor.', 'The lab is preparing the game server and two league accounts.')}</p>${job.leaguePhase?.at ? `<small>${t('Letzte Meldung', 'Latest update')} · ${esc(when(job.leaguePhase.at))}</small>` : ''}` : `<pre>${esc(job.trial?.log || job.error || localStatus(job.status))}</pre>`}</section>`;
   }
-  const titles = {
-    bots: t('Kein botfreies Duell', 'The duel contained bots'),
-    unrated: t('Die offizielle Wertung fehlt', 'No official rating recorded'),
-    different: t('Die offiziellen Tabellen weichen ab', 'Official standings differ'),
-    missing: t('Erwartete Ranglisteneinträge fehlen', 'Expected standings missing'),
-    match: t('Gewertetes Duell mit identischer Rangliste', 'Ranked duel with identical standings'),
-  };
   const recorded = res.rated
     ? t('Der Ligadienst hat diese Partie gewertet.', 'The league rated this match.')
     : t(
@@ -148,7 +153,7 @@ function officialReport(job) {
   const empty = rows.every((v) => v.length === 0);
   const cell = (r) =>
     r ? `${esc(r.rank)}. ${esc(r.handle)} · ${esc(r.rating)}` : t('0 Einträge', '0 entries');
-  return `<section class="card section"><h2>${titles[res.outcome]}</h2><p>${t('Nach dem Check-in beider Konten spielte der Raum mit', 'After both accounts checked in, the room played with')} ${esc(res.humans)} ${t('Spielclients und', 'game clients and')} ${esc(res.bots)} ${res.bots === 1 ? t('Bot.', 'bot.') : t('Bots.', 'bots.')} ${recorded}</p>
+  return `<section class="card section"><h2>${leagueVerdict(res.outcome)}</h2><p>${t('Nach dem Check-in beider Konten spielte der Raum mit', 'After both accounts checked in, the room played with')} ${esc(res.humans)} ${t('Spielclients und', 'game clients and')} ${esc(res.bots)} ${res.bots === 1 ? t('Bot.', 'bot.') : t('Bots.', 'bots.')} ${recorded}</p>
   ${empty ? `<p>${t('Beide Konten lasen dieselbe leere Tabelle. Der Vergleich nach einem gewerteten Duell bleibt offen.', 'Both accounts read the same empty table. A comparison after a rated duel remains open.')}</p>` : ''}
   <table class="season-table"><caption>${t('Offizielle Saison', 'Official season')} · ${esc(res.season)} · ${t('Region Welt', 'World region')}</caption><thead><tr>${res.clients.map((n) => `<th scope="col">Client ${esc(n)}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: Math.max(1, ...rows.map((v) => v.length)) }, (_, i) => `<tr>${rows.map((v) => `<td>${cell(v[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>
   </section>

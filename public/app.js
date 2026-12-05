@@ -40,6 +40,9 @@ function profileView(projectList, returnRepoId) {
     <p class="lede">Deine Interessen bestimmen, worauf die KI in einem GitHub-Projekt achtet. Ergänze eigene Projekte, wenn du konkrete Einsatzideen suchst.</p>
     <div class="grid"><section class="card"><form id="profile"><label>Deine Interessen<textarea name="interests" maxlength="2000" required placeholder="z. B. lokale Spracherzeugung, deutschsprachige Inhalte, einfache Installation">${esc(profile?.interests)}</textarea></label>
     <fieldset><legend>Deine Projekte <span class="muted">(optional)</span></legend><div id="projects"></div><button id="add" type="button" class="subtle">+ Projekt hinzufügen</button></fieldset>
+    <label class="check-line"><input type="checkbox" name="includeKajuto" ${profile?.includeKajuto ? 'checked' : ''}> Das gesamte Kajuto-Portfolio bei einer Probe berücksichtigen</label>
+    <small>Die KI erhält dafür Namen, Kurzbeschreibungen, Projektstatus und offene Fragen. Bei ausgeschalteter Option erhält sie deine manuell angelegten und die diesem Repository zugeordneten Projekte.</small>
+    <p><a href="#projekte">Kajuto-Projekte ansehen oder übernehmen →</a></p>
     <label>KI für die Auswertung<select name="provider">${Object.entries(system.providers)
       .map(
         ([id, p]) =>
@@ -51,7 +54,7 @@ function profileView(projectList, returnRepoId) {
     <aside class="card aside"><h2>So läuft eine Probe</h2><ol><li>GitHub-Link einfügen.</li><li>Den Projektstand in einem eigenen Prüfbereich auschecken und testen lassen.</li><li>Urteil, Projektbezug und offene Fragen lesen.</li></ol><a class="textlink" href="#beispiel">Beispielbericht MimVox ansehen →</a>
     <div class="divider"></div><details><summary>Technische Einstellungen</summary><div class="keyvalue hint"><div><b>Prüfbereich</b><code>${esc(system.workspace)}</code></div><div><b>Docker-Kontext</b>${esc(system.docker)}</div><div><b>MCP über stdio</b><code>node ${esc(system.mcp)}</code></div></div></details></aside></div>`;
   const projects = main.querySelector('#projects');
-  for (const p of projectList) projects.append(row(p));
+  for (const p of projectList.filter((p) => !p.kajutoStatus)) projects.append(row(p));
   main.querySelector('#add').onclick = () => {
     const r = row();
     projects.append(r);
@@ -66,6 +69,7 @@ function profileView(projectList, returnRepoId) {
       profile = await api('/api/profile', 'PUT', {
         interests: f.elements.interests.value,
         provider: f.elements.provider.value,
+        includeKajuto: f.elements.includeKajuto.checked,
         projects: [...projects.children].map((r) => ({
           id: r.dataset.id || undefined,
           name: r.querySelector('.pname').value,
@@ -157,7 +161,7 @@ async function render() {
           }
         };
       if (active(job.status)) timer = setTimeout(render, 1800);
-    } else projectsView(space);
+    } else projectsView(space, current, render, say);
   } catch (e) {
     if (token === requestNumber)
       main.innerHTML = `<section class="card"><h2>Ansicht nicht verfügbar</h2><p>${esc(e.message)}</p><p><a href="#projekte">Zu den Projekten</a></p></section>`;

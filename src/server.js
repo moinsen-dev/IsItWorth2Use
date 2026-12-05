@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { openStore } from './store.js';
 import { githubUpdates } from './github.js';
 import { evaluate } from './evaluate.js';
+import { readKajuto } from './kajuto.js';
 import { availability } from './assess.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -20,7 +21,7 @@ const assets = new Map([
   ['/style.css', ['public/style.css', 'text/css']],
   ['/mimvox.json', ['examples/mimvox.json', 'application/json']],
 ]);
-let installed;
+let installed, kajutoSync;
 async function body(req) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json')
     throw Object.assign(new Error('JSON erwartet.'), { status: 415 });
@@ -77,6 +78,15 @@ const server = http.createServer(async (req, res) => {
         return job ? json(job) : json({ error: 'Probe nicht gefunden.' }, 404);
       }
     }
+    if (req.method === 'POST' && path === '/api/kajuto/import') {
+      await body(req);
+      kajutoSync ??= readKajuto()
+        .then((rows) => store.library.syncKajuto(rows))
+        .finally(() => {
+          kajutoSync = undefined;
+        });
+      return json(await kajutoSync);
+    }
     if (req.method === 'GET' && path === '/api/workspace') return json(store.library.workspace());
     if (req.method === 'GET' && path === '/api/repositories') return json(store.library.entries());
     const parts = path.split('/');
@@ -89,6 +99,8 @@ const server = http.createServer(async (req, res) => {
         req.method === 'DELETE'
       )
         return json(store.library.unlink(id, await body(req)));
+      if (collection === 'repositories' && action === 'fits' && parts.length === 5 && req.method === 'POST')
+        return json(store.library.recordFit(id, await body(req)));
       if (collection === 'repositories' && req.method === 'GET' && parts.length === 4)
         return json(store.library.repository(id));
       if (

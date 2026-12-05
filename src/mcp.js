@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
+import { fitSchema } from './portfolio.js';
 import { profileSchema } from './profile.js';
 import { fileURLToPath } from 'node:url';
 
@@ -17,7 +18,9 @@ async function request(path, method = 'GET', payload) {
       headers: payload ? { 'Content-Type': 'application/json' } : {},
       body: payload ? JSON.stringify(payload) : undefined,
       redirect: 'error',
-      signal: AbortSignal.timeout(path.endsWith('/updates') ? 55_000 : 10_000),
+      signal: AbortSignal.timeout(
+        path.endsWith('/import') ? 85_000 : path.endsWith('/updates') ? 55_000 : 10_000,
+      ),
     });
     const data = await res.json();
     return { isError: !res.ok, content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
@@ -111,6 +114,20 @@ serveStdio(() => {
     z.object({ projectId: z.uuid(), text: z.string().trim().min(1).max(600) }),
     false,
     ({ projectId, text }) => request('/api/projects/' + projectId + '/questions', 'POST', { text }),
+  );
+  tool(
+    'import_kajuto_projects',
+    'Gleicht die Projekte aus dem lokalen Kajuto-Portfolio mit der Sammlung ab. Bestehende Fragen und Zuordnungen bleiben erhalten.',
+    z.object({}),
+    false,
+    () => request('/api/kajuto/import', 'POST', {}),
+  );
+  tool(
+    'record_project_fit',
+    'Speichert einen begründeten Einsatzvorschlag mit Projektquelle, Prüfbericht und nächstem Versuch. Vorschläge erscheinen beim Repository und beim Projekt. Die Zuordnung entscheidet der Nutzer.',
+    fitSchema.extend({ repositoryId: z.uuid() }),
+    false,
+    ({ repositoryId, ...fit }) => request('/api/repositories/' + repositoryId + '/fits', 'POST', fit),
   );
   return server;
 });

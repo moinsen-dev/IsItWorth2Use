@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { projectSchema } from './profile.js';
+import { createPortfolio } from './portfolio.js';
 
 const questionText = z.string().trim().min(1).max(600);
 const assignment = z.object({ projectId: z.uuid(), questionId: z.uuid().optional() });
@@ -80,15 +81,20 @@ export function createLibrary(db, normalizeUrl) {
     }
     db.exec('CREATE INDEX IF NOT EXISTS runs_repo_date ON runs(repo_id,created DESC)');
   });
+  const portfolio = createPortfolio(db);
   const activeProjects = () =>
-    q('SELECT id,name,description FROM projects WHERE active=1 ORDER BY rowid').all();
+    q(`SELECT p.id,p.name,p.description,k.status AS kajutoStatus,k.present AS kajutoPresent
+    FROM projects p LEFT JOIN kajuto_projects k ON p.id=k.project_id WHERE p.active=1 ORDER BY p.rowid`).all();
+  const manualProjects = () =>
+    q(`SELECT id,name,description FROM projects WHERE active=1
+    AND id NOT IN (SELECT project_id FROM kajuto_projects) ORDER BY rowid`).all();
   const projectQuestions = () =>
     q('SELECT id,project_id AS projectId,text,answer FROM questions ORDER BY rowid').all();
   const historySql = `SELECT id, repo_id AS repositoryId, created, json_extract(data,'$.status') AS status,
     json_extract(data,'$.finished') AS finished, json_extract(data,'$.commit') AS sha,
     json_extract(data,'$.trial.state') AS test, json_extract(data,'$.trial.scenario.state') AS scenario,
     json_extract(data,'$.assessment.verdict') AS verdict, json_extract(data,'$.example') AS example FROM runs`;
-  function entries(id) {
+  function entries(id, suggestions = portfolio.suggestions()) {
     const rows = id
       ? q('SELECT * FROM repositories WHERE id=?').all(id)
       : q('SELECT * FROM repositories ORDER BY rowid DESC').all();
@@ -126,6 +132,7 @@ export function createLibrary(db, normalizeUrl) {
         baseline,
         insight: insights ? { ...insights, runId: latestReport.id, example: !!latestReport.example } : null,
         links: byAssignment.get(row.id) || [],
+        suggestions: suggestions.filter((s) => s.repoId === row.id),
         snapshot: snapshot?.baselineId === (baseline?.id || null) ? snapshot : null,
         error: error?.baselineId === (baseline?.id || null) ? error : null,
       };
@@ -138,43 +145,37 @@ export function createLibrary(db, normalizeUrl) {
   }
   return {
     activeProjects,
+    manualProjects,
+    syncKajuto: (rows) => atomic(db, () => portfolio.importProjects(rows)),
+    recordFit: portfolio.recordFit,
     projectQuestions,
     ensureRepository,
     putProject,
     entries,
     repository,
     replaceProjects(projects) {
-      db.exec('UPDATE projects SET active=0');
+      for (const p of projects) {
+        if (
+          q(
+            `SELECT 1 FROM kajuto_projects k JOIN projects p ON k.project_id=p.id WHERE p.id=? OR p.name_key=?`,
+          ).get(p.id ?? null, p.name.toLowerCase())
+        )
+          throw new Error('Importierte Projekte werden in Kajuto gepflegt.');
+      }
+      db.exec('UPDATE projects SET active=0 WHERE id NOT IN (SELECT project_id FROM kajuto_projects)');
       for (const p of projects) putProject(p);
     },
     workspace() {
       const questions = Map.groupBy(projectQuestions(), (item) => item.projectId);
-      const proposals =
-        q(`SELECT r.id AS runId,r.repo_id AS repoId,r.created,r.data -> 'profile' -> 'projects' AS original,
-        match.value ->> 'name' AS name,match.value ->> 'reason' AS reason
-        FROM runs r,json_each(r.data,'$.assessment.projects') match
-        WHERE COALESCE(r.data ->> 'example',0)=0 ORDER BY r.created DESC`).all();
+      const suggestions = portfolio.suggestions();
+      const byProject = Map.groupBy(suggestions, (s) => s.projectId);
       return {
-        projects: activeProjects().map((p) => {
-          const suggestions = new Map();
-          for (const candidate of proposals) {
-            const prior = JSON.parse(candidate.original || '[]').find(
-              (source) => source.name === candidate.name,
-            );
-            if (
-              (prior?.id ? prior.id === p.id : candidate.name?.toLowerCase() === p.name.toLowerCase()) &&
-              !suggestions.has(candidate.repoId)
-            ) {
-              suggestions.set(candidate.repoId, {
-                repoId: candidate.repoId,
-                runId: candidate.runId,
-                reason: candidate.reason,
-              });
-            }
-          }
-          return { ...p, questions: questions.get(p.id) || [], suggestions: [...suggestions.values()] };
-        }),
-        repositories: entries(),
+        projects: activeProjects().map((p) => ({
+          ...p,
+          questions: questions.get(p.id) || [],
+          suggestions: byProject.get(p.id) || [],
+        })),
+        repositories: entries(null, suggestions),
       };
     },
     addProject(input) {

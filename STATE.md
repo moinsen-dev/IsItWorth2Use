@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+5. Dezember 2026 · Das lokale Labor hat 313 Projekte aus Kajuto übernommen. Für das gespeicherte MimVox liegen fünf begründete Einsatzvorschläge mit Projektquelle, Prüfbeleg und Vergleichsaufgabe vor. Die persönlichen Inhalte liegen in der lokalen Labordatenbank.
+
+1. **Übernommen und geprüft** — 310 Projekte mit Kurzbeschreibung, drei mit Namen und Status. Drei gleichnamige Paare bleiben unterscheidbar. Ein zweiter Abgleich über den Browser meldete null neue und null veränderte Einträge. Alle 313 Projektkennungen blieben stabil.
+2. **Umgesetzt und geprüft** — Suchbare Projektliste und wechselseitige Verweise zwischen Projekt und Repository. Vorschläge lassen sich ausdrücklich zuordnen. Das Prüfprofil hält manuelle Projekte, ausgewählte Zuordnungen und den optionalen gesamten Kajuto-Bestand auseinander. Der ursprüngliche MimVox-Bericht bleibt erhalten.
+3. **Prüfstand** — 14 automatische Tests, MCP-Aufrufe und Chromium-Abnahme bei 1280 und 390 Pixel Breite. Die Vorschläge beruhen auf den vorhandenen Prüfbelegen und den jeweiligen Projektunterlagen. Eine MimVox-Sprachausgabe oder Integration in ein persönliches Projekt wurde dabei nicht durchgeführt.
+
+## Projektzentrale
+
 5. Dezember 2026 · Die Startseite **Meine Projekte** stellt offene Fragen voran. **Gespeicherte Repos** führt Funde, frühere Proben, Projektzuordnungen und Änderungen seit dem letzten ausgeführten Test zusammen.
 
 1. **Umgesetzt** — Projekte und Fragen lassen sich vor dem Prüfprofil anlegen, mit GitHub-Funden verknüpfen, beantworten und wieder öffnen. Bei einer eigenen Probe erhält die gewählte CLI die offenen Fragen im Profilschnappschuss.

@@ -506,3 +506,26 @@ nav {
     max-width: 100%;
   }
 }
+.fit-section {
+  margin-bottom: 20px;
+}
+.fits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 18px 26px;
+}
+.fits article {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.fits form {
+  margin-top: 12px;
+}
+.check-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.check-line input {
+  width: auto;
+}

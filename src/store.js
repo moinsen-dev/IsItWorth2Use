@@ -44,7 +44,7 @@ export function openStore(home) {
   }
   function profile() {
     const saved = JSON.parse(db.prepare('SELECT body FROM settings WHERE id=1').get()?.body ?? 'null');
-    return saved && { ...saved, projects: library.activeProjects() };
+    return saved && { ...saved, projects: library.manualProjects() };
   }
   return {
     library,
@@ -59,7 +59,11 @@ export function openStore(home) {
       return atomic(db, () => {
         library.replaceProjects(valid.projects);
         db.prepare('INSERT OR REPLACE INTO settings VALUES (1, ?)').run(
-          JSON.stringify({ interests: valid.interests, provider: valid.provider }),
+          JSON.stringify({
+            interests: valid.interests,
+            provider: valid.provider,
+            includeKajuto: valid.includeKajuto,
+          }),
         );
         return profile();
       });
@@ -69,10 +73,25 @@ export function openStore(home) {
         snapshot = profile();
       if (!snapshot) throw new Error('Bitte speichere zuerst dein Interessenprofil.');
       const questions = library.projectQuestions();
-      snapshot.projects = snapshot.projects.map((p) => ({
-        ...p,
-        questions: questions.filter((q) => q.projectId === p.id && q.answer === null).map((q) => q.text),
-      }));
+      const assigned = new Set(
+        db
+          .prepare(
+            `SELECT a.project_id FROM assignments a JOIN repositories r
+        ON r.id=a.repo_id WHERE r.url=?`,
+          )
+          .all(url.toLowerCase())
+          .map((p) => p.project_id),
+      );
+      snapshot.projects = library
+        .activeProjects()
+        .filter((p) => !p.kajutoStatus || assigned.has(p.id) || (snapshot.includeKajuto && p.kajutoPresent))
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          description: p.description,
+          ...(p.kajutoStatus ? { kajutoStatus: p.kajutoStatus } : {}),
+          questions: questions.filter((q) => q.projectId === p.id && q.answer === null).map((q) => q.text),
+        }));
       const job = {
         id: randomUUID(),
         url,

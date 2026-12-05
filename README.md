@@ -26,6 +26,14 @@ Für sichtbare Sammlungseinträge und beim Öffnen eines Repositories fragt das 
 
 Bestehende Profildaten und Prüfläufe werden beim ersten Start der neuen Version in der lokalen SQLite-Datenbank den Projekten und Repositories zugeordnet. Die archivierten Prüfberichte behalten ihre ursprünglichen Inhalte.
 
+## Kajuto-Portfolio
+
+Unter **Meine Projekte → Aus Kajuto übernehmen** liest der Dienst die von Kajuto beobachteten Projekte über dessen lokalen MCP-Server. Er übernimmt Namen, Status und die Kurzbeschreibung aus dem Feld `report.vision` der Projektmetadaten. Die Suche findet Namen und Textstellen. **Mit Kajuto abgleichen** aktualisiert den Bestand. Projekte mit gleichem Namen werden anhand ihres Ordners unterschieden. Manuell angelegte Projekte bleiben eigenständig. Fehlt ein früherer Pfad in einem vollständigen Abgleich, bleiben seine Fragen und Zuordnungen erhalten und die Ansicht kennzeichnet den Eintrag. Ein verschobener Projektordner erscheint unter seinem neuen Pfad als eigener Eintrag.
+
+Der Standardpfad ist `/Applications/Kajuto.app/Contents/MacOS/kajuto-mcp`. Für andere Installationen kann `LAB_KAJUTO_MCP` auf das lokale Programm zeigen. Bei einem fehlgeschlagenen oder unvollständigen Abruf bleibt der bisherige Bestand erhalten.
+
+Ein Repository zeigt unter **Für deine Projekte** die belegten Einsatzvorschläge aus eigenen Proben oder einem nachträglichen Portfolioabgleich per MCP. Jeder nachträgliche Vorschlag nennt Projektquelle, Prüfbericht und eine konkrete nächste Probe. Ein Klick ordnet den Fund dem Projekt zu. Der ursprüngliche Bericht behält das beim Test verwendete Profil. Im Prüfprofil kann das gesamte aktuelle Kajuto-Portfolio ausdrücklich für die gewählte KI einbezogen werden. Standardmäßig erhält die CLI nur manuell angelegte Projekte und diesem Repository zugeordnete Kajuto-Projekte. Lokale Ordnerpfade werden beim Abgleich mit der CLI ausgelassen.
+
 ## Prüfbereich und Ausführung
 
 Der Node-Dienst bindet an die lokale Loopback-Adresse. SQLite hält Profile und Berichte. Jeder Lauf hat einen eigenen Ordner unter `.labor/proben` mit Checkout und Quellenarchiv. Eine optionale lokale `.env` setzt `LAB_HOME`, `LAB_PORT` und `LAB_DOCKER_CONTEXT`. Wer einen entfernten Docker-Rechner wählt, überträgt das öffentliche Quellenarchiv dorthin. Der lokale Dienst speichert das Profil und startet die gewählte Anbieter-CLI auf deinem Rechner. Der Bau des vorbereiteten Images lädt die festen Testwerkzeuge herunter.
@@ -63,12 +71,14 @@ Der gebündelte stdio-Server nutzt das offizielle TypeScript-SDK v2 und unterst�
 | save_repository | GitHub-Fund merken und optional einem Projekt oder einer Frage zuordnen |
 | get_repository_updates | GitHub-Stand mit der letzten ausgeführten Probe vergleichen |
 | add_project_question | Offene Frage zu einem bestehenden Projekt ergänzen |
+| import_kajuto_projects | Lokales Kajuto-Portfolio mit der Sammlung abgleichen |
+| record_project_fit | Einsatzvorschlag mit bestehendem Prüfbericht, Projektquelle und nächster Probe speichern |
 | get_profile | Hinterlegte Interessen, Projekte und Anbieter lesen |
 | set_profile | Interessen, Projekte und Anbieter für die nächste Probe setzen |
 | start_evaluation | GitHub-Link übergeben, Lauf-ID sofort erhalten |
 | list_evaluations | Vorhandene Proben und ihren Status lesen |
 | get_evaluation | Mit der Lauf-ID den Fortschritt oder den abgeschlossenen Bericht abrufen |
 
-`npm test` prüft unter anderem die Profilspeicherung, konkurrierende Starts und den Aufruf aller neun Werkzeuge mit einem auf die aktuelle Revision festgelegten MCP-Client.
+`npm test` prüft unter anderem die Profilspeicherung, konkurrierende Starts und den Aufruf aller elf Werkzeuge mit einem auf die aktuelle Revision festgelegten MCP-Client.
 
 Mit `npm run test:ui` prüft ein echter Chromium-Browser das Speichern des Profils, die Linkeingabe und den Beispielbericht in einem temporären Labor. Der Test verwendet installiertes Google Chrome. `CHROME_PATH` kann auf ein anderes Chromium-Programm verweisen.

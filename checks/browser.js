@@ -109,6 +109,30 @@ try {
   await page.getByText('Zeitkorrektur beim Export', { exact: true }).waitFor();
   await page.getByRole('link', { name: /Hörprobe · Wie klingt Deutsch/ }).click();
   await page.getByRole('heading', { name: 'Wie klingt Deutsch?' }).waitFor();
+  const origin = 'http://127.0.0.1:' + port;
+  const project = await (
+    await page.request.post(origin + '/api/projects', { data: { name: 'Filmwerkstatt' } })
+  ).json();
+  const [repo] = await (await page.request.get(origin + '/api/repositories')).json();
+  const fit = await page.request.post(origin + '/api/repositories/' + repo.id + '/fits', {
+    data: {
+      projectId: project.id,
+      runId: repo.baseline.id,
+      reason: 'Die Filmszene hat eine Sprecherrolle.',
+      nextTest: 'Dieselbe Szene mit zwei Tonspuren ansehen.',
+      projectSource: 'Konzept der Filmwerkstatt',
+    },
+  });
+  assert.equal(fit.ok(), true);
+  await page.goto(origin + '/#projekte');
+  await page.getByLabel('Projekte durchsuchen').fill('Filmwerk');
+  await page.locator('#project-results a').click();
+  await page.getByRole('heading', { name: 'Einsatzvorschläge' }).waitFor();
+  await page.getByRole('link', { name: 'tarpetos/mimvox', exact: true }).click();
+  await page.getByRole('button', { name: 'Diesem Projekt zuordnen' }).click();
+  await page.getByText('Bereits zugeordnet', { exact: true }).waitFor();
+  const updated = await (await page.request.get(origin + '/api/repositories/' + repo.id)).json();
+  assert(updated.links.some((item) => item.projectId === project.id));
   assert.deepEqual(errors, []);
   console.log(
     'Projektstart, Fragen, Repo-Zuordnung, Testhistorie und Änderungsvergleich im Browser geprüft.',

@@ -78,20 +78,105 @@ function projectForm() {
     <button>Projekt anlegen</button>${formError}</form>`;
 }
 
-export function projectsView(space) {
+function kajutoStatus(p) {
+  if (!p.kajutoStatus) return '';
+  if (!p.kajutoPresent) return 'Zuletzt außerhalb des Kajuto-Portfolios';
+  const labels = {
+    Continue: 'Weiterführen',
+    Undecided: 'Unentschieden',
+    Stopped: 'Beendet',
+    Frozen: 'Eingefroren',
+    Parked: 'Geparkt',
+  };
+  const date = /^Parked until (.+)$/.exec(p.kajutoStatus);
+  if (date && Number.isFinite(Date.parse(date[1])))
+    return 'Geparkt bis ' + new Date(date[1]).toLocaleDateString('de-DE');
+  return labels[p.kajutoStatus] || p.kajutoStatus;
+}
+export function projectsView(space, current, render, say) {
   const { projects, repositories } = space;
   const questions = projects.flatMap((p) =>
     p.questions.filter((q) => q.answer === null).map((q) => ({ ...q, project: p })),
   );
   main.innerHTML = `<h1>Meine Projekte</h1><p class="lede">Welche Frage möchtest du mit einem Werkzeug lösen?</p>
   <div class="grid"><section class="card"><h2>${projects.length ? 'Offene Fragen' : 'Dein erstes Projekt'}</h2>
-  ${!projects.length ? projectForm() : questions.length ? `<ul class="rows">${questions.map((q) => `<li><a href="#projekt/${q.project.id}/${q.id}"><small>${esc(q.project.name)}</small><strong>${esc(q.text)}</strong></a></li>`).join('')}</ul>` : '<p>Alle eingetragenen Fragen sind beantwortet. In jedem Projekt kannst du eine weitere Frage festhalten.</p>'}</section>
-  <aside class="card aside"><h2>Meine Repositories</h2><p>${repositories.length ? count(repositories.length, 'gespeichertes Repository', 'gespeicherte Repositories') : 'Hier kannst du GitHub-Funde für später merken.'}</p>
+  ${!projects.length ? projectForm() : questions.length ? `<ul class="rows">${questions.map((q) => `<li><a href="#projekt/${q.project.id}/${q.id}"><small>${esc(q.project.name)}</small><strong>${esc(q.text)}</strong></a></li>`).join('')}</ul>` : '<p>Aktuell ist keine Frage offen. Wähle ein Projekt, um eine Frage festzuhalten.</p>'}</section>
+  <aside class="card aside"><h2>Projekte aus Kajuto</h2><p>${projects.some((p) => p.kajutoStatus) ? count(projects.filter((p) => p.kajutoPresent).length, 'Projekt im letzten Abgleich', 'Projekte im letzten Abgleich') : 'Übernimm Projektnamen, Kurzbeschreibungen und Status aus deinem lokalen Portfolio.'}</p>
+  <form id="import-kajuto"><button class="subtle">${projects.some((p) => p.kajutoStatus) ? 'Mit Kajuto abgleichen' : 'Aus Kajuto übernehmen'}</button>${formError}</form>
+  <div class="divider"></div><h2>Meine Repositories</h2><p>${repositories.length ? count(repositories.length, 'gespeichertes Repository', 'gespeicherte Repositories') : 'Hier kannst du GitHub-Funde für später merken.'}</p>
   ${repositories
     .slice(0, 3)
     .map((r) => `<p>${repoLink(r)}</p>`)
     .join('')}<p><a class="textlink" href="#repos">Zur Sammlung →</a></p></aside></div>
-  ${projects.length ? `<section class="card section"><h2>Projekte</h2><ul class="rows">${projects.map((p) => `<li><a href="#projekt/${p.id}"><strong>${esc(p.name)}</strong><small>${count(p.questions.filter((q) => q.answer === null).length, 'offene Frage', 'offene Fragen')} · ${count(repositories.filter((r) => r.links.some((l) => l.projectId === p.id)).length, 'Repository', 'Repositories')}</small></a></li>`).join('')}</ul><details class="section"><summary>Weiteres Projekt anlegen</summary>${projectForm()}</details></section>` : ''}`;
+  ${
+    projects.length
+      ? `<section class="card section"><h2>Projekte</h2><label>Projekte durchsuchen<input type="search" id="project-search" placeholder="Name oder Kurzbeschreibung"></label>
+  <p id="project-count" class="metadata" aria-live="polite"></p><ul class="rows" id="project-results"></ul><button class="subtle" id="more-projects" hidden>Weitere Projekte anzeigen</button><details class="section"><summary>Weiteres Projekt anlegen</summary>${projectForm()}</details></section>`
+      : ''
+  }`;
+  onForm('import-kajuto', async (_, form) => {
+    const button = form.querySelector('button'),
+      title = button.textContent;
+    button.textContent = 'Kajuto wird gelesen …';
+    try {
+      const result = await api('/api/kajuto/import', 'POST', {});
+      if (current()) {
+        await render();
+        say(
+          `Kajuto abgeglichen. ${result.total} Projekte, ${result.added} neu, ${result.updated} aktualisiert, ${result.missing} aus dem Portfolio ausgeschieden.`,
+        );
+      }
+    } finally {
+      button.textContent = title;
+    }
+  });
+  if (projects.length) {
+    const search = document.getElementById('project-search'),
+      more = document.getElementById('more-projects');
+    const sorted = [...projects].sort(
+      (a, b) => b.suggestions.length - a.suggestions.length || a.name.localeCompare(b.name, 'de'),
+    );
+    let limit = 20;
+    function projectList() {
+      const term = search.value.trim().toLocaleLowerCase('de');
+      const matches = sorted.filter((p) =>
+        (p.name + ' ' + p.description).toLocaleLowerCase('de').includes(term),
+      );
+      document.getElementById('project-count').textContent = matches.length
+        ? Math.min(limit, matches.length) + ' von ' + count(matches.length, 'Projekt', 'Projekten')
+        : 'Kein passendes Projekt gefunden.';
+      document.getElementById('project-results').innerHTML = matches
+        .slice(0, limit)
+        .map((p) => {
+          const info = [
+            p.kajutoStatus ? 'Kajuto · ' + kajutoStatus(p) : '',
+            count(p.questions.filter((q) => q.answer === null).length, 'offene Frage', 'offene Fragen'),
+            count(
+              repositories.filter((r) => r.links.some((l) => l.projectId === p.id)).length,
+              'Repository',
+              'Repositories',
+            ),
+            p.suggestions.length
+              ? count(p.suggestions.length, 'Werkzeugvorschlag', 'Werkzeugvorschläge')
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          return `<li><a href="#projekt/${p.id}"><strong>${esc(p.name)}</strong><small>${esc(info)}</small></a></li>`;
+        })
+        .join('');
+      more.hidden = limit >= matches.length;
+    }
+    search.oninput = () => {
+      limit = 20;
+      projectList();
+    };
+    more.onclick = () => {
+      limit += 20;
+      projectList();
+    };
+    projectList();
+  }
   onForm('new-project', async (data) => {
     const p = await api('/api/projects', 'POST', {
       name: data.name,
@@ -117,7 +202,7 @@ export function projectView(space, id, selected, render) {
       }</article>`;
   }
   const suggestions = p.suggestions.filter((s) => !assigned.some((r) => r.id === s.repoId));
-  main.innerHTML = `<a class="back" href="#projekte">← Meine Projekte</a><h1 class="detail-title">${esc(p.name)}</h1>${p.description ? `<p class="lede">${esc(p.description)}</p>` : ''}
+  main.innerHTML = `<a class="back" href="#projekte">← Meine Projekte</a><h1 class="detail-title">${esc(p.name)}</h1>${p.kajutoStatus ? `<p class="metadata">Kajuto · ${esc(kajutoStatus(p))}</p>` : ''}${p.description ? `<p class="lede">${esc(p.description)}</p>` : ''}
     <div class="grid"><section class="card"><h2>Offene Fragen</h2>${open.map(question).join('') || '<p>Für dieses Projekt ist noch keine Frage offen.</p>'}
     <form class="section" id="new-question"><label>Neue Frage<input name="text" required maxlength="600"></label><button>Frage hinzufügen</button>${formError}</form>
     ${closed.length ? `<details class="section"><summary>Beantwortete Fragen (${closed.length})</summary>${closed.map(question).join('')}</details>` : ''}</section>
@@ -125,10 +210,10 @@ export function projectView(space, id, selected, render) {
     <div class="divider"></div>${bookmarkForm(p, space.repositories)}</aside></div>
     ${
       suggestions.length
-        ? `<section class="card section"><h2>Vorschläge aus bisherigen Proben</h2>${suggestions
+        ? `<section class="card section"><h2>Einsatzvorschläge</h2>${suggestions
             .map((s) => {
               const r = space.repositories.find((r) => r.id === s.repoId);
-              return `<article class="question"><h3>${repoLink(r)}</h3><p>${esc(s.reason)}</p><a href="#probe/${s.runId}">Prüfbericht lesen</a></article>`;
+              return `<article class="question"><h3>${repoLink(r)}</h3><p>${esc(s.reason)}</p>${s.nextTest ? `<p><b>Nächste Probe</b><br>${esc(s.nextTest)}</p>` : ''}<a href="#probe/${s.runId}">Prüfbeleg lesen</a></article>`;
             })
             .join('')}</section>`
         : ''
@@ -252,6 +337,21 @@ export function repositoryView(space, repo, profile, current, render) {
   const activeRun = repo.history.find((r) => ['checkout', 'test', 'auswertung'].includes(r.status));
   main.innerHTML = `<a class="back" href="#repos">← Gespeicherte Repos</a><div class="report-head"><p class="metadata">${esc(repoName(repo.url).split('/')[0])}</p><h1>${esc(repoName(repo.url).split('/')[1])}</h1>
   <p id="repo-description">${esc(repo.snapshot?.description)}</p><a href="${esc(repo.url)}" rel="noreferrer" target="_blank">Repository auf GitHub ↗</a></div>
+  ${
+    repo.suggestions.length
+      ? `<section class="card fit-section"><h2>Für deine Projekte</h2>
+  <p>Diese Vorschläge verbinden die Prüfbelege mit einem konkreten Einsatz in deinem Portfolio.</p>
+  <div class="fits">${repo.suggestions
+    .map((s, i) => {
+      const p = space.projects.find((item) => item.id === s.projectId);
+      return `<article><h3><a href="#projekt/${s.projectId}">${esc(s.name)}</a></h3>${p?.kajutoStatus ? `<small>Kajuto · ${esc(kajutoStatus(p))}</small>` : ''}
+      <p>${esc(s.reason)}</p>${s.nextTest ? `<p><strong>Nächste Probe</strong><br>${esc(s.nextTest)}</p>` : ''}
+      <small>${s.projectSource ? esc(s.projectSource) + ' · ' : ''}<a href="#probe/${s.runId}">Prüfbeleg</a></small>
+      ${repo.links.some((l) => l.projectId === s.projectId) ? '<small>Bereits zugeordnet</small>' : `<form id="accept-fit-${i}"><button class="subtle">Diesem Projekt zuordnen</button>${formError}</form>`}</article>`;
+    })
+    .join('')}</div></section>`
+      : ''
+  }
   <div class="grid"><section class="card"><div id="changes">${changes(repo)}</div><button id="refresh" class="subtle section">GitHub-Stand aktualisieren</button></section>
   <aside class="card aside"><h2>Bisherige Proben</h2>${repo.history.length ? `<ul class="rows">${repo.history.map((r) => `<li><a href="#probe/${r.id}"><strong>${esc(reportText(r))}</strong><small>${esc(when(r.created))}${r.sha ? ' · ' + esc(r.sha.slice(0, 10)) : ''}</small></a></li>`).join('')}</ul>` : '<p>Dieses Repository wurde noch nicht ausprobiert.</p>'}
   ${insight ? `<details class="hint"><summary>Letzte KI-Einschätzung${insight.example ? ' (Beispielprofil)' : ''}</summary><p class="hint">${esc(insight.summary)}</p><p><strong>Nächste sinnvolle Probe</strong><br>${esc(insight.next)}</p></details>` : ''}
@@ -270,6 +370,12 @@ export function repositoryView(space, repo, profile, current, render) {
           .join('')}</select></label><button>Zuordnen</button>${formError}</form>`
       : '<p><a href="#projekte">Erstes Projekt anlegen →</a></p>'
   }</aside></div>`;
+  repo.suggestions.forEach((s, i) =>
+    onForm('accept-fit-' + i, async () => {
+      await api('/api/repositories', 'POST', { url: repo.url, projectId: s.projectId });
+      await render();
+    }),
+  );
   onForm('start', async () => {
     const j = await api('/api/runs', 'POST', { url: repo.url });
     location.hash = 'probe/' + j.id;

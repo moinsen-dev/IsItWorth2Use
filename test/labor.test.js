@@ -78,7 +78,7 @@ test('Nur öffentliche npm-Tarballs mit eingetragener SHA512-Prüfsumme', () => 
     assert.throws(() => planPackages(lock(url)));
 });
 
-test('Echter MCP-Client entdeckt die neun Werkzeuge und ruft sie mit Revision 2026-07-28 auf', async () => {
+test('Echter MCP-Client entdeckt die elf Werkzeuge und ruft sie mit Revision 2026-07-28 auf', async () => {
   const requests = [];
   const backend = createServer(async (req, res) => {
     let body = '';
@@ -101,7 +101,7 @@ test('Echter MCP-Client entdeckt die neun Werkzeuge und ruft sie mit Revision 20
       }),
     );
     assert.equal(client.getNegotiatedProtocolVersion(), '2026-07-28');
-    assert.equal((await client.listTools()).tools.length, 9);
+    assert.equal((await client.listTools()).tools.length, 11);
     const id = '00000000-0000-4000-8000-000000000001';
     for (const [name, args] of [
       ['get_profile', {}],
@@ -113,6 +113,18 @@ test('Echter MCP-Client entdeckt die neun Werkzeuge und ruft sie mit Revision 20
       ['save_repository', { url: 'https://github.com/a/b' }],
       ['get_repository_updates', { id }],
       ['add_project_question', { projectId: id, text: 'Wie klingt das?' }],
+      ['import_kajuto_projects', {}],
+      [
+        'record_project_fit',
+        {
+          repositoryId: id,
+          projectId: id,
+          runId: id,
+          reason: 'Nutzt Sprechertexte.',
+          nextTest: 'Einen Satz anhören.',
+          projectSource: 'README.md',
+        },
+      ],
     ]) {
       const result = await client.callTool({ name, arguments: args });
       assert.equal(result.isError, false);
@@ -130,6 +142,8 @@ test('Echter MCP-Client entdeckt die neun Werkzeuge und ruft sie mit Revision 20
         '/api/repositories',
         '/api/repositories/' + id + '/updates',
         '/api/projects/' + id + '/questions',
+        '/api/kajuto/import',
+        '/api/repositories/' + id + '/fits',
       ],
     );
     assert.deepEqual(JSON.parse(requests[3][2]), { url: 'https://github.com/a/b' });

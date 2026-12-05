@@ -8,6 +8,7 @@ export const projectSchema = z.object({
 export const profileSchema = z
   .object({
     interests: z.string().trim().min(1).max(2000),
+    includeKajuto: z.boolean().default(false),
     projects: z.array(projectSchema).max(100),
     provider: z.enum(['claude', 'codex', 'agy']),
   })

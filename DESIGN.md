@@ -1,0 +1,25 @@
+---
+name: ItIsWorth2Use
+description: Ein ruhiges, deutschsprachiges Prüfjournal für GitHub-Projekte.
+colors:
+  primary: "#172A27"
+  secondary: "#53655F"
+  tertiary: "#AC462A"
+  neutral: "#F6F4ED"
+  surface: "#FFFEFA"
+  border: "#CCD1C7"
+  success: "#206647"
+  error: "#99351E"
+typography:
+  h1: { fontFamily: Georgia, fontSize: 3rem, fontWeight: 400, lineHeight: 1.05 }
+  body-md: { fontFamily: Inter, fontSize: 1rem, fontWeight: 400, lineHeight: 1.5 }
+rounded: { sm: 6px, md: 12px }
+spacing: { xs: 4px, sm: 8px, md: 16px, lg: 24px, xl: 40px }
+---
+
+## Oberfläche
+
+Prüflabor mit dunkler Kopfzeile, cremefarbenen Arbeitsflächen und rostfarbenen Aktionen.
+Große Serifentitel, gut lesbare Formulare und Monospace für Prüfbefehle, Laufzeiten und Commit.
+Das Profil kommt beim ersten Öffnen zuerst. Später stehen Linkeingabe, Verlauf und ausgewählter Bericht im Mittelpunkt.
+Status und Testergebnis sind ausgeschrieben. Tastaturfokus bleibt sichtbar, lange Protokolle lassen sich aufklappen.

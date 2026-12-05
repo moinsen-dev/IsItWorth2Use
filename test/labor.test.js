@@ -12,6 +12,8 @@ import { recipe } from '../src/trial.js';
 
 test('Nur öffentliche GitHub-Adressen in normalisierter Kurzform', () => {
   assert.equal(repoUrl('https://github.com/tarpetos/mimvox.git/'), 'https://github.com/tarpetos/mimvox');
+  for (const raw of ['tarpetos/mimvox', 'github.com/tarpetos/mimvox/', '  tarpetos/mimvox.git  '])
+    assert.equal(repoUrl(raw), 'https://github.com/tarpetos/mimvox');
   for (const bad of [
     'file:///tmp/x',
     'https://github.com.evil.example/a/b',

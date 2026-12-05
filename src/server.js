@@ -7,6 +7,7 @@ import { githubUpdates, inspectArchiveChanges } from './github.js';
 import { followupPlan, officialQuestions } from './followup.js';
 import { evaluate } from './evaluate.js';
 import { readKajuto } from './kajuto.js';
+import { tr } from '../public/language.js';
 import { availability } from './assess.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -26,6 +27,9 @@ const assets = new Map([
   ['/common.js', ['public/common.js', 'text/javascript']],
   ['/project-matches.js', ['public/project-matches.js', 'text/javascript']],
   ['/engineering.js', ['public/engineering.js', 'text/javascript']],
+  ['/repository-url.js', ['src/repository-url.js', 'text/javascript']],
+  ['/shell.js', ['public/shell.js', 'text/javascript']],
+  ['/shell.css', ['public/shell.css', 'text/css']],
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
   ['/workbench.js', ['public/workbench.js', 'text/javascript']],
   ['/style.css', ['public/style.css', 'text/css']],
@@ -34,12 +38,12 @@ const assets = new Map([
 let installed, kajutoSync;
 async function body(req) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json')
-    throw Object.assign(new Error('JSON erwartet.'), { status: 415 });
+    throw Object.assign(new Error('Expected JSON.'), { status: 415 });
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 64_000) throw Object.assign(new Error('Eingabe zu lang.'), { status: 413 });
+    if (size > 64_000) throw Object.assign(new Error('Request is too large.'), { status: 413 });
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -67,7 +71,7 @@ const server = http.createServer(async (req, res) => {
       (req.headers.origin && req.headers.origin !== 'http://' + host) ||
       req.headers['sec-fetch-site'] === 'cross-site'
     ) {
-      return json({ error: 'Nur lokale Zugriffe vom Prüflabor sind erlaubt.' }, 403);
+      return json({ error: 'Only local lab requests are allowed.' }, 403);
     }
     const path = req.url.split('?')[0];
     if (req.method === 'GET') {
@@ -83,21 +87,21 @@ const server = http.createServer(async (req, res) => {
         return json({
           providers: await installed,
           workspace: home,
-          docker: process.env.LAB_DOCKER_CONTEXT || 'Aktiver Docker-Kontext',
+          docker: process.env.LAB_DOCKER_CONTEXT || 'Current Docker context',
           mcp: resolve(root, 'src/mcp.js'),
         });
       }
       if (path === '/api/runs') return json(store.list());
       if (/^\/api\/runs\/[\da-f-]{36}$/.test(path)) {
         const job = store.get(path.split('/').pop());
-        if (!job) return json({ error: 'Probe nicht gefunden.' }, 404);
+        if (!job) return json({ error: 'Trial not found.' }, 404);
         const plan = followupPlan(job);
         return json(
           plan
             ? {
                 ...job,
                 nextTrialKind: plan.kind,
-                ...(plan.kind === 'neon-official' ? { nextQuestions: officialQuestions } : {}),
+                ...(plan.kind === 'neon-official' ? { nextQuestions: { en: officialQuestions.en } } : {}),
               }
             : job,
         );
@@ -130,7 +134,7 @@ const server = http.createServer(async (req, res) => {
         ['decision', 'cleanup-preview', 'cleanup'].includes(action)
       ) {
         const job = store.get(id);
-        if (!job) return json({ error: 'Probe nicht gefunden.' }, 404);
+        if (!job) return json({ error: 'Trial not found.' }, 404);
         const input = await body(req);
         if (action === 'decision') return json(store.archive.decide(job.repositoryId, id, input));
         if (action === 'cleanup-preview') return json(await store.archive.preview(job.repositoryId, id));
@@ -199,15 +203,15 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PUT' && path === '/api/profile') return json(store.setProfile(await body(req)));
     if (req.method === 'POST' && path === '/api/runs') {
       const data = await body(req);
-      const job = store.start(data?.url, data?.locale, data?.decisionId, data?.projectIds);
+      const job = store.start(data?.url, 'en', data?.decisionId, data?.projectIds, null, data?.initialProfile);
       launch(job);
       return json({ id: job.id, status: job.status }, 202);
     }
-    json({ error: 'Nicht gefunden.' }, 404);
+    json({ error: 'Not found.' }, 404);
   } catch (e) {
     const message =
       e.name === 'ZodError' ? 'Bitte prüfe die Eingabe auf leere oder zu lange Felder.' : e.message;
-    json({ error: message }, e.status || 400);
+    json({ error: tr(message) }, e.status || 400);
   }
 });
-server.listen(port, '127.0.0.1', () => console.log('ItIsWorth2Use läuft unter http://127.0.0.1:' + port));
+server.listen(port, '127.0.0.1', () => console.log('ItIsWorth2Use is running at http://127.0.0.1:' + port));

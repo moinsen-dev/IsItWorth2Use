@@ -1,10 +1,10 @@
 # ItIsWorth2Use
 
-Ein lokales Prüflabor für die Frage „Lohnt sich dieses GitHub-Projekt für mich?“. Du beschreibst Interessen und eigene Projekte, wählst eine KI und gibst einen öffentlichen GitHub-Link ein. Jeder Bericht verbindet den getesteten Commit, den Testbefehl und seinen Ausgang mit einem begründeten Urteil zu deinem Profil.
+A local workbench for trying public GitHub repositories and deciding which ones fit your projects. A trial records the revision, commands, results, assessment and project context. The interface and new assessments use English. Imported descriptions, quoted evidence and historical reports retain their original wording.
 
-## Start
+## Open the workbench
 
-Erforderlich sind Node.js ab 22.18, npm, Git, tar, Docker mit Linux-Containern und mindestens eine angemeldete CLI. Unterstützt sind Claude Code (`claude`), Codex (`codex`) und Google Antigravity (`agy`). Der jeweilige Anbieter verarbeitet Profil, Projektnamen, ausgewählte Quelldokumente und Testprotokoll über deinen bestehenden CLI-Zugang.
+Install Node.js 22.18 or later, npm, Git, tar and Docker with Linux containers. For AI assessments, sign in to Claude Code (`claude`), Codex (`codex`) or Google Antigravity (`agy`).
 
 ```sh
 npm ci
@@ -12,111 +12,89 @@ npm run runner:prepare
 npm start
 ```
 
-[Prüflabor öffnen](http://127.0.0.1:4382) · [Beispielbericht MimVox](http://127.0.0.1:4382/#beispiel)
+Paste a GitHub URL or `owner/repository` and press **Enter** or **Run trial**. This saves the repository and opens its live report. On your first trial, the focus and provider are editable in the same form. **Save only** adds a repository without a profile or checkout. Use **Settings** to change the profile or CLI later. The provider receives your trial interests, relevant project descriptions, selected source excerpts and trial log through your existing account. [Open Workbench](http://127.0.0.1:4382/#repos) · [Read the MimVox example](http://127.0.0.1:4382/#beispiel)
 
-## Projekte und offene Fragen
+## Library and trial history
 
-Die Startseite zeigt Projekte und ihre offenen Fragen. Du kannst direkt mit einem Projektnamen und einer Frage beginnen. Ein GitHub-Fund lässt sich mehreren Projekten oder einzelnen Fragen zuordnen. Antworten bleiben im Projekt erhalten und lassen sich wieder öffnen. Frühere KI-Vorschläge werden beim passenden Projekt mit ihrem Prüfbericht verlinkt.
+Each library row shows the latest finding, GitHub changes and the score from the most recent assessment. Open a finding to read its report, click a row for more evidence, or select a tag to filter. A score weights task fit at 50%, reliability at 25% and ease of setup at 25%. Open the score to see each contribution or the missing observation. **Trial history** searches across the library and archive. Older reports retain the profile used for their trial.
 
-## Gespeicherte Repos
+Visible rows and repository details check the current GitHub state. Successful results are cached for 15 minutes. **Refresh GitHub status** checks immediately. The baseline is the latest completed trial with an executed software test or functional scenario. Failed setup does not advance it. The comparison shows changes on the default branch and releases (including prereleases) published since the trial. It displays up to ten commits and ten release excerpts, checks up to 90 releases, and labels partial results. A failed refresh keeps the previous successful snapshot and its date. [GitHub comparisons](https://docs.github.com/en/rest/commits/commits#compare-two-commits) · [GitHub releases](https://docs.github.com/en/rest/releases/releases#list-releases)
 
-Die Sammlung nimmt auch Funde ohne Test und ohne Prüfprofil auf. Eine eigene Probe benötigt ein Profil. Die KI erhält dessen Interessen, Projekte und zum Startzeitpunkt offene Fragen. Die Repository-Ansicht bewahrt alle Versuche mit ihrem ursprünglichen Profil, zeigt die letzte KI-Einschätzung und ermöglicht eine erneute Probe. Der mitgelieferte MimVox-Bericht lässt sich ausdrücklich als Beispielprobe übernehmen.
+## Projects and Kajuto
 
-Für sichtbare Sammlungseinträge und beim Öffnen eines Repositories fragt das Backend den öffentlichen GitHub-Stand ab. Ein erfolgreicher Abruf gilt 15 Minuten, die Schaltfläche „GitHub-Stand aktualisieren“ prüft sofort. Als Vergleichsbasis dient der Commit der jüngsten abgeschlossenen Probe mit einem tatsächlich ausgeführten Software- oder Funktionstest. Eine fehlgeschlagene Einrichtung verschiebt diese Basis nicht. Die Ansicht zeigt die Commit-Differenz zum aktuellen Standardzweig und separat die seit dem Abschluss veröffentlichten Releases einschließlich Vorabversionen. GitHub-Links führen zum jeweiligen Beleg. Für die Anzeige sind die jüngsten zehn Commits und höchstens zehn Release-Auszüge vorgesehen. Der Abruf berücksichtigt bis zu 90 Releases und kennzeichnet eine unvollständige Liste. Bei einem Abruffehler bleibt der letzte erfolgreiche Stand mit Datum sichtbar. [GitHub-Vergleiche](https://docs.github.com/en/rest/commits/commits#compare-two-commits) · [GitHub-Releases](https://docs.github.com/en/rest/releases/releases#list-releases)
+**Projects** contains the searchable directory and open questions. Create a project, add questions, link a repository to a project or question, and record or reopen answers. Suggested uses link to the report that supports them.
 
-Bestehende Profildaten und Prüfläufe werden beim ersten Start der neuen Version in der lokalen SQLite-Datenbank den Projekten und Repositories zugeordnet. Die archivierten Prüfberichte behalten ihre ursprünglichen Inhalte.
+**Import from Kajuto** reads local watched projects through Kajuto’s MCP server. **Sync with Kajuto** refreshes their names, status and descriptions from `report.vision`. Import identifies projects by folder. A missing path keeps its questions and links and is marked missing after a complete sync. A moved folder appears as a separate entry. Manual projects remain independent. Failed or incomplete imports preserve the existing directory. Set `LAB_KAJUTO_MCP` when the executable is outside `/Applications/Kajuto.app/Contents/MacOS/kajuto-mcp`.
 
-## Verwerfen und später wiederfinden
+By default a trial includes manual projects and Kajuto projects linked to the repository. Open **Choose projects for this trial** to include up to eight additional projects. Suggested matches use descriptions, tags and open questions. Settings can explicitly include the entire Kajuto portfolio. Local folder paths are omitted from the CLI input. Suggested uses recorded later via MCP require a project source, report and next trial. You decide which links to add.
 
-Öffne unter **Gespeicherte Repos** ein Werkzeug und wähle **Dateivorschau zum Verwerfen**. Die Vorschau zeigt Pfade, Dateigrößen, Ordner und die geschätzte Freigabe auf diesem Rechner. Die Suche filtert die Anzeige. Am Bestätigungsknopf steht die Gesamtzahl der zu löschenden Einträge. Gib deinen Grund ein und bestätige. Hat sich der Bestand inzwischen verändert, verlangt das Labor eine neue Vorschau. Ein Repo ohne lokale Prüfdateien kann mit 0 B archiviert werden.
+## Archiving, retesting and cleanup
 
-Das **Archiv** bewahrt die Entscheidung mit Datum, Grund und Verweis auf den damaligen Prüfbericht. Derselbe GitHub-Link öffnet diesen Eintrag erneut, auch nach einem Neustart. Die Detailansicht fragt den aktuellen GitHub-Stand ab. Bei einer erneuten Probe erhält die gewählte KI den ursprünglichen Verwerfungsgrund und das frühere Ergebnis. Auch nach der Wiederaufnahme in die Sammlung ist die alte Entscheidung im Verlauf lesbar.
+In repository details, **Preview files before discarding** shows paths, sizes, directories and estimated space to recover. Enter the reason and confirm. Filtering the preview leaves the total deletion scope visible. If the files change, the lab requires a fresh preview. You can archive a repository with zero local files.
 
-Unter **Speicher** lassen sich außerdem Prüfdateien eines behaltenen Werkzeugs abräumen. Dafür braucht das Labor auf macOS oder Linux lokales Python 3. Es erfasst Checkout, Quellenarchiv, Paketablage, Offline-Lockdatei und Testbundle im Ordner der jeweiligen eigenen Probe. Ein importierter Beispielbericht bringt keine lokalen Prüfdateien mit. Die Schätzung zählt belegte Blöcke und berücksichtigt gemeinsam genutzte Hardlinks. Der Entscheidungsverlauf zeigt anschließend die Belegung der entfernten Einträge und, soweit vom System verfügbar, die gemessene Veränderung des freien Platzes auf dem gesamten Volume. Snapshots, Dateisystemkopien und parallele Schreibvorgänge können beide Werte auseinanderlaufen lassen.
+**Archive** retains the reason, decision date and original report. Entering the same repository again finds the previous decision. The workbench checks recent commits and releases against the archived reason, including English and German keywords for issues such as storage and offline use. Each suggestion links to its evidence. The check covers up to 50 commits, ten releases and 1,600 characters per release. It runs on opening the workbench or **Check for changes**, with a 15-minute cache. [GitHub commits](https://docs.github.com/en/rest/commits/commits#list-commits)
 
-In der Seitenleiste lässt sich die Oberfläche zwischen Deutsch und Englisch umstellen. Die Sprache gilt auch für das nächste KI-Urteil. Die Sammlung zeigt, soweit vorhanden, Beschreibung, Kategorie, Tags und Eignung für das eigene Prüfprofil. Ein begründeter Score gewichtet die Aufgabenerfüllung doppelt, Zuverlässigkeit und Einrichtung einfach. Er bleibt offen, wenn praktische Belege fehlen.
+**Retest reason** starts a trial against the selected decision and links the old and new reports. For Python repositories, up to eight identifiable previously failing pytest cases can be rerun individually. Confirmed and resolved findings require a quotation from the new log. Inconclusive results explain what is missing. **Restore to collection** returns the repository to the library. **Keep archived** opens a preview of this trial’s files. Cleanup requires confirmation. Both the decision and the receipt remain in the report.
 
-## Verworfene Repos erneut prüfen
+**Storage** also supports cleanup for retained tools. On macOS and Linux, local Python 3 inspects the checkout, source archive, packages, offline lockfile and trial bundle in each run directory. Imported example reports have no local trial files. Estimates use allocated blocks and account for shared hardlinks. Receipts record allocation removed and, when available, the volume’s measured change in free space. Snapshots, filesystem clones and concurrent writes can affect those figures.
 
-Auf dem Dashboard unter **Meine Projekte** vergleicht das Labor die datierten Commits des Standardzweigs und veröffentlichte Releases mit dem Zeitpunkt deiner Archiventscheidung. Das funktioniert auch bei einem Fund ohne früheren Test. Die App sucht lokal nach Begriffen aus deinem Grund und geläufigen deutsch-englischen Entsprechungen. Bei einem bekannten Hindernis wie Speicherverbrauch oder Offline-Betrieb sucht sie auch dafür einen Anhaltspunkt. Jeder Hinweis verlinkt auf die konkrete Änderung. Weitere Änderungen, offene Vergleiche und bereits geprüfte Stände lassen sich aufklappen. Ein Abruffehler wird mit dem letzten verfügbaren Stand angezeigt. [GitHub-Commits](https://docs.github.com/en/rest/commits/commits#list-commits) · [GitHub-Releases](https://docs.github.com/en/rest/releases/releases#list-releases)
+## Follow-up trials
 
-**Grund erneut testen** startet eine neue Laborprobe für den aktuellen Stand. Sie erhält genau die ausgewählte Archiventscheidung und verlinkt den damaligen Bericht. Bei Python-Projekten führt das Labor bis zu acht identifizierbare, früher fehlgeschlagene pytest-Testfälle zusätzlich einzeln benannt im Container aus. Im neuen Bericht stehen **Grund trifft weiterhin zu**, **Im getesteten Fall behoben** oder **Mit dieser Probe offen**. Die ersten beiden Urteile benötigen einen konkreten Beleg aus dem neuen Testprotokoll. Die Archiventscheidung bleibt bestehen, bis du das Werkzeug wieder aufnimmst.
+**Start follow-up** in a report carries forward its question and project context. Both reports stay linked. The lab can run named Python or Node test files and examples. The report states whether the procedure actually answered the question.
 
-Nach der Wiederholungsprobe bietet der Prüfbericht **In die Sammlung aufnehmen** und **Im Archiv lassen** an. Beim Verbleib öffnet sich die Dateivorschau genau dieses Laufs mit Pfaden und geschätzter Freigabe. Erst die Bestätigung löscht die angezeigten Prüfdateien. Der Bericht hält die Entscheidung und den Beleg für das Abräumen fest.
+For Nakama and a local Neon Coil project, two automated clients can play a full Grid Dominion game. The lab transfers versioned game sources and verified runtime packages to the configured Docker host. A lab adapter records points in a private Nakama practice season. Both accounts read it independently, and the trial also reads the game’s official league. This requires the local game checkout and prepared Nakama images. Follow-up files are included in cleanup previews.
 
-GitHub wird beim Öffnen des Dashboards oder mit **Änderungen abrufen** abgefragt. Gespeicherte Abrufe gelten 15 Minuten. Der Vergleich untersucht bis zu 50 aktuelle Commits, bis zu zehn seit der Entscheidung veröffentlichte Releases und je Release bis zu 1.600 Zeichen. Umfangreichere Historien sind als Auszug gekennzeichnet.
+A subsequent official-league trial prequalifies two lab accounts and lets the game’s league service schedule a duel. The clients check in, play in the available Dominion room and read the standings before and after the game. The report records the roster and native rating receipt. Matching empty tables alone do not establish that the game rated the match.
 
-## Kajuto-Portfolio
+## What the lab assesses
 
-Unter **Meine Projekte → Aus Kajuto übernehmen** liest der Dienst die von Kajuto beobachteten Projekte über dessen lokalen MCP-Server. Er übernimmt Namen, Status und die Kurzbeschreibung aus dem Feld `report.vision` der Projektmetadaten. Die Suche findet Namen und Textstellen. **Mit Kajuto abgleichen** aktualisiert den Bestand. Projekte mit gleichem Namen werden anhand ihres Ordners unterschieden. Manuell angelegte Projekte bleiben eigenständig. Fehlt ein früherer Pfad in einem vollständigen Abgleich, bleiben seine Fragen und Zuordnungen erhalten und die Ansicht kennzeichnet den Eintrag. Ein verschobener Projektordner erscheint unter seinem neuen Pfad als eigener Eintrag.
+Every new trial records available GitHub signals including project age, stars, last push, archive status, activity in the previous 90 days, and the latest stable release among up to 30 releases. More than 100 commits is reported as a lower bound. The assessment relates maintenance signals, source, tests and workflows to demonstrated functionality and project needs.
 
-Der Standardpfad ist `/Applications/Kajuto.app/Contents/MacOS/kajuto-mcp`. Für andere Installationen kann `LAB_KAJUTO_MCP` auf das lokale Programm zeigen. Bei einem fehlgeschlagenen oder unvollständigen Abruf bleibt der bisherige Bestand erhalten.
+The passive security review compares up to 100 pinned package versions in supported npm, Go, Python and Rust manifests with OSV. It also checks public repository advisories and up to twelve container configurations. Reports include affected versions, advisory IDs, scope and remaining runtime uncertainty. [OSV batch API](https://google.github.io/osv.dev/api/post-v1-querybatch/)
 
-Ein Repository zeigt unter **Für deine Projekte** die belegten Einsatzvorschläge aus eigenen Proben oder einem nachträglichen Portfolioabgleich per MCP. Jeder nachträgliche Vorschlag nennt Projektquelle, Prüfbericht und eine konkrete nächste Probe. Ein Klick ordnet den Fund dem Projekt zu. Der ursprüngliche Bericht behält das beim Test verwendete Profil. Im Prüfprofil kann das gesamte aktuelle Kajuto-Portfolio ausdrücklich für die gewählte KI einbezogen werden. Standardmäßig erhält die CLI nur manuell angelegte Projekte und diesem Repository zugeordnete Kajuto-Projekte. Lokale Ordnerpfade werden beim Abgleich mit der CLI ausgelassen.
+## Trial execution
 
-In der Repository-Ansicht lassen sich bis zu acht zusätzliche Kajuto-Projekte gezielt für die nächste Probe wählen. Ähnliche Themen aus Beschreibung, Tags und offenen Fragen erscheinen oben in der Suche. Erst die Auswahl nimmt diese Projekte ins Prüfprofil des einzelnen Laufs auf.
+The Node service binds to loopback. SQLite stores profiles and reports. Each checkout and source archive has a dedicated directory under `.labor/proben`. Optional local `.env` settings include `LAB_HOME`, `LAB_PORT` and `LAB_DOCKER_CONTEXT`. A remote Docker context receives the source archive. Preparing the image downloads the pinned test tools. The provider CLI runs on the local host.
 
-## Folgeproben aus dem Prüfbericht
+Repository code runs as an unprivileged user in a temporary Linux container with limits on memory, time and filesystem access. Generic test containers have networking disabled. The host reads Git objects and supplies bounded text excerpts to the AI. Command results are recorded independently of the assessment.
 
-Unter **Nächste sinnvolle Probe** startet **Folgeprobe starten** einen eigenen Lauf. Der neue Bericht übernimmt die konkrete Frage und den Projektkontext des ursprünglichen Berichts. Beide Berichte bleiben über den Verlauf erreichbar. Benannte Python- und Node-Testdateien oder Beispiele aus dem Checkout lassen sich gezielt ausführen. Für weitergehende Fragen kennzeichnet der Bericht, ob das tatsächlich ausgeführte Verfahren die Frage beantwortet.
-
-Für Nakama und ein aus Kajuto ausgewähltes Neon Coil kann der Bericht eine Saisonprobe vorschlagen. Zwei automatisierte Spielclients spielen im konfigurierten Docker-Labor eine vollständige Grid-Dominion-Partie. Dazu werden die benötigten versionierten Spielquellen aus dem lokalen Checkout und die geprüften Laufzeitpakete auf den konfigurierten Docker-Rechner übertragen. Ein Laboradapter trägt die bestätigten Ergebnisse in einer privaten Nakama-Übungssaison ein. Beide Konten lesen die Tabelle unabhängig. Die offizielle Saisonliga des Spiels wird zusätzlich abgefragt. Erforderlich sind die vorbereiteten Nakama-Images für das geprüfte Release und der verfügbare lokale Projektordner. Die reguläre Dateivorschau umfasst auch die Dateien der Folgeprobe.
-
-Der Folgebericht der Übung bietet die nächste Probe für die **offizielle Saisonrangliste** an. Im isolierten Neon-Coil-Server erhalten zwei Testkonten die Qualifikation als Startbedingung. Der Ligadienst setzt ein Duell an, beide Konten checken ein und zwei Spielclients spielen im verfügbaren Dominion-Raum. Die Probe erfasst die Besetzung und liest den nativen Wertungsbeleg sowie die offiziellen Ranglisten vor und nach dem Spiel. Sie vergibt selbst keine Ligapunkte. Zwei leere Tabellen belegen keine erfolgreiche Wertung.
-
-## Reife, Qualität und Sicherheit
-
-Jede neue Probe speichert den GitHub-Stand mit Erstellungsdatum, Sternen, letztem Push, Archivstatus, Aktivität der letzten 90 Tage und jüngstem stabilen Release aus den 30 abgerufenen Veröffentlichungen. Bei mehr als 100 Commits erscheint eine Untergrenze. Der Bericht verbindet diese Angaben mit Quellenauszügen, eigenen Testdateien des Repos, Workflows und tatsächlich ausgeführten Proben. Sterne beschreiben die Verbreitung. Für das Eignungsurteil zählen überprüfte Funktionen und der konkrete Projektbedarf.
-
-Die passive Sicherheitsprüfung gleicht bis zu 100 festgelegte Paketversionen aus unterstützten npm-, Go-, Python- und Rust-Projektdateien mit OSV ab. Hinzu kommen öffentliche Repository-Advisories auf GitHub und Fundstellen in bis zu zwölf Containerkonfigurationen. Treffer zeigen Paketversion, Meldung und Prüfgrenze. Der Bericht unterscheidet fehlende Daten, keine bekannten Treffer und ungeklärte Erreichbarkeit im Zielbetrieb. Die KI begründet ihren Wartungsausblick mit den datierten Signalen. [OSV-Abgleich](https://google.github.io/osv.dev/api/post-v1-querybatch/)
-
-## Prüfbereich und Ausführung
-
-Der Node-Dienst bindet an die lokale Loopback-Adresse. SQLite hält Profile und Berichte. Jeder Lauf hat einen eigenen Ordner unter `.labor/proben` mit Checkout und Quellenarchiv. Eine optionale lokale `.env` setzt `LAB_HOME`, `LAB_PORT` und `LAB_DOCKER_CONTEXT`. Wer einen entfernten Docker-Rechner wählt, überträgt das öffentliche Quellenarchiv dorthin. Der lokale Dienst speichert das Profil und startet die gewählte Anbieter-CLI auf deinem Rechner. Der Bau des vorbereiteten Images lädt die festen Testwerkzeuge herunter.
-
-Der Labordienst klont und liest Git-Objekte. Repositorycode läuft als unprivilegierter Benutzer in einem kurzlebigen Linux-Container mit abgeschaltetem Netzwerk, festem Zeitlimit, begrenztem RAM und temporärem Dateisystem. Der KI-Anbieter erhält begrenzte Textauszüge. Die KI kann das Testergebnis weder setzen noch nachträglich ändern.
-
-| Projektaufbau | Ausführbare Prüfung |
+| Project | Executed check |
 | --- | --- |
-| Python | Pytest mit Python 3.14, NumPy, SciPy, SoundFile und FFmpeg aus dem Laborimage. Fehlende projektspezifische Pakete stehen im Protokoll. |
-| Node.js | Testskript aus package.json oder erkannte Node-Testdateien. Bei unterstütztem npm-Lockfile werden öffentliche Tarballs per SHA-512 geprüft und im Container offline mit deaktivierten Installationsskripten eingerichtet. |
-| Go und Rust | Go-Tests bzw. Cargo-Tests ohne Netz, sofern das entsprechende offizielle Docker-Image im gewählten Kontext vorhanden ist. Fehlende Images werden im Bericht ausgewiesen. |
-| MimVox | Zusätzlich ein echter deutscher Textimport mit Prüfung von Wortzahl, Kapitel und vollständig erhaltenem Text. |
-| Nakama | Fünf eigenständig ausführbare Go-Pakete des Checkouts und eine separate Spielprobe mit dem offiziellen, bei dieser Probe ermittelten stabilen Release-Image (am 5. Dezember 2026 Version 3.42.0). Zwei Laborkonten prüfen Rangliste, Konsolenstartseite und wechselseitige Nachrichten in einer gemeinsamen Partie mit PostgreSQL in einem kurzlebigen internen Docker-Netz. Die Images bereitet `npm run runner:prepare -- --nakama` im konfigurierten Kontext vor. |
-| Dokumentierte Demos | Einfache README-Aufrufe wie `python examples/demo.py` sowie dokumentierte Node-, npm-, Go- und Cargo-Beispiele laufen im isolierten Container mit Zeitlimit. |
-| Weitere Aufbauten | Quellenauswertung mit ausdrücklicher Kennzeichnung der fehlenden Laufzeitprobe. |
+| Python | Pytest with Python 3.14, NumPy, SciPy, SoundFile and FFmpeg in the lab image. Missing project dependencies appear in the log. |
+| Node.js | The project test script or detected Node tests. Supported npm lockfiles allow SHA-512 verification of public tarballs and offline installation with lifecycle scripts disabled. |
+| Go and Rust | Offline Go or Cargo tests when the required official image is available in the chosen Docker context. |
+| MimVox | Also imports German text and checks word count, chapter count and text preservation. |
+| Nakama | Five standalone Go packages from the checkout, plus a trial of the identified official stable release. Two accounts check the leaderboard, console home and messages in a shared match. Nakama and PostgreSQL use a temporary internal Docker network. Prepare the images with `npm run runner:prepare -- --nakama`. |
+| Documented demos | Supported Python, Node, npm, Go and Cargo examples from the README run in a time-limited container. |
+| Other layouts | Source review with an explicit indication when no runtime trial was available. |
 
-Der Runner wählt bei gemischten Projekten ein Testverfahren. Desktop-Oberflächen, GPU-Modelle und Hörqualität brauchen eine eigene praktische Probe. Der gespeicherte Bericht unterscheidet Testfehler, ausgebliebene Ausführung und fehlendes KI-Urteil. Quelldateien und begrenzte Logauszüge bleiben für die Nachprüfung erhalten. Gleichzeitige Starts werden abgefangen. Ein nach einem Neustart aufgefundener unterbrochener Lauf ist als abgebrochen sichtbar.
+For a mixed project the runner selects one suite. Desktop interaction, GPU workloads and audio quality need their own practical tests. Reports distinguish failed tests, unavailable execution and missing AI verdicts. The lab permits one active trial at a time and identifies interrupted runs after restart.
 
-## MCP für KI-Clients
+## MCP integration
 
-Der gebündelte stdio-Server nutzt das offizielle TypeScript-SDK v2 und unterstützt die [MCP-Revision 2026-07-28](https://modelcontextprotocol.io/specification/versioning). Während das Prüflabor läuft, verbindet der MCP-Client sich über folgenden Prozesseintrag. Der absolute Skriptpfad für diesen Rechner steht auch unter „Prüfprofil“.
+The bundled stdio server uses the official TypeScript SDK v2. While the lab is running, configure your MCP client with the absolute script path shown under **Settings → Local configuration**. [MCP protocol versioning](https://modelcontextprotocol.io/specification/versioning)
 
 ```json
 {
   "mcpServers": {
     "itisworth2use": {
       "command": "node",
-      "args": ["/absoluter/pfad/ItIsWorth2Use/src/mcp.js"]
+      "args": ["/absolute/path/ItIsWorth2Use/src/mcp.js"]
     }
   }
 }
 ```
 
-| Werkzeug | Funktion |
+| Tool | Purpose |
 | --- | --- |
-| get_workspace | Projekte, Fragen, Repo-Zuordnungen und gespeicherten Stand lesen |
-| save_repository | GitHub-Fund merken und optional einem Projekt oder einer Frage zuordnen |
-| get_repository_updates | GitHub-Stand mit der letzten ausgeführten Probe vergleichen |
-| add_project_question | Offene Frage zu einem bestehenden Projekt ergänzen |
-| import_kajuto_projects | Lokales Kajuto-Portfolio mit der Sammlung abgleichen |
-| record_project_fit | Einsatzvorschlag mit bestehendem Prüfbericht, Projektquelle und nächster Probe speichern |
-| get_profile | Hinterlegte Interessen, Projekte und Anbieter lesen |
-| set_profile | Interessen, Projekte und Anbieter für die nächste Probe setzen |
-| start_evaluation | GitHub-Link übergeben, Lauf-ID sofort erhalten |
-| list_evaluations | Vorhandene Proben und ihren Status lesen |
-| get_evaluation | Mit der Lauf-ID den Fortschritt oder den abgeschlossenen Bericht abrufen |
+| get_workspace | Read projects, questions, repository links and saved state. |
+| save_repository | Save a GitHub repository and optionally link a project or question. |
+| get_repository_updates | Compare GitHub with the last executed trial. |
+| add_project_question | Add an open project question. |
+| import_kajuto_projects | Sync the local Kajuto portfolio. |
+| record_project_fit | Save a suggested use with its project source, report and next trial. |
+| get_profile / set_profile | Read or replace interests, projects and provider. |
+| start_evaluation | Start a trial and return its ID. |
+| list_evaluations / get_evaluation | List trials or read progress and the finished report. |
 
-`npm test` prüft unter anderem die Profilspeicherung, konkurrierende Starts und den Aufruf aller elf Werkzeuge mit einem auf die aktuelle Revision festgelegten MCP-Client.
-
-Mit `npm run test:ui` prüft ein echter Chromium-Browser das Speichern des Profils, die Linkeingabe und den Beispielbericht in einem temporären Labor. Der Test verwendet installiertes Google Chrome. `CHROME_PATH` kann auf ein anderes Chromium-Programm verweisen.
+Run `npm test` for backend and MCP checks, including all eleven tools. Run `npm run test:ui` for the workbench-to-report flow, project links, filters, scores, archive decisions and scoped cleanup in a temporary lab. The browser check uses installed Google Chrome or the Chromium executable in `CHROME_PATH`.

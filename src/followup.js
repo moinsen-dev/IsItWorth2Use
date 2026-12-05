@@ -17,7 +17,7 @@ export const officialQuestions = {
   de: 'Können zwei Neon-Coil-Clients ohne Bots eine gewertete Partie spielen und sehen danach beide denselben Stand in der offiziellen Saisonrangliste?',
   en: 'Can two Neon Coil clients play a ranked match without bots and then see the same official season standings?',
 };
-export function followupPlan(parent, locale = parent.profile?.locale) {
+export function followupPlan(parent) {
   if (parent.example || !['fertig', 'teilweise'].includes(parent.status)) return null;
   if (parent.followup?.kind === 'neon-season' && parent.trial?.season) {
     const project = neonProject(parent);
@@ -27,7 +27,7 @@ export function followupPlan(parent, locale = parent.profile?.locale) {
         projectId: project.id,
         projectName: project.name,
         kind: 'neon-official',
-        question: officialQuestions[locale === 'en' ? 'en' : 'de'],
+        question: officialQuestions.en,
       };
   }
   const question = parent.assessment?.next?.trim();
@@ -56,13 +56,13 @@ export function followupPlan(parent, locale = parent.profile?.locale) {
 export async function seasonTrial(home, job, projectPath, onProgress) {
   const official = job.followup?.kind === 'neon-official';
   const scope = official
-    ? 'Neon Coil · Offizielle City League im botfreien Duell'
-    : 'Neon Coil · Saisonrangliste nach einer Dominion-Partie';
+    ? 'Neon Coil · official City League duel without bots'
+    : 'Neon Coil · season standings after a Dominion match';
   if (!projectPath)
     return {
       scope,
       state: 'ungeprüft',
-      log: 'Der lokale Neon-Coil-Checkout aus Kajuto ist nicht verfügbar.',
+      log: 'The local Neon Coil checkout from Kajuto is unavailable.',
     };
   const directory = join(home, 'proben', job.id);
   let projectRevision;
@@ -71,11 +71,11 @@ export async function seasonTrial(home, job, projectPath, onProgress) {
     async function git(args, limit = 8000) {
       const res = await run('git', ['-C', projectPath, ...args], { limit, timeout: 30000 });
       if (res.code !== 0 || res.truncated)
-        throw new Error('Neon-Coil-Prüfquellen konnten nicht aus dem lokalen Git-Stand gelesen werden.');
+        throw new Error('Could not read the Neon Coil trial sources at the local revision.');
       return res.stdout.trim();
     }
     projectRevision = await git(['rev-parse', '--verify', 'HEAD^{commit}']);
-    if (!/^[a-f0-9]{40,64}$/.test(projectRevision)) throw new Error('Ungültiger Projektstand.');
+    if (!/^[a-f0-9]{40,64}$/.test(projectRevision)) throw new Error('Invalid project revision.');
     const lock = JSON.parse(await git(['show', projectRevision + ':package-lock.json'], 2_000_000));
     const scriptDir = fileURLToPath(new URL('../runner/', import.meta.url));
     const harness = official ? 'neon-official.mjs' : 'neon-season.mjs';
@@ -97,7 +97,7 @@ export async function seasonTrial(home, job, projectPath, onProgress) {
       'src/multiplayer',
     ]);
     const bundle = await bundlePackages(directory, lock, true);
-    if (!bundle) throw new Error('Die Spielabhängigkeiten konnten nicht vorbereitet werden.');
+    if (!bundle) throw new Error('Could not prepare the game dependencies.');
     if (official) {
       const trial = await runTrial(
         bundle.path,

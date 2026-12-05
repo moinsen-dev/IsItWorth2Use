@@ -1,21 +1,22 @@
+import { updateShell, bindIntake, historyView } from './shell.js';
 import { nextStep, bindFollowup, followupHeading, seasonReport } from './followup.js';
 import { maintenance, engineeringReport, reviewHighlights, technicalText } from './engineering.js';
 import { revisitReport, bindReportDecision } from './revisit.js';
 import { api, esc, when } from './common.js';
 import { archiveView, storageView, cleanupView, ratingDetails } from './lifecycle.js';
-import { locale, t, tr, localStatus } from './language.js';
+import { locale, tr, localStatus } from './language.js';
 import { projectsView, projectView, repositoriesView, repositoryView } from './workspace.js';
 const main = document.querySelector('#main');
 const notice = document.querySelector('#notice');
 const nameOf = (url) => url.replace('https://github.com/', '');
 const words = {
   checkout: 'Checkout',
-  test: tr('Test läuft'),
-  auswertung: tr('KI wertet aus'),
-  fertig: tr('Abgeschlossen'),
-  teilweise: tr('Ohne KI-Urteil'),
-  abgebrochen: tr('Abgebrochen'),
-  fehlgeschlagen: tr('Probe fehlgeschlagen'),
+  test: 'Tests running',
+  auswertung: 'AI review in progress',
+  fertig: 'Completed',
+  teilweise: 'Without AI verdict',
+  abgebrochen: 'Interrupted',
+  fehlgeschlagen: 'Trial failed',
 };
 const active = (s) => ['checkout', 'test', 'auswertung'].includes(s);
 let profile,
@@ -34,31 +35,31 @@ function row(project = {}) {
   const div = document.createElement('div');
   div.className = 'projectrow';
   div.dataset.id = project.id || '';
-  div.innerHTML = `<label>${tr('Projektname')}<input class="pname" required maxlength="100" value="${esc(project.name)}" placeholder="${tr('z. B. Podcast-Werkstatt')}"></label>
-    <label>${tr('Wofür suchst du Werkzeuge?')}<input class="pdesc" maxlength="600" value="${esc(project.description)}" placeholder="${tr('z. B. deutsche Hörproben produzieren')}"></label>
-    <button class="subtle remove" type="button">${tr('Projekt entfernen')}</button>`;
+  div.innerHTML = `<label>Project name<input class="pname" required maxlength="100" value="${esc(project.name)}" placeholder="e.g. Podcast studio"></label>
+    <label>What do you need tools for?<input class="pdesc" maxlength="600" value="${esc(project.description)}" placeholder="e.g. producing audio samples"></label>
+    <button class="subtle remove" type="button">Remove project</button>`;
   div.querySelector('.remove').onclick = () => div.remove();
   return div;
 }
 function profileView(projectList, returnRepoId, returnDashboard) {
   const first = !profile;
-  main.innerHTML = `<h1>${first ? tr('Was interessiert dich?') : tr('Dein Prüfprofil')}</h1>
-    <p class="lede">${tr('Deine Interessen bestimmen, worauf die KI in einem GitHub-Projekt achtet. Ergänze eigene Projekte, wenn du konkrete Einsatzideen suchst.')}</p>
-    <div class="grid"><section class="card"><form id="profile"><label>${tr('Deine Interessen')}<textarea name="interests" maxlength="2000" required placeholder="${tr('z. B. lokale Spracherzeugung, deutschsprachige Inhalte, einfache Installation')}">${esc(profile?.interests)}</textarea></label>
-    <fieldset><legend>${tr('Deine Projekte')} <span class="muted">(optional)</span></legend><div id="projects"></div><button id="add" type="button" class="subtle">${tr('+ Projekt hinzufügen')}</button></fieldset>
-    <label class="check-line"><input type="checkbox" name="includeKajuto" ${profile?.includeKajuto ? 'checked' : ''}> ${tr('Das gesamte Kajuto-Portfolio bei einer Probe berücksichtigen')}</label>
-    <small>${tr('Die KI erhält dafür Namen, Kurzbeschreibungen, Projektstatus und offene Fragen. Bei ausgeschalteter Option erhält sie deine manuell angelegten und die diesem Repository zugeordneten Projekte.')}</small>
-    <p><a href="#projekte">${tr('Kajuto-Projekte ansehen oder übernehmen →')}</a></p>
-    <label>${tr('KI für die Auswertung')}<select name="provider">${Object.entries(system.providers)
+  main.innerHTML = `<h1>Settings</h1>
+    <p class="lede">Your interests guide the AI review. Add projects to find concrete uses for a GitHub tool.</p>
+    <div class="grid"><section class="card"><form id="profile"><label>Your interests<textarea name="interests" maxlength="2000" required placeholder="e.g. local speech generation, multilingual content, ease of setup">${esc(profile?.interests)}</textarea></label>
+    <fieldset><legend>Your projects <span class="muted">(optional)</span></legend><div id="projects"></div><button id="add" type="button" class="subtle">+ Add project</button></fieldset>
+    <label class="check-line"><input type="checkbox" name="includeKajuto" ${profile?.includeKajuto ? 'checked' : ''}> Include the entire Kajuto portfolio in a trial</label>
+    <small>This shares names, short descriptions, project status and open questions with the AI. Otherwise it receives your manually added projects and the projects linked to this repository.</small>
+    <p><a href="#projekte">View or import Kajuto projects →</a></p>
+    <label>AI for assessment<select name="provider">${Object.entries(system.providers)
       .map(
         ([id, p]) =>
-          `<option value="${esc(id)}" ${id === (profile?.provider || Object.keys(system.providers).find((k) => system.providers[k].installed)) ? 'selected' : ''}>${esc(p.label)}${p.installed ? '' : tr(' · CLI fehlt')}</option>`,
+          `<option value="${esc(id)}" ${id === (profile?.provider || Object.keys(system.providers).find((k) => system.providers[k].installed)) ? 'selected' : ''}>${esc(p.label)}${p.installed ? '' : ' · CLI missing'}</option>`,
       )
       .join('')}</select>
-    <small>${tr('Die gewählte CLI erhält Interessen, Projektbeschreibungen, Repository-Auszüge und Testprotokoll.')}</small></label>
-    <p class="error" role="alert"></p><button>${first ? tr('Profil speichern') : tr('Änderungen speichern')}</button></form></section>
-    <aside class="card aside"><h2>${tr('So läuft eine Probe')}</h2><ol><li>${tr('GitHub-Link einfügen.')}</li><li>${tr('Den Projektstand in einem eigenen Prüfbereich auschecken und testen lassen.')}</li><li>${tr('Urteil, Projektbezug und offene Fragen lesen.')}</li></ol><a class="textlink" href="#beispiel">${tr('Beispielbericht MimVox ansehen →')}</a>
-    <div class="divider"></div><details><summary>${tr('Technische Einstellungen')}</summary><div class="keyvalue hint"><div><b>${tr('Prüfbereich')}</b><code>${esc(system.workspace)}</code></div><div><b>${tr('Docker-Kontext')}</b>${esc(system.docker)}</div><div><b>${tr('MCP über stdio')}</b><code>node ${esc(system.mcp)}</code></div></div></details></aside></div>`;
+    <small>The selected CLI receives interests, project descriptions, repository excerpts and the trial log.</small></label>
+    <p class="error" role="alert"></p><button>${first ? 'Save profile' : 'Save changes'}</button></form></section>
+    <aside class="card aside"><h2>How trials work</h2><ol><li>Paste a GitHub link.</li><li>The lab checks out a revision and runs available tests.</li><li>Review the verdict, project fit and open questions.</li></ol><a class="textlink" href="#beispiel">View the MimVox example report →</a>
+    <div class="divider"></div><details><summary>Local configuration</summary><div class="keyvalue hint"><div><b>Trial directory</b><code>${esc(system.workspace)}</code></div><div><b>Docker context</b>${esc(system.docker)}</div><div><b>MCP over stdio</b><code>node ${esc(system.mcp)}</code></div></div></details></aside></div>`;
   const projects = main.querySelector('#projects');
   for (const p of projectList.filter((p) => !p.kajutoStatus)) projects.append(row(p));
   main.querySelector('#add').onclick = () => {
@@ -83,8 +84,10 @@ function profileView(projectList, returnRepoId, returnDashboard) {
           description: r.querySelector('.pdesc').value,
         })),
       });
-      say(tr('Prüfprofil gespeichert.'));
-      location.hash = returnRepoId && !returnDashboard ? 'repo/' + returnRepoId : 'projekte';
+      say('Trial profile saved.');
+      if (returnDashboard) location.hash = 'repos';
+      else if (returnRepoId) location.hash = 'repo/' + returnRepoId;
+      else await render();
     } catch (e) {
       f.querySelector('[role=alert]').textContent = e.message;
     } finally {
@@ -102,33 +105,33 @@ function report(job, example, repo) {
   }
   const phases = ['checkout', 'test', 'auswertung'];
   const summary = a?.summary?.replace(/^[^·\n]{1,90} · (?:Fertig|Läuft|Braucht dich|Blockiert) · /, '');
-  main.innerHTML = `<a class="back" href="#${job.repositoryId ? 'repo/' + job.repositoryId : 'repos'}">← ${job.repositoryId ? tr('Zum Repository') : tr('Gespeicherte Repos')}</a><div class="report-head">
-    <p class="metadata">${example || job.example ? tr('BEISPIELBERICHT · FIKTIVES PROFIL') : tr('PRÜFBERICHT')} · ${esc(when(job.created))}</p><h1>${esc(nameOf(job.url).split('/')[1])}</h1>
-    <a href="${esc(job.url)}" rel="noreferrer" target="_blank">${esc(nameOf(job.url))}</a> ${job.nextTrialKind && repo && !example ? `<a href="#next-trial" id="next-jump">${tr('Zur nächsten Probe')} ↓</a>` : ''} ${example ? `<button class="subtle" id="keep-example">${tr('Mit Beispielbericht merken')}</button>` : ''}</div>
+  main.innerHTML = `<a class="back" href="#${job.repositoryId ? 'repo/' + job.repositoryId : 'repos'}">← ${job.repositoryId ? 'Back to repository' : 'Saved repositories'}</a><div class="report-head">
+    <p class="metadata">${example || job.example ? 'EXAMPLE REPORT · FICTIONAL PROFILE' : 'TRIAL REPORT'} · ${esc(when(job.created))}</p><h1>${esc(nameOf(job.url).split('/')[1])}</h1>
+    <a href="${esc(job.url)}" rel="noreferrer" target="_blank">${esc(nameOf(job.url))}</a> ${job.nextTrialKind && repo && !example ? `<a href="#next-trial" id="next-jump">Go to the next trial ↓</a>` : ''} ${example ? `<button class="subtle" id="keep-example">Save with example report</button>` : ''}</div>
     ${followupHeading(job)}
     ${revisitReport(job, inProgress, repo)}
-    ${inProgress ? `<section class="card"><h2>${esc(words[job.status])}</h2><ol class="stage">${phases.map((p, i) => `<li class="${p === job.status ? 'current' : ''}">${i + 1}. ${[tr('Auschecken'), tr('Testen'), tr('Auswerten')][i]}</li>`).join('')}</ol><small>${tr('Dieser Bericht aktualisiert sich automatisch.')}</small></section>` : ''}
-    <div class="grid section"><section class="card verdict"><h3>${tr('KI-Einschätzung')}</h3><h2>${esc(localStatus(a?.verdict) || (inProgress ? tr('In Arbeit') : tr('Urteil offen')))}</h2>
+    ${inProgress ? `<section class="card"><h2>${esc(words[job.status])}</h2><ol class="stage">${phases.map((p, i) => `<li class="${p === job.status ? 'current' : ''}">${i + 1}. ${['Check out', 'Test', 'Assess'][i]}</li>`).join('')}</ol><small>This report updates automatically.</small></section>` : ''}
+    <div class="grid section"><section class="card verdict"><h3>AI assessment</h3><h2>${esc(localStatus(a?.verdict) || (inProgress ? 'In progress' : 'Verdict pending'))}</h2>
     ${
       a
-        ? `<p>${esc(summary)}</p>${reviewHighlights(job)}${ratingDetails(a, example ? { ...job, example: true } : job)}<div class="divider"></div><h3>${tr('Passt zu diesen Projekten')}</h3>
-    ${a.projects.length ? a.projects.map((p) => `<p><b>${esc(p.name)}</b><br>${technicalText(p.reason)}</p>`).join('') : `<p>${tr('Kein konkreter Projekttreffer im hinterlegten Profil.')}</p>`}
-    <div class="divider"></div><h3>${tr('Was offen bleibt')}</h3><ul>${a.limits.map((l) => `<li>${technicalText(l)}</li>`).join('')}</ul>${nextStep(job, repo, example)}`
-        : `<p>${esc(job.error || tr('Die KI wertet nach dem Test die Belege und dein Profil aus.'))}</p>`
+        ? `<p>${esc(summary)}</p>${reviewHighlights(job)}${ratingDetails(a, example ? { ...job, example: true } : job)}<div class="divider"></div><h3>Suitable projects</h3>
+    ${a.projects.length ? a.projects.map((p) => `<p><b>${esc(p.name)}</b><br>${technicalText(p.reason)}</p>`).join('') : `<p>No concrete fit with the projects in this profile.</p>`}
+    <div class="divider"></div><h3>Open questions</h3><ul>${a.limits.map((l) => `<li>${technicalText(l)}</li>`).join('')}</ul>${nextStep(job, repo, example)}`
+        : `<p>${esc(job.error || 'The AI will review the evidence and your profile after the trial.')}</p>`
     }</section>
-    <aside class="card aside"><h2>${tr('Prüfbelege')}</h2><div class="keyvalue">
-    ${t?.scenario ? `<div><b>${tr('Funktionsprobe')}</b><a class="pill ${t.scenario.state === 'bestanden' ? '' : t.scenario.state === 'fehlgeschlagen' ? 'failed' : 'pending'}" href="#scenario-detail" id="scenario-jump">${esc(localStatus(t.scenario.state))}</a><p>${esc(tr(t.scenario.scope))}</p></div>` : ''}
-    <div><b>${tr('Softwaretest')}</b>${t ? `<span class="pill ${t.state === 'fehlgeschlagen' ? 'failed' : t.state === 'bestanden' ? '' : 'pending'}">${esc(localStatus(t.state))}</span><p>${esc(tr(t.scope))}</p>` : tr('Steht aus')}</div>
-    ${t?.command ? `<div><b>${tr('Testbefehl')}</b><code>${esc(t.command)}</code></div>` : ''}
-    ${t?.image ? `<div><b>${tr('Laufumgebung')}</b><code>${esc(t.image)}</code>${t.imageId ? `<br><code>${esc(t.imageId.slice(0, 19))}…</code>` : ''}</div>` : ''}
-    ${t?.seconds != null ? `<div><b>${tr('Testdauer / Exit-Code')}</b>${t.seconds} s · Exit ${esc(t.code ?? '—')}</div>` : ''}
-    ${job.commit ? `<div><b>${tr('Geprüfter Stand')}</b><a href="${esc(job.url)}/tree/${esc(job.commit)}" target="_blank" rel="noreferrer"><code>${esc(job.commit.slice(0, 12))}</code></a> · ${esc(job.files)} ${tr('Dateien im Checkout')}</div>` : ''}
-    <div><b>${tr('KI-Anbieter')}</b>${esc(system.providers[job.profile.provider].label)}</div></div></aside></div>
+    <aside class="card aside"><h2>Trial evidence</h2><div class="keyvalue">
+    ${t?.scenario ? `<div><b>Functional trial</b><a class="pill ${t.scenario.state === 'bestanden' ? '' : t.scenario.state === 'fehlgeschlagen' ? 'failed' : 'pending'}" href="#scenario-detail" id="scenario-jump">${esc(localStatus(t.scenario.state))}</a><p>${esc(tr(t.scenario.scope))}</p></div>` : ''}
+    <div><b>Software test</b>${t ? `<span class="pill ${t.state === 'fehlgeschlagen' ? 'failed' : t.state === 'bestanden' ? '' : 'pending'}">${esc(localStatus(t.state))}</span><p>${esc(tr(t.scope))}</p>` : 'Pending'}</div>
+    ${t?.command ? `<div><b>Test command</b><code>${esc(t.command)}</code></div>` : ''}
+    ${t?.image ? `<div><b>Environment</b><code>${esc(t.image)}</code>${t.imageId ? `<br><code>${esc(t.imageId.slice(0, 19))}…</code>` : ''}</div>` : ''}
+    ${t?.seconds != null ? `<div><b>Test duration / exit code</b>${t.seconds} s · Exit ${esc(t.code ?? '—')}</div>` : ''}
+    ${job.commit ? `<div><b>Tested revision</b><a href="${esc(job.url)}/tree/${esc(job.commit)}" target="_blank" rel="noreferrer"><code>${esc(job.commit.slice(0, 12))}</code></a> · ${esc(job.files)} files in the checkout</div>` : ''}
+    <div><b>AI provider</b>${esc(system.providers[job.profile.provider]?.label || job.profile.provider)}</div></div></aside></div>
     ${maintenance(job.maturity, job.url)}
-    ${t?.scenario ? `<section class="card section" id="scenario-detail"><h2>${tr('Funktionsprobe')}</h2><h3>${esc(tr(t.scenario.scope))} · ${esc(localStatus(t.scenario.state))}</h3><p>${esc(tr(t.scenario.command))}</p>${t.scenario.image ? `<code>${esc(t.scenario.image)}</code>` : ''}<pre>${esc(t.scenario.log)}</pre></section>` : ''}
+    ${t?.scenario ? `<section class="card section" id="scenario-detail"><h2>Functional trial</h2><h3>${esc(tr(t.scenario.scope))} · ${esc(localStatus(t.scenario.state))}</h3><p>${esc(tr(t.scenario.command))}</p>${t.scenario.image ? `<code>${esc(t.scenario.image)}</code>` : ''}<pre>${esc(t.scenario.log)}</pre></section>` : ''}
     ${engineeringReport(job)}
-    ${t?.log ? `<details class="card section"><summary>${tr('Testprotokoll (Auszug) anzeigen')}</summary><pre>${esc(t.log)}</pre></details>` : ''}
-    <details class="card section"><summary>${tr('Verwendetes Profil und Quellen')}</summary><p class="hint">${esc(job.profile.interests)}</p>${job.profile.projects.map((p) => `<p><b>${esc(p.name)}</b> · ${esc(p.description)}</p>`).join('')}<p class="metadata">${esc(job.documents?.join(' · '))}</p></details>`;
+    ${t?.log ? `<details class="card section"><summary>Show trial log excerpt</summary><pre>${esc(t.log)}</pre></details>` : ''}
+    <details class="card section"><summary>Original profile and sources</summary><p class="hint">${esc(job.profile.interests)}</p>${job.profile.projects.map((p) => `<p><b>${esc(p.name)}</b> · ${esc(p.description)}</p>`).join('')}<p class="metadata">${esc(job.documents?.join(' · '))}</p></details>`;
   const jump = document.getElementById('scenario-jump');
   if (jump)
     jump.onclick = (ev) => {
@@ -140,7 +143,7 @@ async function render() {
   clearTimeout(timer);
   const token = ++requestNumber;
   const current = () => token === requestNumber;
-  const [route, id, question] = (location.hash.slice(1) || 'projekte').split('/');
+  const [route, id, question] = (location.hash.slice(1) || 'repos').split('/');
   try {
     const [available, settings, space] = await Promise.all([
       system || api('/api/system'),
@@ -154,29 +157,29 @@ async function render() {
       ? space.repositories.find((r) => r.history.some((run) => run.id === id))?.id
       : id;
     const archived = space.repositories.find((r) => r.id === repoId)?.archived;
-    const nav = ['archiv', 'speicher', 'profil'].includes(route)
+    const nav = ['archiv', 'speicher', 'profil', 'trials'].includes(route)
       ? route
-      : route === 'aufraeumen'
-        ? 'speicher'
-        : ['repo', 'repos', 'verwerfen', 'labor', 'probe', 'beispiel', 'pruefdateien'].includes(route)
-          ? archived
-            ? 'archiv'
-            : 'repos'
-          : 'projekte';
-    document.querySelectorAll('nav a').forEach((a) => {
-      if (a.hash === '#' + nav) a.setAttribute('aria-current', 'page');
-      else a.removeAttribute('aria-current');
-    });
+      : route === 'probe'
+        ? 'trials'
+        : route === 'aufraeumen'
+          ? 'speicher'
+          : ['repo', 'repos', 'verwerfen', 'labor', 'probe', 'beispiel', 'pruefdateien'].includes(route)
+            ? archived
+              ? 'archiv'
+              : 'repos'
+            : 'projekte';
+    updateShell(route, nav, space, profile, system, id);
+    if (route === 'trials') return historyView(main, space);
     if (route === 'archiv') return archiveView(space.repositories);
     if (route === 'speicher') return storageView(space.repositories, current);
     if (route === 'pruefdateien') {
       const repo = space.repositories.find((r) => r.id === repoId);
-      if (!repo) throw new Error(t('Probe nicht gefunden.', 'Trial not found.'));
+      if (!repo) throw new Error('Trial not found.');
       return cleanupView(repo, 'cleanup', current, id);
     }
     if (route === 'verwerfen' || route === 'aufraeumen') {
       const repo = space.repositories.find((r) => r.id === id);
-      if (!repo) throw new Error(t('Repository nicht gefunden.', 'Repository not found.'));
+      if (!repo) throw new Error('Repository not found.');
       if (route === 'verwerfen' && repo.archived) {
         location.hash = 'repo/' + id;
         return;
@@ -190,7 +193,7 @@ async function render() {
         question === 'wiedervorlage',
       );
     if (route === 'projekt') return projectView(space, id, question, render);
-    if (route === 'repos' || route === 'labor') return repositoriesView(space, current);
+    if (route === 'repos' || route === 'labor') return repositoriesView(space, current, !!profile);
     if (route === 'repo') {
       const repo = await api('/api/repositories/' + encodeURIComponent(id));
       if (!current()) return;
@@ -217,37 +220,16 @@ async function render() {
           }
         };
       if (active(job.status)) timer = setTimeout(render, 1800);
-    } else projectsView(space, current, render, say, !!profile);
+    } else projectsView(space, current, render, say);
   } catch (e) {
     if (token === requestNumber)
-      main.innerHTML = `<section class="card"><h2>${tr('Ansicht nicht verfügbar')}</h2><p>${esc(e.message)}</p><p><a href="#projekte">${tr('Zu den Projekten')}</a></p></section>`;
+      main.innerHTML = `<section class="card"><h2>View unavailable</h2><p>${esc(e.message)}</p><p><a href="#projekte">Back to projects</a></p></section>`;
   }
 }
 addEventListener('hashchange', () => {
+  main.innerHTML = '<p role="status">Opening view…</p>';
   scrollTo(0, 0);
   void render();
 });
-document.documentElement.lang = locale;
-const bar = document.querySelector('nav');
-const navNames = {
-  projekte: t('Meine Projekte', 'My projects'),
-  repos: t('Gespeicherte Repos', 'Saved repositories'),
-  archiv: t('Archiv', 'Archive'),
-  speicher: t('Speicher', 'Storage'),
-  profil: t('Prüfprofil', 'Trial profile'),
-};
-bar.setAttribute('aria-label', t('Hauptnavigation', 'Main navigation'));
-for (const [route, name] of Object.entries(navNames)) {
-  const a = document.createElement('a');
-  a.href = '#' + route;
-  a.textContent = name;
-  bar.append(a);
-}
-document.querySelector('#language').textContent = locale === 'en' ? 'Deutsch' : 'English';
-document.querySelector('#language').onclick = () => {
-  localStorage.setItem('lab-language', locale === 'de' ? 'en' : 'de');
-  location.reload();
-};
-document.querySelector('footer span:last-child').textContent = t('Lokales Prüflabor', 'Local trial lab');
-document.title = t('ItIsWorth2Use · Prüflabor', 'ItIsWorth2Use · Trial lab');
+bindIntake(say);
 void render();

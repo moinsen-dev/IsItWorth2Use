@@ -30,7 +30,7 @@ async function request(path, method = 'GET', payload) {
       content: [
         {
           type: 'text',
-          text: 'Das lokale Prüflabor ist nicht erreichbar. Starte npm start im Projektordner.',
+          text: 'The local lab is unavailable. Run npm start from the project directory.',
         },
       ],
     };
@@ -39,7 +39,7 @@ async function request(path, method = 'GET', payload) {
 serveStdio(() => {
   const server = new McpServer({
     name: 'itisworth2use',
-    title: 'ItIsWorth2Use · Prüflabor',
+    title: 'ItIsWorth2Use · Repository lab',
     version: '0.1.0',
   });
   function tool(name, description, inputSchema, readOnlyHint, handler) {
@@ -51,7 +51,7 @@ serveStdio(() => {
   }
   tool(
     'get_profile',
-    'Liest Interessen, Vergleichsprojekte und die gewählte CLI des Laborprofils.',
+    'Read the trial profile, projects and configured assessment CLI.',
     z.object({}),
     true,
     () => request('/api/profile'),
@@ -60,7 +60,7 @@ serveStdio(() => {
     'set_profile',
     {
       description:
-        'Speichert das vollständige Prüfprofil mit Interessen, Projekten und Anbieter. Ersetzt die bisherigen Einstellungen. Vorhandene Berichte behalten ihr Profil.',
+        'Replace the trial profile, interests, projects and provider. Existing reports retain their recorded profiles.',
       inputSchema: profileSchema,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     },
@@ -68,63 +68,63 @@ serveStdio(() => {
   );
   tool(
     'start_evaluation',
-    'Startet eine isolierte Probe für ein öffentliches GitHub-Repository mit dem gespeicherten Profil. Liefert eine Lauf-ID. Ergebnis mit get_evaluation abrufen.',
+    'Start an isolated trial of a public GitHub repository with the saved profile. Returns a run ID for get_evaluation.',
     z.object({ url: z.string().max(250), projectIds: z.array(z.uuid()).max(8).optional() }),
     false,
     (input) => request('/api/runs', 'POST', input),
   );
   tool(
     'list_evaluations',
-    'Listet die vorhandenen Proben mit Stand und Urteil, neueste zuerst.',
+    'List trials, status and verdicts, newest first.',
     z.object({}),
     true,
     () => request('/api/runs'),
   );
   tool(
     'get_evaluation',
-    'Liest Fortschritt, Testbelege, Grenzen und Projektbezug einer Probe.',
+    'Read progress, evidence, limitations and project fit for a trial.',
     z.object({ id: z.uuid() }),
     true,
     ({ id }) => request('/api/runs/' + id),
   );
   tool(
     'get_workspace',
-    'Liest die eigenen Projekte, offenen und beantworteten Fragen, verknüpfte Repositories, bisherige Proben und den gespeicherten GitHub-Vergleich.',
+    'Read projects, questions, linked repositories, trials and saved GitHub comparisons.',
     z.object({}),
     true,
     () => request('/api/workspace'),
   );
   tool(
     'save_repository',
-    'Merkt einen GitHub-Fund ohne Test. Optional mit einem Projekt und einer seiner offenen Fragen verknüpfen.',
+    'Save a repository without starting a trial. Optionally link a project and one of its questions.',
     z.object({ url: z.string().max(250), projectId: z.uuid().optional(), questionId: z.uuid().optional() }),
     false,
     (data) => request('/api/repositories', 'POST', data),
   );
   tool(
     'get_repository_updates',
-    'Ruft GitHub-Änderungen gegenüber dem letzten getesteten Commit, veröffentlichte Releases und den Prüfverlauf ab. Frische Ergebnisse kommen aus dem lokalen Speicher.',
+    'Compare GitHub changes and releases with the latest tested revision. Reuses fresh local results.',
     z.object({ id: z.uuid() }),
     true,
     ({ id }) => request('/api/repositories/' + id + '/updates', 'POST', {}),
   );
   tool(
     'add_project_question',
-    'Hält eine offene Frage zu einem vorhandenen Projekt fest.',
+    'Add an open question to an existing project.',
     z.object({ projectId: z.uuid(), text: z.string().trim().min(1).max(600) }),
     false,
     ({ projectId, text }) => request('/api/projects/' + projectId + '/questions', 'POST', { text }),
   );
   tool(
     'import_kajuto_projects',
-    'Gleicht die Projekte aus dem lokalen Kajuto-Portfolio mit der Sammlung ab. Bestehende Fragen und Zuordnungen bleiben erhalten.',
+    'Sync the local Kajuto portfolio, preserving existing questions and links.',
     z.object({}),
     false,
     () => request('/api/kajuto/import', 'POST', {}),
   );
   tool(
     'record_project_fit',
-    'Speichert einen begründeten Einsatzvorschlag mit Projektquelle, Prüfbericht und nächstem Versuch. Vorschläge erscheinen beim Repository und beim Projekt. Die Zuordnung entscheidet der Nutzer.',
+    'Record a suggested project use with its source, report and next trial. The user decides whether to link the project.',
     fitSchema.extend({ repositoryId: z.uuid() }),
     false,
     ({ repositoryId, ...fit }) => request('/api/repositories/' + repositoryId + '/fits', 'POST', fit),

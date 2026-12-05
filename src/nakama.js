@@ -14,10 +14,10 @@ export async function nakamaDemo(id, tag, season) {
   if (!image)
     return {
       scope: season
-        ? 'Neon Coil · Saisonrangliste nach einer Dominion-Partie'
-        : 'Nakama · Release-Funktionsprobe',
+        ? 'Neon Coil · season standings after a Dominion match'
+        : 'Nakama · functional release trial',
       state: 'ungeprüft',
-      log: 'Kein prüfbarer stabiler Release ermittelt.',
+      log: 'No stable release was available for testing.',
     };
   const name = 'worth-demo-' + id,
     db = name + '-db',
@@ -30,15 +30,15 @@ export async function nakamaDemo(id, tag, season) {
       { timeout: 25000, ...options },
     );
   const base = {
-    scope: 'Nakama ' + image.split(':').pop() + ' · Zwei Spieler, Rangliste und Echtzeitpartie',
+    scope: 'Nakama ' + image.split(':').pop() + ' · Two players, leaderboard and realtime match',
     release: tag,
     command:
-      'Geräteanmeldung → Rangliste vergleichen → Konsole öffnen → Spielnachrichten in beide Richtungen',
+      'Device login → compare leaderboard → open console → exchange game messages',
     image,
   };
   if (season) {
-    base.scope = 'Neon Coil · Saisonrangliste nach einer Dominion-Partie';
-    base.command = 'Zwei Spielclients verbinden → Partie beenden → Saisontabellen unabhängig lesen';
+    base.scope = 'Neon Coil · season standings after a Dominion match';
+    base.command = 'Connect two clients → complete match → read season standings independently';
   }
   const owned = [];
   let network = false,
@@ -52,7 +52,7 @@ export async function nakamaDemo(id, tag, season) {
     if (result.code !== 0)
       throw new Error(
         [result.stdout, result.stderr].filter(Boolean).join('\n').trim().slice(-1800) ||
-          'Docker-Prozess fehlgeschlagen.',
+          'Docker process failed.',
       );
     return result.stdout.trim();
   }
@@ -61,7 +61,7 @@ export async function nakamaDemo(id, tag, season) {
       if ((await docker(check)).code === 0) return;
       await delay(500);
     }
-    throw new Error('Dienst wurde im Zeitlimit nicht bereit.');
+    throw new Error('Service readiness timed out.');
   }
   try {
     for (const ref of [image, postgres, client]) {
@@ -170,7 +170,7 @@ export async function nakamaDemo(id, tag, season) {
       season ? { inputFile: season.bundlePath, timeout: 330000, limit: 16000 } : { input: script },
     );
     const line = season && log.split('\n').find((l) => l.startsWith('SEASON_RESULT '));
-    if (season && !line) throw new Error('Kein auswertbarer Saisonvergleich im Prüfprotokoll.');
+    if (season && !line) throw new Error('The trial log contains no comparable season results.');
     const comparison = line ? JSON.parse(line.slice('SEASON_RESULT '.length)) : null;
     return {
       ...base,

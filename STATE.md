@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+5. Dezember 2026 · Die englische [Werkbank](http://127.0.0.1:4382/#repos) ist der Einstieg. GitHub-Link oder `owner/repo` einfügen und Enter drücken. Derselbe Start speichert den Fund, setzt beim ersten Lauf das sichtbare Profil und öffnet den laufenden Bericht. **Save only** speichert ohne Checkout. Beim Wiedereinfügen eines archivierten Links ist der frühere Grund vor dem Start sichtbar.
+
+1. **Einstieg und Navigation umgesetzt.** Desktop-Seitenleiste und mobile Navigation führen zu Werkbank, Verlauf, Projektverzeichnis, Archiv, Speicher und Einstellungen. Auf Unterseiten lässt sich eine weitere Probe über **Try a repository** vorbereiten. Der letzte Befund der Werkzeugzeile öffnet unmittelbar seinen Bericht.
+2. **Review umgesetzt.** Der Projekteinstieg zeigt die durchsuchbare Liste. Der Verlauf nummeriert Versuche je Repository und findet Projekte auch mit Leerzeichen, Bindestrich oder Unterstrich. Mobil erscheint der erste echte Befund auf 390 × 844 Pixeln oberhalb der Bildkante. Die Oberfläche folgt dem Hell-/Dunkelmodus des Systems. Frühere freie Einschätzungen, Eingaben und Rohprotokolle tragen weiter ihren Originalwortlaut.
+3. **Praktisch geprüft.** 34 Backend-/MCP-Tests, Chromium-Durchlauf vom ersten Speichern bis zur Archiventscheidung und ein zusätzlicher Durchlauf mit lokaler Git-Testquelle und dem konfigurierten Docker-Runner. Ein Start erzeugte ein Repository und einen Bericht mit `1 passed`. Die absichtlich nicht angemeldete Anbieter-CLI wurde im Bericht als fehlendes Urteil ausgewiesen. Es wurde keine neue kostenpflichtige KI-Auswertung durchgeführt.
+
+## Vorheriger Stand zur Werkbank
+
 5. Dezember 2026 · Die [Werkbank](http://127.0.0.1:4382/#repos) ist die zweite Ansicht nach den eigenen Projekten und offenen Fragen.
 
 1. **Sammlung.** Die ganze Werkzeugzeile öffnet ihren Prüfbeleg. Der Score hat einen eigenen Schalter. Fachliche Tags und GitHub-Themen sind direkt anklickbar, über die Auswahlliste vollständig filterbar und mit der Textsuche kombinierbar.

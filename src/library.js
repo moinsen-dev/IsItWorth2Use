@@ -96,6 +96,8 @@ export function createLibrary(db, normalizeUrl) {
     json_extract(data,'$.followup.projectName') AS followupProject, json_extract(data,'$.followup.question') AS followupQuestion,
     json_extract(data,'$.trial.official.outcome') AS officialOutcome, json_extract(data,'$.trial.season.outcome') AS seasonOutcome,
     json_extract(data,'$.assessment.followupCheck.explanation') AS followupFinding,
+    (SELECT json_group_array(p.value ->> 'name') FROM json_each(runs.data,'$.assessment.projects') p
+      WHERE p.type='object' AND json_type(p.value,'$.name')='text') AS assessedProjects,
     json_extract(data,'$.trial.state') AS test, json_extract(data,'$.trial.scenario.state') AS scenario,
     json_extract(data,'$.revisit.decisionId') AS revisitDecisionId, json_extract(data,'$.revisit.date') AS revisitDate, json_extract(data,'$.assessment.reasonCheck.outcome') AS reasonOutcome,
     json_extract(data,'$.assessment.verdict') AS verdict, json_extract(data,'$.example') AS example FROM runs`;
@@ -113,6 +115,7 @@ export function createLibrary(db, normalizeUrl) {
       decisions.map((event) => ({ ...event, result: JSON.parse(event.result) })),
       (event) => event.repoId,
     );
+    for (const run of runs) run.assessedProjects = JSON.parse(run.assessedProjects);
     const byRepo = Map.groupBy(runs, (run) => run.repositoryId);
     const links = q(
       'SELECT a.repo_id AS repoId,p.id AS projectId,p.name,a.question_id AS questionId,s.text AS question FROM assignments a JOIN projects p ON p.id=a.project_id LEFT JOIN questions s ON a.question_id=s.id WHERE p.active=1',

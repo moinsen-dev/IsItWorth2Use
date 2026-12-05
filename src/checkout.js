@@ -25,9 +25,9 @@ export async function checkout(url, dir) {
     if (res.code !== 0 || res.timedOut || res.truncated)
       throw new Error(
         res.timedOut
-          ? 'Zeitlimit beim Git-Checkout.'
+          ? 'Git checkout timed out.'
           : res.truncated
-            ? 'Git-Ausgabe überschreitet das Laborlimit.'
+            ? 'Git output exceeds the lab limit.'
             : res.stderr.slice(-800),
       );
     return res.stdout;
@@ -49,7 +49,7 @@ export async function checkout(url, dir) {
     }
   }
   if (total > 400 * 1024 ** 2 || files.size > 40_000)
-    throw new Error('Checkout überschreitet das Laborlimit (400 MiB oder 40.000 Dateien).');
+    throw new Error('Checkout exceeds the lab limit (400 MiB or 40,000 files).');
   await git(inRepo(['checkout', '--quiet', '--detach', commit]));
   const archive = join(dir, 'source.tar.gz');
   await git(inRepo(['archive', '--format=tar.gz', '--output', archive, commit]));

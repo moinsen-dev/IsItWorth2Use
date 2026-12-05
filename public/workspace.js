@@ -1,27 +1,27 @@
-import { mountWorkbench } from './workbench.js';
+import { finding, mountWorkbench } from './workbench.js';
 import { projectMatches } from './project-matches.js';
 import { maintenance } from './engineering.js';
 import { api, esc, when } from './common.js';
 import { archiveDashboard } from './revisit.js';
 import { decisionPanel, bindRestore } from './lifecycle.js';
-import { locale, t, tr, localStatus } from './language.js';
+import { locale, tr, localStatus } from './language.js';
 const main = document.querySelector('#main');
 const repoName = (url) => url.replace('https://github.com/', '');
 const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const reportText = (r) =>
   [
-    r.parentId ? t('Folgeprobe', 'Follow-up') : null,
-    r.example ? tr('Beispielprofil') : null,
+    r.parentId ? 'Follow-up' : null,
+    r.example ? 'Example profile' : null,
     r.test
       ? 'Test ' + localStatus(r.test)
       : {
-          checkout: tr('Checkout läuft'),
-          test: tr('Test läuft'),
-          auswertung: tr('Auswertung läuft'),
-          fehlgeschlagen: tr('Probe fehlgeschlagen'),
-          abgebrochen: tr('Abgebrochen'),
-        }[r.status] || tr('Ohne Testergebnis'),
-    r.scenario ? tr('Funktionsprobe ') + localStatus(r.scenario) : null,
+          checkout: 'Checking out',
+          test: 'Tests running',
+          auswertung: 'Assessment in progress',
+          fehlgeschlagen: 'Trial failed',
+          abgebrochen: 'Interrupted',
+        }[r.status] || 'No trial result',
+    r.scenario ? 'Functional trial ' + localStatus(r.scenario) : null,
     localStatus(r.verdict),
   ]
     .filter(Boolean)
@@ -48,10 +48,10 @@ const formError = '<p role="alert" class="error"></p>';
 const repoLink = (repo) => `<a href="#repo/${repo.id}">${esc(repoName(repo.url))}</a>`;
 function bookmarkForm(project, repos) {
   const options = project?.questions.filter((q) => q.answer === null) || [];
-  return `<form id="bookmark"><label>${tr('GitHub-Repository')}<input name="url" type="url" required maxlength="250" list="known-repos" placeholder="https://github.com/organisation/projekt"></label>
+  return `<form id="bookmark"><label>GitHub repository<input name="url" type="url" required maxlength="250" list="known-repos" placeholder="https://github.com/owner/repository"></label>
   <datalist id="known-repos">${repos.map((r) => `<option value="${esc(r.url)}"></option>`).join('')}</datalist>
-  ${options.length ? `<label>${tr('Zuordnung')}<select name="questionId"><option value="">${tr('Zum Projekt insgesamt')}</option>${options.map((q) => `<option value="${q.id}">${esc(q.text)}</option>`).join('')}</select></label>` : ''}
-  <button>${project ? tr('Mit Projekt verknüpfen') : tr('Repository merken')}</button>${formError}</form>`;
+  ${options.length ? `<label>Link to<select name="questionId"><option value="">The project as a whole</option>${options.map((q) => `<option value="${q.id}">${esc(q.text)}</option>`).join('')}</select></label>` : ''}
+  <button>${project ? 'Link to project' : 'Save repository'}</button>${formError}</form>`;
 }
 function bindBookmark(projectId, done) {
   onForm('bookmark', async (data) => {
@@ -64,60 +64,50 @@ function bindBookmark(projectId, done) {
   });
 }
 function projectForm() {
-  return `<form id="new-project"><label>${tr('Projektname')}<input name="name" required maxlength="100" placeholder="${tr('Wie heißt dein Projekt?')}"></label>
-    <label>${tr('Erste offene Frage')} <span class="optional">(optional)</span><textarea name="question" maxlength="600" placeholder="${tr('Was möchtest du für dieses Projekt herausfinden?')}"></textarea></label>
-    <button>${tr('Projekt anlegen')}</button>${formError}</form>`;
+  return `<form id="new-project"><label>Project name<input name="name" required maxlength="100" placeholder="What is your project called?"></label>
+    <label>First open question <span class="optional">(optional)</span><textarea name="question" maxlength="600" placeholder="What would you like to find out for this project?"></textarea></label>
+    <button>Create project</button>${formError}</form>`;
 }
 
 function kajutoStatus(p) {
   if (!p.kajutoStatus) return '';
-  if (!p.kajutoPresent) return tr('Zuletzt außerhalb des Kajuto-Portfolios');
+  if (!p.kajutoPresent) return 'Missing from the latest Kajuto import';
   const labels = {
-    Continue: tr('Weiterführen'),
-    Undecided: tr('Unentschieden'),
-    Stopped: tr('Beendet'),
-    Frozen: tr('Eingefroren'),
-    Parked: tr('Geparkt'),
+    Continue: 'Continue',
+    Undecided: 'Undecided',
+    Stopped: 'Stopped',
+    Frozen: 'Frozen',
+    Parked: 'Parked',
   };
   const date = /^Parked until (.+)$/.exec(p.kajutoStatus);
   if (date && Number.isFinite(Date.parse(date[1])))
-    return tr('Geparkt bis ') + new Date(date[1]).toLocaleDateString(locale);
+    return 'Parked until ' + new Date(date[1]).toLocaleDateString(locale);
   return labels[p.kajutoStatus] || p.kajutoStatus;
 }
-export function projectsView(space, current, render, say, hasProfile) {
+export function projectsView(space, current, render, say) {
   const { projects } = space;
   const repositories = space.repositories.filter((r) => !r.archived);
   const questions = projects.flatMap((p) =>
     p.questions.filter((q) => q.answer === null).map((q) => ({ ...q, project: p })),
   );
-  main.innerHTML = `<h1>${tr('Meine Projekte')}</h1><p class="lede">${tr('Welche Frage möchtest du mit einem Werkzeug lösen?')}</p>
-  <div class="grid"><div><section class="card"><h2>${projects.length ? tr('Offene Fragen') : tr('Dein erstes Projekt')}</h2>
-  ${!projects.length ? projectForm() : questions.length ? `<ul class="rows">${questions.map((q) => `<li><a href="#projekt/${q.project.id}/${q.id}"><small>${esc(q.project.name)}</small><strong>${esc(q.text)}</strong></a></li>`).join('')}</ul>` : `<p>${tr('Aktuell ist keine Frage offen. Wähle ein Projekt, um eine Frage festzuhalten.')}</p>`}</section>
-  <section id="revisits" class="card section"></section></div>
-  <aside class="card aside"><h2>${tr('Projekte aus Kajuto')}</h2><p>${projects.some((p) => p.kajutoStatus) ? count(projects.filter((p) => p.kajutoPresent).length, tr('Projekt im letzten Abgleich'), tr('Projekte im letzten Abgleich')) : tr('Übernimm Projektnamen, Kurzbeschreibungen und Status aus deinem lokalen Portfolio.')}</p>
-  <form id="import-kajuto"><button class="subtle">${projects.some((p) => p.kajutoStatus) ? tr('Mit Kajuto abgleichen') : tr('Aus Kajuto übernehmen')}</button>${formError}</form>
-  <div class="divider"></div><h2>${tr('Meine Repositories')}</h2><p>${repositories.length ? count(repositories.length, tr('gespeichertes Repository'), tr('gespeicherte Repositories')) : tr('Hier kannst du GitHub-Funde für später merken.')}</p>
-  ${repositories
-    .slice(0, 3)
-    .map((r) => `<p>${repoLink(r)}</p>`)
-    .join('')}<p><a class="textlink" href="#repos">${tr('Zur Sammlung →')}</a></p></aside></div>
-  ${
-    projects.length
-      ? `<section class="card section"><h2>${tr('Projekte')}</h2><label>${tr('Projekte durchsuchen')}<input type="search" id="project-search" placeholder="${tr('Name oder Kurzbeschreibung')}"></label>
-  <p id="project-count" class="metadata" aria-live="polite"></p><ul class="rows" id="project-results"></ul><button class="subtle" id="more-projects" hidden>${tr('Weitere Projekte anzeigen')}</button><details class="section"><summary>${tr('Weiteres Projekt anlegen')}</summary>${projectForm()}</details></section>`
-      : ''
-  }`;
-  archiveDashboard(space.repositories, hasProfile, current);
+  const directory = projects.length
+    ? `<section class="card"><h2>Project directory</h2><label>Search projects<input type="search" id="project-search" placeholder="Name or short description"></label><p id="project-count" class="metadata" aria-live="polite"></p><ul class="rows" id="project-results"></ul><button class="subtle" id="more-projects" hidden>Show more projects</button><details class="section"><summary>Create another project</summary>${projectForm()}</details></section>`
+    : `<section class="card"><h2>Your first project</h2>${projectForm()}</section>`;
+  main.innerHTML = `<h1>My projects</h1><p class="lede">${count(projects.length, 'project', 'projects')} · ${count(questions.length, 'open question', 'open questions')}</p>
+    <div class="grid projects-grid">${directory}<aside>
+    ${questions.length ? `<section class="card"><h2>Open questions</h2><ul class="rows">${questions.map((q) => `<li><a href="#projekt/${q.project.id}/${q.id}"><small>${esc(q.project.name)}</small><strong>${esc(q.text)}</strong></a></li>`).join('')}</ul></section>` : ''}
+    <section class="card"><h2>Projects from Kajuto</h2><p>${projects.some((p) => p.kajutoStatus) ? count(projects.filter((p) => p.kajutoPresent).length, 'project in the last sync', 'projects in the last sync') : 'Import names, descriptions and status from your local portfolio.'}</p>
+    <form id="import-kajuto"><button class="subtle">${projects.some((p) => p.kajutoStatus) ? 'Sync with Kajuto' : 'Import from Kajuto'}</button>${formError}</form></section></aside></div>`;
   onForm('import-kajuto', async (_, form) => {
     const button = form.querySelector('button'),
       title = button.textContent;
-    button.textContent = tr('Kajuto wird gelesen …');
+    button.textContent = 'Reading from Kajuto …';
     try {
       const result = await api('/api/kajuto/import', 'POST', {});
       if (current()) {
         await render();
         say(
-          `${tr('Kajuto abgeglichen.')} ${result.total} ${tr('Projekte,')} ${result.added} ${tr('neu,')} ${result.updated} ${tr('aktualisiert,')} ${result.missing} ${tr('aus dem Portfolio ausgeschieden.')}`,
+          `Kajuto synced. ${result.total} projects, ${result.added} new, ${result.updated} updated, ${result.missing} missing from portfolio.`,
         );
       }
     } finally {
@@ -142,28 +132,20 @@ export function projectsView(space, current, render, say, hasProfile) {
         (p.name + ' ' + p.description).toLocaleLowerCase(locale).includes(term),
       );
       document.getElementById('project-count').textContent = matches.length
-        ? Math.min(limit, matches.length) +
-          tr(' von ') +
-          count(matches.length, tr('Projekt'), tr('Projekten'))
-        : tr('Kein passendes Projekt gefunden.');
+        ? Math.min(limit, matches.length) + ' of ' + count(matches.length, 'project', 'projects')
+        : 'No matching project found.';
       document.getElementById('project-results').innerHTML = matches
         .slice(0, limit)
         .map((p) => {
           const info = [
             p.kajutoStatus ? 'Kajuto · ' + kajutoStatus(p) : '',
-            count(
-              p.questions.filter((q) => q.answer === null).length,
-              tr('offene Frage'),
-              tr('offene Fragen'),
-            ),
+            count(p.questions.filter((q) => q.answer === null).length, 'open question', 'open questions'),
             count(
               repositories.filter((r) => r.links.some((l) => l.projectId === p.id)).length,
               'Repository',
               'Repositories',
             ),
-            p.suggestions.length
-              ? count(p.suggestions.length, tr('Werkzeugvorschlag'), tr('Werkzeugvorschläge'))
-              : '',
+            p.suggestions.length ? count(p.suggestions.length, 'tool suggestion', 'tool suggestions') : '',
           ]
             .filter(Boolean)
             .join(' · ');
@@ -192,7 +174,7 @@ export function projectsView(space, current, render, say, hasProfile) {
 }
 export function projectView(space, id, selected, render) {
   const p = space.projects.find((x) => x.id === id);
-  if (!p) throw new Error(tr('Das Projekt ist nicht mehr in deinem Profil.'));
+  if (!p) throw new Error('This project is no longer in your profile.');
   const assigned = space.repositories.filter((r) => !r.archived && r.links.some((l) => l.projectId === id));
   const open = p.questions.filter((q) => q.answer === null),
     closed = p.questions.filter((q) => q.answer !== null);
@@ -202,8 +184,8 @@ export function projectView(space, id, selected, render) {
       ${linked.length ? `<p class="question-links">${linked.map(repoLink).join(' · ')}</p>` : ''}
       ${
         q.answer !== null
-          ? `<p>${esc(q.answer)}</p><form id="answer-${q.id}"><button class="subtle">${tr('Wieder öffnen')}</button>${formError}</form>`
-          : `<details ${q.id === selected ? 'open' : ''}><summary>${tr('Antwort festhalten')}</summary><form id="answer-${q.id}"><label>${tr('Antwort')}<textarea name="answer" required maxlength="2000"></textarea></label><button>${tr('Frage abschließen')}</button>${formError}</form></details>`
+          ? `<p>${esc(q.answer)}</p><form id="answer-${q.id}"><button class="subtle">Reopen</button>${formError}</form>`
+          : `<details ${q.id === selected ? 'open' : ''}><summary>Record answer</summary><form id="answer-${q.id}"><label>Answer<textarea name="answer" required maxlength="2000"></textarea></label><button>Close question</button>${formError}</form></details>`
       }</article>`;
   }
   const suggestions = p.suggestions.filter(
@@ -211,18 +193,18 @@ export function projectView(space, id, selected, render) {
       space.repositories.some((r) => r.id === s.repoId && !r.archived) &&
       !assigned.some((r) => r.id === s.repoId),
   );
-  main.innerHTML = `<a class="back" href="#projekte">${tr('← Meine Projekte')}</a><h1 class="detail-title">${esc(p.name)}</h1>${p.kajutoStatus ? `<p class="metadata">Kajuto · ${esc(kajutoStatus(p))}</p>` : ''}${p.description ? `<p class="lede">${esc(p.description)}</p>` : ''}
-    <div class="grid"><section class="card"><h2>${tr('Offene Fragen')}</h2>${open.map(question).join('') || `<p>${tr('Für dieses Projekt ist noch keine Frage offen.')}</p>`}
-    <form class="section" id="new-question"><label>${tr('Neue Frage')}<input name="text" required maxlength="600"></label><button>${tr('Frage hinzufügen')}</button>${formError}</form>
-    ${closed.length ? `<details class="section"><summary>${tr('Beantwortete Fragen (')}${closed.length})</summary>${closed.map(question).join('')}</details>` : ''}</section>
-    <aside class="card aside"><h2>${tr('Werkzeuge fürs Projekt')}</h2>${assigned.length ? `<ul>${assigned.map((r) => `<li>${repoLink(r)}<small>${r.history[0] ? esc(reportText(r.history[0])) : tr('Bisher ohne Probe')}</small></li>`).join('')}</ul>` : `<p>${tr('Merke einen Fund für dieses Projekt oder für eine konkrete Frage.')}</p>`}
+  main.innerHTML = `<a class="back" href="#projekte">← My projects</a><h1 class="detail-title">${esc(p.name)}</h1>${p.kajutoStatus ? `<p class="metadata">Kajuto · ${esc(kajutoStatus(p))}</p>` : ''}${p.description ? `<p class="lede">${esc(p.description)}</p>` : ''}
+    <div class="grid"><section class="card"><h2>Open questions</h2>${open.map(question).join('') || `<p>No open questions for this project.</p>`}
+    <form class="section" id="new-question"><label>New question<input name="text" required maxlength="600"></label><button>Add question</button>${formError}</form>
+    ${closed.length ? `<details class="section"><summary>Answered questions (${closed.length})</summary>${closed.map(question).join('')}</details>` : ''}</section>
+    <aside class="card aside"><h2>Tools for this project</h2>${assigned.length ? `<ul>${assigned.map((r) => `<li>${repoLink(r)}<small>${r.history[0] ? esc(reportText(r.history[0])) : 'No trial yet'}</small></li>`).join('')}</ul>` : `<p>Save a find for this project or for a specific question.</p>`}
     <div class="divider"></div>${bookmarkForm(p, space.repositories)}</aside></div>
     ${
       suggestions.length
-        ? `<section class="card section"><h2>${tr('Einsatzvorschläge')}</h2>${suggestions
+        ? `<section class="card section"><h2>Suggested uses</h2>${suggestions
             .map((s) => {
               const r = space.repositories.find((r) => r.id === s.repoId);
-              return `<article class="question"><h3>${repoLink(r)}</h3><p>${esc(s.reason)}</p>${s.nextTest ? `<p><b>${tr('Nächste Probe')}</b><br>${esc(s.nextTest)}</p>` : ''}<a href="#probe/${s.runId}">${tr('Prüfbeleg lesen')}</a></article>`;
+              return `<article class="question"><h3>${repoLink(r)}</h3><p>${esc(s.reason)}</p>${s.nextTest ? `<p><b>Next trial</b><br>${esc(s.nextTest)}</p>` : ''}<a href="#probe/${s.runId}">Read trial evidence</a></article>`;
             })
             .join('')}</section>`
         : ''
@@ -245,31 +227,28 @@ function changeSummary(repo) {
     c = s?.comparison;
   if (!s)
     return repo.error
-      ? tr('Abruf fehlgeschlagen')
+      ? 'Refresh failed'
       : repo.baseline
-        ? tr('Änderungen werden abgerufen …')
-        : tr('Noch kein geprüfter Vergleichsstand');
+        ? 'Checking for changes …'
+        : 'No tested revision for comparison';
   if (!repo.baseline)
-    return s.latestRelease
-      ? tr('Letzte Veröffentlichung · ') + s.latestRelease.tag
-      : tr('Noch kein geprüfter Vergleichsstand');
-  if (!c || c.status === 'unavailable') return tr('Commit-Vergleich nicht verfügbar');
-  if (c.status === 'diverged' || c.status === 'behind') return tr('Abweichender Zweigverlauf');
+    return s.latestRelease ? 'Latest release · ' + s.latestRelease.tag : 'No tested revision for comparison';
+  if (!c || c.status === 'unavailable') return 'Commit comparison unavailable';
+  if (c.status === 'diverged' || c.status === 'behind') return 'Branch history differs';
   const releases =
     s.releasesPartial && !s.releaseCount
-      ? tr('keine Veröffentlichung im abgerufenen Ausschnitt')
-      : (s.releasesPartial ? tr('mindestens ') : '') +
-        count(s.releaseCount, tr('Veröffentlichung'), tr('Veröffentlichungen'));
-  if (c.ahead === 0 && s.releaseCount === 0 && !s.releasesPartial)
-    return tr('Keine Änderungen seit der Probe');
-  return count(c.ahead, tr('neuer Commit'), tr('neue Commits')) + ' · ' + releases;
+      ? 'no releases in retrieved results'
+      : (s.releasesPartial ? 'at least ' : '') + count(s.releaseCount, 'release', 'releases');
+  if (c.ahead === 0 && s.releaseCount === 0 && !s.releasesPartial) return 'No changes since the trial';
+  return count(c.ahead, 'new commit', 'new commits') + ' · ' + releases;
 }
-export function repositoriesView(space, current) {
-  const list = space.repositories.filter(r => !r.archived);
-  main.innerHTML = `<section class="workbench" aria-labelledby="bench-title"><div class="bench-heading"><h1 id="bench-title">${tr('Sammlung')}</h1>
-    <details class="bench-bookmark" ${list.length ? '' : 'open'}><summary>${tr('Fund merken')}</summary><div>${bookmarkForm(null, list)}
-    <a href="#beispiel">${tr('Beispielbericht MimVox ansehen →')}</a></div></details></div><div id="bench-list"></div></section>`;
-  bindBookmark(undefined, repo => { location.hash = 'repo/' + repo.id; });
+export function repositoriesView(space, current, hasProfile) {
+  const list = space.repositories.filter((r) => !r.archived);
+  const archived = space.repositories.some((repo) => repo.archived);
+  const runs = list.reduce((count, repo) => count + repo.history.length, 0);
+  main.innerHTML = `<section class="workbench" aria-labelledby="bench-title"><div class="bench-heading"><div><h2 id="bench-title">Repository library</h2><p class="library-meta">${list.length} ${list.length === 1 ? 'repository' : 'repositories'} · ${runs} ${runs === 1 ? 'trial' : 'trials'}</p></div><a class="quiet-link" href="#trials">View trial history →</a></div>
+    <div id="bench-list"></div>${!list.some((repo) => repo.history.some((run) => run.example)) ? '<p class="example-link"><a href="#beispiel">Explore the MimVox example report →</a></p>' : ''}</section>${archived ? '<section id="revisits" class="card section"></section>' : ''}`;
+  if (archived) archiveDashboard(space.repositories, hasProfile, current);
   mountWorkbench(document.getElementById('bench-list'), list, current, changeSummary);
 }
 
@@ -279,37 +258,36 @@ function archiveComparison(repo) {
   const then = repo.history.find((run) => run.id === decision.runId);
   const newer = repo.history.find((run) => run.created > decision.created && (run.test || run.scenario));
   if (newer)
-    return `<p><a href="#probe/${newer.id}">${t('Probe nach dem Verwerfen', 'Trial after you discarded this tool')} · ${esc(reportText(newer))}</a></p>`;
+    return `<p><a href="#probe/${newer.id}">Trial after you discarded this tool · ${esc(reportText(newer))}</a></p>`;
   const head = repo.snapshot?.head;
   if (!then?.sha || !head || repo.error) return '';
-  if (head === then.sha)
-    return `<p>${t('Der Hauptzweig steht noch auf dem damals geprüften Commit.', 'The default branch is still at the revision you tested then.')}</p>`;
-  return `<p>${t('Der Hauptzweig hat sich seit dem Verwerfen verändert. Eine erneute Probe kann klären, ob dein Grund noch zutrifft.', 'The default branch has changed since you discarded this tool. Run another trial to see whether your reason still applies.')} <a href="${esc(repo.url)}/compare/${esc(then.sha)}...${esc(head)}" target="_blank" rel="noreferrer">${t('Änderungen seit dem archivierten Bericht ↗', 'Changes since the archived report ↗')}</a></p>`;
+  if (head === then.sha) return `<p>The default branch is still at the revision you tested then.</p>`;
+  return `<p>The default branch has changed since you discarded this tool. Run another trial to see whether your reason still applies. <a href="${esc(repo.url)}/compare/${esc(then.sha)}...${esc(head)}" target="_blank" rel="noreferrer">Changes since the archived report ↗</a></p>`;
 }
 function changes(repo) {
   const s = repo.snapshot,
     b = repo.baseline,
     c = s?.comparison;
   const error = repo.error
-    ? `<p class="error">${esc(tr(repo.error.message))}${s ? tr(' Der letzte erfolgreiche Stand bleibt sichtbar.') : ''}</p>`
+    ? `<p class="error">${esc(tr(repo.error.message))}${s ? ' Showing the last successful refresh.' : ''}</p>`
     : '';
   const releases = s && b ? s.releases : s?.latestRelease ? [s.latestRelease] : [];
-  return `<h2>${tr('Seit der letzten Probe')}</h2>${b ? `<p class="metadata">${tr('Vergleichsbasis ·')} <a href="#probe/${b.id}">${esc(b.sha.slice(0, 10))}</a> · ${esc(when(b.finished || b.created))}${b.example ? tr(' · Beispielprofil') : ''}</p>` : `<p>${tr('Für einen Vergleich fehlt eine ausgeführte Probe.')}</p>`}
+  return `<h2>Since the last trial</h2>${b ? `<p class="metadata">Baseline · <a href="#probe/${b.id}">${esc(b.sha.slice(0, 10))}</a> · ${esc(when(b.finished || b.created))}${b.example ? ' · Example profile' : ''}</p>` : `<p>A completed test is needed for comparison.</p>`}
     ${archiveComparison(repo)}${error}${
       s
-        ? `<p class="hint"><strong>${esc(changeSummary(repo))}</strong></p><small>${tr('Abruf am')} ${esc(when(s.checkedAt))} ${tr('· Zweig')} ${esc(s.branch)}</small>
-    ${c?.status === 'unavailable' ? `<p>${tr('GitHub kann den geprüften Commit nicht mit dem Hauptzweig vergleichen. Veröffentlichungen werden nach Datum angezeigt.')}</p>` : ''}
+        ? `<p class="hint"><strong>${esc(changeSummary(repo))}</strong></p><small>Checked ${esc(when(s.checkedAt))} · Branch ${esc(s.branch)}</small>
+    ${c?.status === 'unavailable' ? `<p>GitHub cannot compare the tested commit to the main branch. Releases are listed by date.</p>` : ''}
     ${
       c && c.status !== 'unavailable'
-        ? `<p class="hint"><a href="${esc(c.url)}" target="_blank" rel="noreferrer">${tr('Commit-Vergleich auf GitHub ↗')}</a></p>
-    ${['behind', 'diverged'].includes(c.status) ? `<p>${tr('Der Hauptzweig liegt')} ${c.behind} ${tr('Commits hinter dem Prüfstand und enthält')} ${c.ahead} ${tr('zusätzliche Commits.')}</p>` : ''}
-    ${c.commits.length ? `<h3 class="section">${tr('Commits im Hauptzweig')}</h3><ul>${c.commits.map((x) => `<li><a href="${esc(x.url)}" rel="noreferrer" target="_blank">${esc(x.title)}</a></li>`).join('')}</ul>${c.ahead > c.commits.length ? `<small>${tr('Auszug. Der vollständige Verlauf steht im GitHub-Vergleich.')}</small>` : ''}` : ''}`
+        ? `<p class="hint"><a href="${esc(c.url)}" target="_blank" rel="noreferrer">Compare commits on GitHub ↗</a></p>
+    ${['behind', 'diverged'].includes(c.status) ? `<p>The main branch is ${c.behind} commits behind the tested revision and includes ${c.ahead} additional commits.</p>` : ''}
+    ${c.commits.length ? `<h3 class="section">Commits on the main branch</h3><ul>${c.commits.map((x) => `<li><a href="${esc(x.url)}" rel="noreferrer" target="_blank">${esc(x.title)}</a></li>`).join('')}</ul>${c.ahead > c.commits.length ? `<small>Excerpt. View the full history on GitHub.</small>` : ''}` : ''}`
         : ''
     }
-    ${releases.length ? `<h3 class="section">${b ? tr('Seit der Probe veröffentlicht') : tr('Letzte Veröffentlichung')}</h3>${releases.map((r) => `<article class="release"><a href="${esc(r.url)}" target="_blank" rel="noreferrer"><strong>${esc(r.title)}</strong></a><small>${esc(r.tag)} · ${esc(when(r.published))}${r.preview ? tr(' · Vorabversion') : ''}</small>${r.notes ? `<p class="release-notes">${esc(r.notes)}</p>` : ''}</article>`).join('')}` : ''}
-    ${s.releasesPartial || s.releaseCount > releases.length ? `<small>${tr('Die Release-Liste ist ein Auszug.')} <a href="${esc(repo.url)}/releases">${tr('Alle Veröffentlichungen auf GitHub')}</a></small>` : ''}`
+    ${releases.length ? `<h3 class="section">${b ? 'Released since the trial' : 'Latest release'}</h3>${releases.map((r) => `<article class="release"><a href="${esc(r.url)}" target="_blank" rel="noreferrer"><strong>${esc(r.title)}</strong></a><small>${esc(r.tag)} · ${esc(when(r.published))}${r.preview ? ' · Prerelease' : ''}</small>${r.notes ? `<p class="release-notes">${esc(r.notes)}</p>` : ''}</article>`).join('')}` : ''}
+    ${s.releasesPartial || s.releaseCount > releases.length ? `<small>Showing a selection of releases. <a href="${esc(repo.url)}/releases">All releases on GitHub</a></small>` : ''}`
         : !repo.error
-          ? `<small>${tr('GitHub-Stand wird abgerufen …')}</small>`
+          ? `<small>Checking GitHub …</small>`
           : ''
     }`;
 }
@@ -319,51 +297,61 @@ function trialProjectPicker(space, repo, profile) {
     (p) => p.kajutoStatus && !repo.links.some((l) => l.projectId === p.id),
   );
   if (!available.length) return '';
-  return `<details class="trial-projects"><summary>${t('Projekte für diese Probe wählen', 'Choose projects for this trial')}</summary>
-  <p>${t('Wähle bis zu acht zusätzliche Kajuto-Projekte. Die KI erhält ihre Beschreibungen und offenen Fragen für die nächste Probe.', 'Choose up to eight additional Kajuto projects. The AI receives their descriptions and open questions for the next trial.')}</p>
-  <label>${t('Projekte suchen', 'Search projects')}<input type="search" id="trial-project-search" autocomplete="off"></label>
+  return `<details class="trial-projects"><summary>Choose projects for this trial</summary>
+  <p>Choose up to eight additional Kajuto projects. The AI receives their descriptions and open questions for the next trial.</p>
+  <label>Search projects<input type="search" id="trial-project-search" autocomplete="off"></label>
   <div class="project-choices">${available.map((p) => `<label class="trial-project"><input type="checkbox" name="projectId" value="${p.id}"><span>${esc(p.name)}</span></label>`).join('')}</div><p id="selected-projects" aria-live="polite"></p></details>`;
 }
 export function repositoryView(space, repo, profile, current, render) {
   const insight = repo.insight;
   const activeRun = repo.history.find((r) => ['checkout', 'test', 'auswertung'].includes(r.status));
-  main.innerHTML = `<a class="back" href="#${repo.archived ? 'archiv' : 'repos'}">${repo.archived ? t('← Archiv', '← Archive') : tr('← Gespeicherte Repos')}</a><div class="report-head"><p class="metadata">${esc(repoName(repo.url).split('/')[0])}</p><h1>${esc(repoName(repo.url).split('/')[1])}</h1>
-  <p id="repo-description">${esc(repo.snapshot?.description)}</p><a href="${esc(repo.url)}" rel="noreferrer" target="_blank">${tr('Repository auf GitHub ↗')}</a></div>
+  main.innerHTML = `<a class="back" href="#${repo.archived ? 'archiv' : 'repos'}">${repo.archived ? '← Archive' : '← Saved repositories'}</a><div class="report-head"><p class="metadata">${esc(repoName(repo.url).split('/')[0])}</p><h1>${esc(repoName(repo.url).split('/')[1])}</h1>
+  <p id="repo-description">${esc(repo.snapshot?.description)}</p><a href="${esc(repo.url)}" rel="noreferrer" target="_blank">Repository on GitHub ↗</a></div>
+  <div class="repo-actions">${activeRun ? `<a href="#probe/${activeRun.id}">View active trial →</a>` : profile ? `<form id="start"><button>${repo.archived ? 'Retest archived repository' : repo.history.length ? 'Run another trial' : 'Run trial'}</button>${trialProjectPicker(space, repo, profile)}${formError}</form>` : '<button type="button" id="prepare-trial">Run trial</button>'}
+  ${repo.history.length ? `<a href="#probe/${repo.history[0].id}">Latest report · ${esc(finding(repo.history[0]))} →</a>` : ''}</div>
   ${decisionPanel(repo)}
   ${maintenance(repo.insight?.maturity, repo.url)}
   ${
     repo.suggestions.length
-      ? `<section class="card fit-section"><h2>${tr('Für deine Projekte')}</h2>
-  <p>${tr('Diese Vorschläge verbinden die Prüfbelege mit einem konkreten Einsatz in deinem Portfolio.')}</p>
+      ? `<section class="card fit-section"><h2>For your projects</h2>
+  <p>These suggestions connect trial evidence to a specific use in your portfolio.</p>
   <div class="fits">${repo.suggestions
     .map((s, i) => {
       const p = space.projects.find((item) => item.id === s.projectId);
       return `<article><h3><a href="#projekt/${s.projectId}">${esc(s.name)}</a></h3>${p?.kajutoStatus ? `<small>Kajuto · ${esc(kajutoStatus(p))}</small>` : ''}
-      <p>${esc(s.reason)}</p>${s.nextTest ? `<p><strong>${tr('Nächste Probe')}</strong><br>${esc(s.nextTest)}</p>` : ''}
-      <small>${s.projectSource ? esc(s.projectSource) + ' · ' : ''}<a href="#probe/${s.runId}">${tr('Prüfbeleg')}</a></small>
-      ${repo.links.some((l) => l.projectId === s.projectId) ? `<small>${tr('Bereits zugeordnet')}</small>` : `<form id="accept-fit-${i}"><button class="subtle">${tr('Diesem Projekt zuordnen')}</button>${formError}</form>`}</article>`;
+      <p>${esc(s.reason)}</p>${s.nextTest ? `<p><strong>Next trial</strong><br>${esc(s.nextTest)}</p>` : ''}
+      <small>${s.projectSource ? esc(s.projectSource) + ' · ' : ''}<a href="#probe/${s.runId}">Trial evidence</a></small>
+      ${repo.links.some((l) => l.projectId === s.projectId) ? `<small>Already linked</small>` : `<form id="accept-fit-${i}"><button class="subtle">Link to this project</button>${formError}</form>`}</article>`;
     })
     .join('')}</div></section>`
       : ''
   }
-  <div class="grid"><section class="card"><div id="changes">${changes(repo)}</div><button id="refresh" class="subtle section">${tr('GitHub-Stand aktualisieren')}</button></section>
-  <aside class="card aside"><h2>${tr('Bisherige Proben')}</h2>${repo.history.length ? `<ul class="rows">${repo.history.map((r) => `<li><a href="#probe/${r.id}"><strong>${esc(reportText(r))}</strong><small>${esc(when(r.created))}${r.sha ? ' · ' + esc(r.sha.slice(0, 10)) : ''}</small></a></li>`).join('')}</ul>` : `<p>${tr('Dieses Repository wurde noch nicht ausprobiert.')}</p>`}
-  ${insight ? `<details class="hint"><summary>${tr('Letzte KI-Einschätzung')}${insight.example ? tr(' (Beispielprofil)') : ''}</summary><p class="hint">${esc(insight.summary)}</p><p><strong>${tr('Nächste sinnvolle Probe')}</strong><br>${esc(insight.next)}</p></details>` : ''}
-  ${activeRun ? `<a href="#probe/${activeRun.id}">${tr('Laufende Probe öffnen')}</a>` : profile ? `<form class="hint" id="start">${trialProjectPicker(space, repo, profile)}<button>${repo.history.length ? tr('Erneut prüfen') : tr('Probe starten')}</button>${formError}</form>` : `<p><a href="#profil/${repo.id}">${tr('Für eine eigene Probe das Prüfprofil einrichten →')}</a></p>`}
-  <div class="divider"></div><h3>${tr('Projektbezug')}</h3>${repo.links.length ? `<ul>${repo.links.map((l, i) => `<li><a href="#projekt/${l.projectId}/${l.questionId}">${esc(l.name)}${l.question ? ' · ' + esc(l.question) : ''}</a><form id="unlink-${i}"><button class="subtle">${tr('Zuordnung lösen')}</button>${formError}</form></li>`).join('')}</ul>` : ''}
+  <div class="grid"><section class="card"><div id="changes">${changes(repo)}</div><button id="refresh" class="subtle section">Refresh GitHub status</button></section>
+  <aside class="card aside"><h2>Trial history</h2>${repo.history.length ? `<ul class="rows">${repo.history.map((r) => `<li><a href="#probe/${r.id}"><strong>${esc(reportText(r))}</strong><small>${esc(when(r.created))}${r.sha ? ' · ' + esc(r.sha.slice(0, 10)) : ''}</small></a></li>`).join('')}</ul>` : `<p>This repository has not been tested yet.</p>`}
+  ${insight ? `<details class="hint"><summary>Latest AI assessment${insight.example ? ' (example profile)' : ''}</summary><p class="hint">${esc(insight.summary)}</p><p><strong>Suggested next trial</strong><br>${esc(insight.next)}</p></details>` : ''}
+
+  <div class="divider"></div><h3>Project links</h3>${repo.links.length ? `<ul>${repo.links.map((l, i) => `<li><a href="#projekt/${l.projectId}/${l.questionId}">${esc(l.name)}${l.question ? ' · ' + esc(l.question) : ''}</a><form id="unlink-${i}"><button class="subtle">Remove link</button>${formError}</form></li>`).join('')}</ul>` : ''}
   ${
     space.projects.length
-      ? `<form id="attach"><label>${tr('Projekt oder offene Frage')}<select name="link" required><option value="">${tr('Bitte auswählen')}</option>${space.projects
+      ? `<form id="attach"><label>Project or open question<select name="link" required><option value="">Select an option</option>${space.projects
           .map(
             (p) =>
-              `<optgroup label="${esc(p.name)}"><option value="${p.id}">${esc(p.name)} ${tr('insgesamt')}</option>${p.questions
+              `<optgroup label="${esc(p.name)}"><option value="${p.id}">${esc(p.name)} as a whole</option>${p.questions
                 .filter((q) => q.answer === null)
                 .map((q) => `<option value="${p.id}/${q.id}">${esc(q.text)}</option>`)
                 .join('')}</optgroup>`,
           )
-          .join('')}</select></label><button>${tr('Zuordnen')}</button>${formError}</form>`
-      : `<p><a href="#projekte">${tr('Erstes Projekt anlegen →')}</a></p>`
+          .join('')}</select></label><button>Link</button>${formError}</form>`
+      : `<p><a href="#projekte">Create your first project →</a></p>`
   }</aside></div>`;
+  const prepare = document.querySelector('#prepare-trial');
+  if (prepare)
+    prepare.onclick = () => {
+      const form = document.getElementById('intake');
+      if (form.hidden) document.querySelector('.new-trial').click();
+      document.getElementById('quick-url').value = repo.url;
+      document.getElementById('quick-run').focus();
+    };
   bindRestore(repo, render);
   repo.suggestions.forEach((s, i) =>
     onForm('accept-fit-' + i, async () => {
@@ -383,7 +371,7 @@ export function repositoryView(space, repo, profile, current, render) {
     for (const match of matches.reverse()) {
       const label = byId.get(match.id);
       const note = document.createElement('small');
-      note.textContent = t('Themenbezug', 'Related topics') + ' · ' + match.matched.slice(0, 3).join(', ');
+      note.textContent = 'Related topics' + ' · ' + match.matched.slice(0, 3).join(', ');
       label.append(note);
       container.prepend(label);
     }
@@ -396,7 +384,7 @@ export function repositoryView(space, repo, profile, current, render) {
         (input) => input.nextElementSibling.textContent,
       );
       summary.textContent =
-        t('Zusätzlich ausgewählt', 'Additional selection') +
+        'Additional selection' +
         ' (' +
         selected.length +
         '/8)' +

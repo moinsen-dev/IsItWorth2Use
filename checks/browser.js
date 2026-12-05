@@ -39,6 +39,7 @@ try {
     process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' },
   );
   const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
+  page.setDefaultTimeout(7500);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -76,42 +77,76 @@ try {
       };
     await route.fulfill({ json: repo });
   });
-  await page.goto('http://127.0.0.1:' + port);
-  await page.getByRole('heading', { name: 'Meine Projekte', exact: true }).waitFor();
-  await page.getByLabel('Projektname').fill('Hörprobe');
-  await page.getByLabel('Erste offene Frage').fill('Wie klingt Deutsch?');
-  await page.getByRole('button', { name: 'Projekt anlegen' }).click();
+  const origin = 'http://127.0.0.1:' + port;
+  await page.addInitScript(() => localStorage.setItem('lab-language', 'de'));
+  await page.goto(origin);
+  const input = page.locator('#quick-url');
+  await page.getByRole('heading', { name: 'Repository library' }).waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  await input.fill('not-a-repository');
+  await input.press('Enter');
+  await page.getByText('Enter a GitHub repository URL or owner/repository.').waitFor();
+  await input.fill('example/first-trial');
+  await page.getByRole('button', { name: 'Save only' }).click();
+  await page.waitForURL('**/#repo/*');
+  assert.equal(await (await page.request.get(origin + '/api/profile')).json(), null);
+  assert.equal((await (await page.request.get(origin + '/api/runs')).json()).length, 0);
+  await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  await page.getByLabel('Trial focus').fill('Ease of setup and project fit');
+  await input.fill('example/first-trial');
+  const firstResult = page.waitForResponse(
+    (r) => r.url().endsWith('/api/runs') && r.request().method() === 'POST',
+  );
+  await input.press('Enter');
+  const firstResponse = await firstResult;
+  assert.equal(firstResponse.status(), 202);
+  const first = await firstResponse.json();
+  await page.waitForURL('**/#probe/' + first.id);
+  await page.getByText('Checkout in der Browserprobe nicht verfügbar.', { exact: false }).first().waitFor();
+  const firstRun = await (await page.request.get(origin + '/api/runs/' + first.id)).json();
+  assert.equal(firstRun.profile.interests, 'Ease of setup and project fit');
+  assert.equal(firstRun.profile.locale, 'en');
+  assert.equal(firstRun.status, 'fehlgeschlagen');
+  await page.getByRole('link', { name: 'Trial history', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Find a report' }).fill('first-trial');
+  assert.equal(await page.locator('.history-list a:visible').getAttribute('href'), '#probe/' + first.id);
+  await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  await page.getByRole('heading', { name: 'Repository library', exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await page.getByRole('heading', { name: 'My projects', exact: true }).waitFor();
+  await page.getByLabel('Project name').fill('Hörprobe');
+  await page.getByLabel('First open question').fill('Wie klingt Deutsch?');
+  await page.getByRole('button', { name: 'Create project' }).click();
   await page.getByRole('heading', { name: 'Wie klingt Deutsch?' }).waitFor();
-  await page.getByLabel('GitHub-Repository').fill('https://github.com/tarpetos/mimvox');
-  await page.getByLabel('Zuordnung').selectOption({ label: 'Wie klingt Deutsch?' });
-  await page.getByRole('button', { name: 'Mit Projekt verknüpfen' }).click();
+  await page.getByLabel('GitHub repository', { exact: true }).fill('https://github.com/tarpetos/mimvox');
+  await page.getByLabel('Link to').selectOption({ label: 'Wie klingt Deutsch?' });
+  await page.getByRole('button', { name: 'Link to project' }).click();
   await page.locator('.question-links a').waitFor();
-  await page.getByRole('link', { name: 'Meine Projekte', exact: true }).click();
+  await page.getByRole('link', { name: 'Projects', exact: true }).click();
   await page.getByRole('link', { name: /Hörprobe.*Wie klingt Deutsch/ }).click();
-  await page.getByLabel('Antwort', { exact: true }).fill('Hörprobe steht aus, Textimport funktioniert.');
-  await page.getByRole('button', { name: 'Frage abschließen' }).click();
-  await page.getByText('Beantwortete Fragen (1)', { exact: true }).click();
-  await page.getByRole('button', { name: 'Wieder öffnen' }).click();
+  await page.getByLabel('Answer', { exact: true }).fill('Hörprobe steht aus, Textimport funktioniert.');
+  await page.getByRole('button', { name: 'Close question' }).click();
+  await page.getByText('Answered questions (1)', { exact: true }).click();
+  await page.getByRole('button', { name: 'Reopen' }).click();
   await page.getByRole('heading', { name: 'Wie klingt Deutsch?' }).waitFor();
-  await page.getByRole('link', { name: 'Prüfprofil', exact: true }).click();
-  assert.equal(await page.getByLabel('Projektname').inputValue(), 'Hörprobe');
-  await page.getByLabel('Deine Interessen').fill('Sprachwerkzeuge');
-  await page.getByLabel('KI für die Auswertung').selectOption('codex');
-  await page.getByRole('button', { name: 'Profil speichern', exact: true }).click();
-  await page.getByRole('heading', { name: 'Meine Projekte', exact: true }).waitFor();
-  await page.getByRole('link', { name: 'Gespeicherte Repos', exact: true }).click();
-  await page.getByText('Bisher ohne Probe', { exact: true }).waitFor();
-  await page.getByText('Fund merken', { exact: true }).click();
-  await page.getByRole('link', { name: /Beispielbericht MimVox/ }).click();
-  await page.getByRole('heading', { name: 'Bedingt interessant' }).waitFor();
-  await page.getByRole('button', { name: 'Mit Beispielbericht merken' }).click();
-  await page.getByRole('heading', { name: 'Seit der letzten Probe' }).waitFor();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  assert.equal(await page.getByLabel('Project name').inputValue(), 'Hörprobe');
+  await page.getByLabel('Your interests').fill('Sprachwerkzeuge');
+  await page.getByLabel('AI for assessment').selectOption('codex');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await page.getByText('Trial profile saved.', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  await page.getByText('No trial yet', { exact: true }).waitFor();
+  await page.getByRole('link', { name: /MimVox example report/ }).click();
+  await page.getByRole('heading', { name: 'Conditionally useful' }).waitFor();
+  await page.getByRole('button', { name: 'Save with example report' }).click();
+  await page.getByRole('heading', { name: 'Since the last trial' }).waitFor();
   await page.getByText('Zeitkorrektur beim Export', { exact: true }).waitFor();
   await page.getByText('Zeitmessung berichtigt', { exact: true }).waitFor();
-  await page.getByRole('link', { name: /Beispielprofil · Test fehlgeschlagen/ }).click();
-  await page.getByText('Testprotokoll (Auszug) anzeigen', { exact: true }).click();
+  await page.getByRole('link', { name: /Example profile · Test failed/i }).click();
+  await page.getByText('Show trial log excerpt', { exact: true }).click();
   assert.match(await page.locator('details[open] pre').textContent(), /567 passed/);
-  await page.getByRole('link', { name: /Zum Repository/ }).click();
+  await page.getByRole('link', { name: /Back to repository/i }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByText('Zeitkorrektur beim Export', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -119,11 +154,12 @@ try {
   await page.getByText('Zeitkorrektur beim Export', { exact: true }).waitFor();
   await page.getByRole('link', { name: /Hörprobe · Wie klingt Deutsch/ }).click();
   await page.getByRole('heading', { name: 'Wie klingt Deutsch?' }).waitFor();
-  const origin = 'http://127.0.0.1:' + port;
   const project = await (
     await page.request.post(origin + '/api/projects', { data: { name: 'Filmwerkstatt' } })
   ).json();
-  const [repo] = await (await page.request.get(origin + '/api/repositories')).json();
+  const repo = (await (await page.request.get(origin + '/api/repositories')).json()).find((r) =>
+    r.url.endsWith('/mimvox'),
+  );
   const fit = await page.request.post(origin + '/api/repositories/' + repo.id + '/fits', {
     data: {
       projectId: project.id,
@@ -135,12 +171,12 @@ try {
   });
   assert.equal(fit.ok(), true);
   await page.goto(origin + '/#projekte');
-  await page.getByLabel('Projekte durchsuchen').fill('Filmwerk');
+  await page.getByLabel('Search projects').fill('Filmwerk');
   await page.locator('#project-results a').click();
-  await page.getByRole('heading', { name: 'Einsatzvorschläge' }).waitFor();
+  await page.getByRole('heading', { name: 'Suggested uses' }).waitFor();
   await page.getByRole('link', { name: 'tarpetos/mimvox', exact: true }).click();
-  await page.getByRole('button', { name: 'Diesem Projekt zuordnen' }).click();
-  await page.getByText('Bereits zugeordnet', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Link to this project' }).click();
+  await page.getByText('Already linked', { exact: true }).waitFor();
   const updated = await (await page.request.get(origin + '/api/repositories/' + repo.id)).json();
   assert(updated.links.some((item) => item.projectId === project.id));
   const store = openStore(home);
@@ -162,36 +198,37 @@ try {
   const trialRepo = join(home, 'proben', run.id, 'repo');
   await mkdir(trialRepo, { recursive: true });
   await writeFile(join(trialRepo, 'Beispiel.txt'), 'Testmaterial');
-  await page.getByRole('link', { name: 'Gespeicherte Repos', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Workbench', exact: true }).first().click();
   await page.getByRole('button', { name: 'archive-check', exact: true }).click();
-  await page.getByRole('link', { name: /Werkzeugdetails öffnen/ }).click();
-  const preview = page.getByRole('link', { name: /Dateivorschau zum Verwerfen/ });
+  await page.getByRole('link', { name: /Open tool details/ }).click();
+  const preview = page.getByRole('link', { name: /Preview files before discarding/i });
   await preview.click();
-  await page.getByLabel('Dateiliste durchsuchen').fill('Beispiel.txt');
+  await page.getByLabel('Search file list').fill('Beispiel.txt');
   await page.getByText('repo/Beispiel.txt', { exact: true }).waitFor();
-  assert.match(await page.locator('#file-count').innerText(), /1 von 3 Einträgen/);
-  assert.match(await page.locator('#confirm-panel .cleanup-scope').innerText(), /3 Einträge insgesamt/);
+  assert.match(await page.locator('#file-count').innerText(), /1 of 3 entries/i);
+  assert.match(await page.locator('#confirm-panel .cleanup-scope').innerText(), /3 entries in total/i);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await page.getByRole('link', { name: 'Zurück zum Werkzeug' }).click();
+  await page.getByRole('link', { name: 'Back to tool' }).click();
   assert.equal(await readFile(join(trialRepo, 'Beispiel.txt'), 'utf8'), 'Testmaterial');
   await preview.click();
   const reason = 'Die Einrichtung dauert für dieses Projekt zu lange.';
-  await page.getByLabel(/Warum verwirfst du/).fill(reason);
-  await page.getByRole('button', { name: 'Archivieren und Prüfdateien löschen' }).click();
-  await page.getByRole('heading', { name: 'Schon einmal verworfen' }).waitFor();
+  await page.getByLabel(/Why are you discarding/i).fill(reason);
+  await page.getByRole('button', { name: 'Archive and delete trial files' }).click();
+  await page.getByRole('heading', { name: 'Previously discarded' }).waitFor();
   await assert.rejects(readFile(join(trialRepo, 'Beispiel.txt')), { code: 'ENOENT' });
-  await page.getByRole('link', { name: 'Archiv', exact: true }).click();
+  await page.getByRole('button', { name: /^More/ }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Archive', exact: true }).click();
   await page.locator('.archive-reason').filter({ hasText: reason }).waitFor();
-  await page.getByRole('link', { name: /Prüfbericht · Softwaretest bestanden/ }).click();
-  await page.getByText('Testprotokoll (Auszug) anzeigen', { exact: true }).click();
+  await page.getByRole('link', { name: /Trial report · Software test passed/i }).click();
+  await page.getByText('Show trial log excerpt', { exact: true }).click();
   await page.getByText('Prüfprotokoll bleibt erhalten.', { exact: true }).waitFor();
-  await page.getByRole('link', { name: 'Gespeicherte Repos', exact: true }).click();
-  await page.getByRole('heading', { name: 'Sammlung', exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  await page.getByRole('heading', { name: 'Repository library', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'archive-check', exact: true }).count(), 0);
-  await page.getByText('Fund merken', { exact: true }).click();
-  await page.getByLabel('GitHub-Repository').fill('https://github.com/EXAMPLE/archive-check.git');
-  await page.getByRole('button', { name: 'Repository merken' }).click();
-  await page.getByRole('heading', { name: 'Schon einmal verworfen' }).waitFor();
+  await page.locator('#quick-url').fill('https://github.com/EXAMPLE/archive-check.git');
+  await page.locator('#entry-match').getByText(reason, { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'Save only' }).click();
+  await page.getByRole('heading', { name: 'Previously discarded' }).waitFor();
   const savedArchive = openStore(home);
   let decision;
   try {
@@ -221,11 +258,10 @@ try {
   } finally {
     savedArchive.close();
   }
-  await page.getByRole('link', { name: 'Meine Projekte', exact: true }).click();
-  await page.getByRole('heading', { name: 'Diese Änderungen könnten deinen Grund betreffen' }).waitFor();
+  await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  await page.getByRole('heading', { name: 'Changes that may address your reason' }).waitFor();
   await page.locator('#revisits').getByText(reason, { exact: true }).waitFor();
   await page.getByRole('link', { name: 'Faster installation ↗' }).waitFor();
-  await page.getByRole('button', { name: 'English', exact: true }).click();
   await page.getByRole('heading', { name: 'Changes that may address your reason' }).waitFor();
   const started = page.waitForResponse(
     (r) => r.url().endsWith('/api/runs') && r.request().method() === 'POST',
@@ -255,10 +291,8 @@ try {
     (await (await page.request.get(origin + '/api/runs/' + job.id)).json()).revisit.reason,
     reason,
   );
-  await page.getByRole('button', { name: 'Deutsch', exact: true }).click();
-  await page.getByRole('link', { name: /Zum Repository/ }).click();
-  await page.getByRole('heading', { name: 'Schon einmal verworfen' }).waitFor();
-  await page.getByRole('button', { name: 'English', exact: true }).click();
+  await page.getByRole('link', { name: /Back to repository/i }).click();
+  await page.getByRole('heading', { name: 'Previously discarded' }).waitFor();
   await page.getByRole('heading', { name: 'Previously discarded' }).waitFor();
   await page.locator('.archive-reason').filter({ hasText: reason }).waitFor();
   await page.goto(origin + '/#probe/' + job.id);
@@ -323,7 +357,7 @@ try {
         trial: {
           season: {
             clients: ['Alpha', 'Beta'],
-            season: 'test',
+            season: 'testing',
             views: [table, table],
             officialCounts: [0, 0],
             rankedRoomReady: false,
@@ -381,6 +415,13 @@ try {
     scores.close();
   }
   await page.goto(origin + '/#repos');
+  await page.getByRole('navigation').getByRole('link', { name: 'Trial history', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Find a report' }).fill('Podcast studio');
+  await page
+    .locator('.history-list a:visible')
+    .getByText(/tarpetos\/mimvox/)
+    .waitFor();
+  await page.getByRole('navigation').getByRole('link', { name: 'Workbench', exact: true }).click();
   const complete = page
     .locator('.bench-row')
     .filter({ has: page.getByRole('button', { name: 'score-complete', exact: true }) });
@@ -420,7 +461,7 @@ try {
   assert.equal(await complete.locator('[data-open=info]').getAttribute('aria-expanded'), 'false');
   assert.deepEqual(errors, []);
   console.log(
-    'Werkbank mit Zeilenklick, Tagfilter, Score und Quellbericht, Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Deutsch und Englisch geprüft.',
+    'Werkbank mit Zeilenklick, Tagfilter, Score und Quellbericht, Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Englisch geprüft. Direkteingabe, erster Profilstart und Berichtssuche mit isoliertem Checkout geprüft.',
   );
 } finally {
   await browser?.close();

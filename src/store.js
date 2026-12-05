@@ -7,15 +7,9 @@ import { createArchive } from './archive.js';
 import { followupPlan } from './followup.js';
 import { profileSchema } from './profile.js';
 
-export function repoUrl(raw) {
-  const match = /^https:\/\/github\.com\/([a-z\d][a-z\d-]{0,38})\/([\w.-]{1,100})\/?$/i.exec(
-    String(raw).trim(),
-  );
-  const name = match?.[2].replace(/\.git$/i, '');
-  if (!name || name === '.' || name === '..')
-    throw new Error('Bitte gib einen GitHub-Link der Form https://github.com/organisation/projekt ein.');
-  return 'https://github.com/' + match[1] + '/' + name;
-}
+import { repoUrl } from './repository-url.js';
+
+export { repoUrl };
 
 export function openStore(home) {
   mkdirSync(home, { recursive: true, mode: 0o700 });
@@ -50,7 +44,7 @@ export function openStore(home) {
   }
   function profile() {
     const saved = JSON.parse(db.prepare('SELECT body FROM settings WHERE id=1').get()?.body ?? 'null');
-    return saved && { ...saved, projects: library.manualProjects() };
+    return saved && { ...saved, locale: 'en', projects: library.manualProjects() };
   }
   return {
     library,
@@ -58,7 +52,7 @@ export function openStore(home) {
     profile,
     save,
     setProfile(value) {
-      const valid = profileSchema.parse(value);
+      const valid = profileSchema.parse(value?.locale === 'de' ? { ...value, locale: 'en' } : value);
       if (new Set(valid.projects.map((p) => p.name.toLowerCase())).size !== valid.projects.length)
         throw new Error('Jeder Projektname muss eindeutig sein.');
       const ids = valid.projects.map((p) => p.id).filter(Boolean);
@@ -106,11 +100,20 @@ export function openStore(home) {
         throw e;
       }
     },
-    start(raw, locale, decisionId, projectIds = [], origin = null) {
-      const url = repoUrl(raw),
-        snapshot = origin ? structuredClone(origin.profile) : profile();
+    start(raw, locale, decisionId, projectIds = [], origin = null, initialProfile) {
+      const url = repoUrl(raw);
+      const existing = origin ? structuredClone(origin.profile) : profile();
+      const firstProfile =
+        !existing && initialProfile
+          ? profileSchema.parse({
+              interests: initialProfile.interests,
+              provider: initialProfile.provider,
+              projects: [],
+            })
+          : null;
+      const snapshot = existing || firstProfile;
       if (!snapshot) throw new Error('Bitte speichere zuerst dein Interessenprofil.');
-      if (locale === 'de' || locale === 'en') snapshot.locale = locale;
+      snapshot.locale = 'en';
       if (origin) {
         if (origin.plan.projectId)
           snapshot.projects = snapshot.projects.filter((p) => p.id === origin.plan.projectId);
@@ -161,6 +164,12 @@ export function openStore(home) {
         atomic(db, () => {
           const repo = library.ensureRepository(url);
           archive.idle(repo.id);
+          if (firstProfile) {
+            const { interests, provider } = firstProfile;
+            db.prepare('INSERT INTO settings (id, body) VALUES (1, ?)').run(
+              JSON.stringify({ interests, provider, locale: 'en', includeKajuto: false }),
+            );
+          }
           const detail = library.repository(repo.id);
           if (decisionId !== undefined && detail.archived?.id !== decisionId)
             throw Object.assign(new Error('Diese Archiventscheidung ist nicht mehr aktuell.'), {

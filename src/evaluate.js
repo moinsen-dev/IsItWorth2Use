@@ -53,7 +53,7 @@ export async function evaluate(store, home, job) {
       job.status = 'teilweise';
       job.error =
         e instanceof SyntaxError || e.name === 'ZodError'
-          ? 'Die KI-Antwort entspricht nicht dem Berichtsformat.'
+          ? 'The AI response did not match the report format.'
           : e.message;
     }
   } catch (e) {

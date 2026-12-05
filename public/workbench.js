@@ -1,5 +1,5 @@
 import { api, esc, when } from './common.js';
-import { t, tr, locale, localStatus } from './language.js';
+import { locale, localStatus, tr } from './language.js';
 import { scoreInfo } from './lifecycle.js';
 import { leagueVerdict, practiceVerdict } from './followup.js';
 
@@ -9,30 +9,31 @@ const filters = { term: '', tag: '' };
 function tagsFor(repo) {
   const tags = new Map();
   for (const tag of [...(repo.insight?.tags || []), ...(repo.snapshot?.topics || [])]) {
-    const value = key(tag);
-    if (value && !tags.has(value)) tags.set(value, tag.trim());
+    const label = tr(tag.trim());
+    const value = key(label);
+    if (value && !tags.has(value)) tags.set(value, label);
   }
   return tags;
 }
 function tagButtons(tags) {
   const buttons = [...tags].map(
     ([value, name]) =>
-      `<button type="button" class="bench-tag" data-tag="${esc(value)}" aria-pressed="false" aria-label="${esc(t('Nach Tag filtern', 'Filter by tag') + ' · ' + name)}">${esc(name)}</button>`,
+      `<button type="button" class="bench-tag" data-tag="${esc(value)}" aria-pressed="false" aria-label="${esc('Filter by tag' + ' · ' + name)}">${esc(name)}</button>`,
   );
   if (buttons.length <= 3) return buttons.join('');
   return (
     buttons.slice(0, 3).join('') +
-    `<details class="other-tags"><summary aria-label="${t('Weitere Tags', 'More tags')} · ${buttons.length - 3}">+${buttons.length - 3} Tags</summary><div>${buttons.slice(3).join('')}</div></details>`
+    `<details class="other-tags"><summary aria-label="More tags · ${buttons.length - 3}">+${buttons.length - 3} Tags</summary><div>${buttons.slice(3).join('')}</div></details>`
   );
 }
-function finding(run) {
-  if (!run) return t('Bisher ohne Probe', 'No trial yet');
+export function finding(run) {
+  if (!run) return 'No trial yet';
   if (run.officialOutcome) return leagueVerdict(run.officialOutcome);
   if (run.seasonOutcome) return practiceVerdict(run.seasonOutcome);
   if (run.followupFinding) return run.followupFinding;
   if (run.verdict) return localStatus(run.verdict);
-  if (run.test) return t('Softwaretest', 'Software test') + ' · ' + localStatus(run.test);
-  return t('Prüflauf', 'Trial') + ' · ' + localStatus(run.status);
+  if (run.test) return 'Software test' + ' · ' + localStatus(run.test);
+  return 'Trial' + ' · ' + localStatus(run.status);
 }
 function reportLink(run, text) {
   return `<a href="#probe/${esc(run.id)}">${text}</a>`;
@@ -45,13 +46,10 @@ function row(repo, tags, changeSummary) {
   const score = scoreInfo(insight, source || latest);
   const verdict = finding(latest);
   const context = latest?.officialOutcome || latest?.seasonOutcome ? 'Neon Coil' : latest?.followupProject;
-  const count =
-    history.length + ' ' + (history.length === 1 ? t('Bericht', 'report') : t('Berichte', 'reports'));
-  const scoreHeading = source?.example
-    ? t('Beispielbewertung', 'Example assessment')
-    : t('Persönlicher Score', 'Personal score');
+  const count = history.length + ' ' + (history.length === 1 ? 'report' : 'reports');
+  const scoreHeading = source?.example ? 'Example assessment' : 'Personal score';
   const bibliography = source
-    ? reportLink(source, t('Bewertungsbericht öffnen', 'Open assessment report')) +
+    ? reportLink(source, 'Open assessment report') +
       ' <small class="bench-date">' +
       esc(when(source.created)) +
       '</small>'
@@ -61,34 +59,34 @@ function row(repo, tags, changeSummary) {
   const summary = insight?.summary?.replace(/^[^·\n]{1,90} · (?:Fertig|Läuft|Braucht dich|Blockiert) · /, '');
   return `<article class="bench-row" data-pick="${esc(id)}"><div class="bench-face">
     <div class="bench-tool"><small>${esc(owner)}</small><h2><button class="bench-open" type="button" data-open="info" aria-expanded="false" aria-controls="info-${id}">${esc(name)} <span class="bench-chevron" aria-hidden="true">⌄</span></button></h2>
-    <small data-kind>${esc([insight?.category, snapshot?.language].filter(Boolean).join(' · '))}</small><div class="bench-tags">${tagButtons(tags)}</div></div>
-    <div class="bench-result"><small>${latest?.example ? tr('Beispielprofil') : t('Letzter Befund', 'Latest finding')}${context ? ' · ' + esc(context) : ''}</small>
-    <strong>${esc(verdict)}</strong><span class="bench-delta"><span data-repo="${id}">${esc(changeSummary(repo))}</span>${since ? ` <small>${t('Seit der Probe vom', 'Since the trial on')} ${esc(since)}</small>` : ''}</span></div>
-    <div class="bench-rating"><small>${scoreHeading}</small><button type="button" data-open="score" aria-expanded="false" aria-controls="score-${id}" aria-label="${esc(t('Score erklären für', 'Explain score for') + ' ' + name + ' · ' + score.label)}">${esc(score.label)} <span class="bench-chevron" aria-hidden="true">⌄</span></button><small>${count}</small></div>
+    <small data-kind>${esc([tr(insight?.category), snapshot?.language].filter(Boolean).join(' · '))}</small><div class="bench-tags">${tagButtons(tags)}</div></div>
+    <div class="bench-result"><small>${latest?.example ? 'Example profile' : 'Latest finding'}${context ? ' · ' + esc(context) : ''}</small>
+    <strong>${latest ? `<a class="finding-link" href="#probe/${esc(latest.id)}">${esc(verdict)} <span aria-hidden="true">↗</span></a>` : esc(verdict)}</strong><span class="bench-delta"><span data-repo="${id}">${esc(changeSummary(repo))}</span>${since ? ` <small>Compared with ${esc(since)}</small>` : ''}</span></div>
+    <div class="bench-rating"><small>${scoreHeading}</small><button type="button" data-open="score" aria-expanded="false" aria-controls="score-${id}" aria-label="${esc('Explain score for' + ' ' + name + ' · ' + score.label)}">${esc(score.label)} <span class="bench-chevron" aria-hidden="true">⌄</span></button><small>${count}</small></div>
     </div>
-    <section class="bench-panel" id="info-${id}" hidden><h3>${t('Prüfbeleg', 'Evidence')} · ${esc(name)}</h3>
-    ${latest?.followupQuestion || snapshot?.description ? `<p>${esc(latest?.followupQuestion || snapshot.description)}</p>` : ''}
-    ${latest ? `<p><b>${esc(verdict)}</b> · ${esc(when(latest.created))}</p><p>${reportLink(latest, t('Letzten Prüfbericht lesen', 'Read latest report'))}</p>` : ''}
-    ${summary ? `<p><b>${source?.example ? t('Urteil im Beispielprofil', 'Example profile assessment') : t('Allgemeiner Prüfbericht', 'General assessment')}${source ? ' · ' + esc(when(source.created)) : ''}</b><br>${esc(summary)}</p>` : ''}
-    ${source && source.id !== latest?.id ? `<p>${reportLink(source, t('Bewertungsbericht öffnen', 'Open assessment report'))}</p>` : ''}
-    ${repo.baseline ? `<p class="metadata">${t('GitHub-Vergleich seit der Probe vom', 'GitHub changes since the trial on')} ${esc(when(repo.baseline.created))}</p>` : ''}
-    <p><a href="#repo/${id}">${t('Werkzeugdetails öffnen', 'Open tool details')} →</a></p></section>
+    <section class="bench-panel" id="info-${id}" hidden><h3>Evidence · ${esc(name)}</h3>
+    ${latest?.followupQuestion || snapshot?.description ? `<p>${esc(tr(latest?.followupQuestion) || snapshot.description)}</p>` : ''}
+    ${latest ? `<p><b>${esc(verdict)}</b> · ${esc(when(latest.created))}</p><p>${reportLink(latest, 'Read latest report')}</p>` : ''}
+    ${summary ? `<p><b>${source?.example ? 'Example profile assessment' : 'Recorded assessment'}${source ? ' · ' + esc(when(source.created)) : ''}</b><br>${esc(summary)}</p>` : ''}
+    ${source && source.id !== latest?.id ? `<p>${reportLink(source, 'Open assessment report')}</p>` : ''}
+    ${repo.baseline ? `<p class="metadata">GitHub changes since the trial on ${esc(when(repo.baseline.created))}</p>` : ''}
+    <p><a href="#repo/${id}">Open tool details →</a></p></section>
     <section class="bench-panel" id="score-${id}" hidden><h3>${scoreHeading} · ${esc(name)}</h3>${score.body}
-    <p>${bibliography || `<a href="#repo/${id}">${t('Zum Werkzeug', 'Go to tool')} →</a>`}</p></section></article>`;
+    <p>${bibliography || `<a href="#repo/${id}">Go to tool →</a>`}</p></section></article>`;
 }
 
 export function mountWorkbench(root, list, current, changeSummary) {
   if (!list.length) {
     filters.tag = '';
     filters.term = '';
-    root.innerHTML = `<p>${tr('Deine Sammlung ist noch leer.')}</p>`;
+    root.innerHTML = `<p>Your collection is empty.</p>`;
     return;
   }
   const entries = new Map(list.map((repo) => [repo.id, { repo, tags: tagsFor(repo) }]));
-  root.innerHTML = `<div class="bench-toolbar"><label>${t('Werkzeuge suchen', 'Search tools')}<input type="search" id="filter-tools" value="${esc(filters.term)}" placeholder="${t('Name, Kategorie oder Tag', 'Name, category or tag')}"></label>
-    <label>${t('Nach Tag filtern', 'Filter by tag')}<select id="bench-filter"></select></label>
+  root.innerHTML = `<div class="bench-toolbar"><label>Search tools<input type="search" id="filter-tools" value="${esc(filters.term)}" placeholder="Name or tag"></label>
+    <label>Filter by tag<select id="bench-filter"></select></label>
     <span role="status" id="bench-count"></span></div><div class="bench-rows">${list.map((repo) => row(repo, entries.get(repo.id).tags, changeSummary)).join('')}</div>
-    <div class="bench-empty" hidden><p>${t('Keine passenden Werkzeuge.', 'No matching tools.')}</p><button class="subtle" type="button" data-reset>${t('Filter zurücksetzen', 'Reset filters')}</button></div>`;
+    <div class="bench-empty" hidden><p>No matching tools.</p><button class="subtle" type="button" data-reset>Reset filters</button></div>`;
   const search = root.querySelector('#filter-tools'),
     select = root.querySelector('#bench-filter');
   const rows = [...root.querySelectorAll('[data-pick]')];
@@ -100,7 +98,7 @@ export function mountWorkbench(root, list, current, changeSummary) {
       }
     if (!tags.has(filters.tag)) filters.tag = '';
     select.innerHTML =
-      `<option value="">${t('Alle Tags', 'All tags')}</option>` +
+      `<option value="">All tags</option>` +
       [...tags]
         .sort((a, b) => a[1].localeCompare(b[1], locale))
         .map(([value, name]) => `<option value="${esc(value)}">${esc(name)}</option>`)
@@ -114,7 +112,7 @@ export function mountWorkbench(root, list, current, changeSummary) {
       const { repo, tags } = entries.get(el.dataset.pick);
       const text = [
         repo.url,
-        repo.insight?.category,
+        tr(repo.insight?.category),
         repo.insight?.summary,
         repo.snapshot?.description,
         repo.snapshot?.language,
@@ -128,9 +126,10 @@ export function mountWorkbench(root, list, current, changeSummary) {
         button.setAttribute('aria-pressed', String(button.dataset.tag === filters.tag));
     }
     root.querySelector('#bench-count').textContent =
-      (shown === list.length ? shown : shown + t(' von ', ' of ') + list.length) +
+      (shown === list.length ? shown : shown + ' of ' + list.length) +
       ' ' +
-      (list.length === 1 ? t('Werkzeug', 'tool') : t('Werkzeuge', 'tools'));
+      (list.length === 1 ? 'repository' : 'repositories');
+    root.querySelector('#bench-count').hidden = !filters.term && !filters.tag;
     root.querySelector('.bench-empty').hidden = shown > 0;
   }
   options();
@@ -179,13 +178,12 @@ export function mountWorkbench(root, list, current, changeSummary) {
           const latest = await api('/api/repositories/' + entry.repo.id + '/updates', 'POST', {});
           if (!current()) return;
           el.textContent =
-            changeSummary(latest) +
-            (latest.error && latest.snapshot ? tr(' · Letzter Abruf fehlgeschlagen') : '');
+            changeSummary(latest) + (latest.error && latest.snapshot ? ' · Last refresh failed' : '');
           entry.repo = latest;
           const tags = tagsFor(latest);
           const face = el.closest('.bench-face');
           face.querySelector('[data-kind]').textContent = [
-            latest.insight?.category,
+            tr(latest.insight?.category),
             latest.snapshot?.language,
           ]
             .filter(Boolean)

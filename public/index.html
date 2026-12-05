@@ -1,24 +1,64 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#172a27" />
-    <title>ItIsWorth2Use · Prüflabor</title>
+    <meta name="theme-color" content="#183830" />
+    <title>Workbench · ItIsWorth2Use</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/shell.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <header>
-      <div class="top">
-        <a href="#projekte" class="brand"><span class="mark" aria-hidden="true">⌁</span> ItIsWorth2Use</a>
-        <nav aria-label="Hauptnavigation"></nav>
-        <button id="language" type="button" class="subtle">English</button>
+    <a class="skip-main" href="#main">Skip to content</a>
+    <aside class="app-rail" aria-label="Workspace sidebar">
+      <a href="#repos" class="app-brand"><span class="brand-mark" aria-hidden="true">⌁</span>ItIsWorth2Use</a>
+      <button type="button" class="mobile-menu" aria-expanded="false" aria-controls="app-navigation">
+        Menu
+      </button>
+      <nav id="app-navigation" aria-label="Main navigation"></nav>
+      <span class="local-label">Local workspace</span>
+    </aside>
+    <div class="app-canvas">
+      <div class="app-top">
+        <span>Repository lab</span><span aria-hidden="true">/</span><strong id="route-name">Workbench</strong
+        ><a class="active-run" id="running-link" hidden></a
+        ><button type="button" class="new-trial" aria-controls="intake" aria-expanded="false" hidden>
+          + Try a repository
+        </button>
       </div>
-    </header>
-    <main id="main"><p>Prüflabor wird geöffnet …</p></main>
-    <div id="notice" role="status" aria-live="polite"></div>
-    <footer><span>ItIsWorth2Use</span><span>Lokales Prüflabor</span></footer>
+      <section id="intake" aria-label="Try a GitHub repository">
+        <h1 id="intake-title">Try a repository</h1>
+        <form id="quick-repo">
+          <label for="quick-url">Repository URL or owner/name</label>
+          <div class="entry-line">
+            <div class="url-wrap">
+              <span aria-hidden="true" class="url-icon">↗</span
+              ><input
+                id="quick-url"
+                name="url"
+                required
+                maxlength="250"
+                autocapitalize="none"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="owner/repository"
+              />
+            </div>
+            <button type="submit" value="run" id="quick-run" disabled>
+              Run trial <span aria-hidden="true">→</span>
+            </button>
+            <button type="submit" value="save" class="save-only" disabled>Save only</button>
+          </div>
+          <div id="first-profile" hidden></div>
+          <p id="entry-context" class="entry-context"></p>
+          <p id="entry-match" aria-live="polite" hidden></p>
+          <p id="entry-error" role="alert" hidden></p>
+        </form>
+      </section>
+      <main id="main" tabindex="-1"><p>Opening workspace…</p></main>
+      <div id="notice" role="status" aria-live="polite"></div>
+    </div>
   </body>
 </html>

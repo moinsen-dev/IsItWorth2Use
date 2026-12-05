@@ -1,6 +1,6 @@
 ---
 name: ItIsWorth2Use
-description: Ein ruhiges, zweisprachiges Prüfjournal für GitHub-Projekte.
+description: Englischsprachige Werkbank für praktische GitHub-Proben.
 colors:
   primary: "#172A27"
   secondary: "#53655F"
@@ -21,7 +21,7 @@ spacing: { xs: 4px, sm: 8px, md: 16px, lg: 24px, xl: 40px }
 
 Prüflabor mit dunkler Seitenleiste auf dem Desktop und kompakter Navigation auf dem Smartphone, cremefarbenen Arbeitsflächen und rostfarbenen Aktionen.
 Große Serifentitel, gut lesbare Formulare und Monospace für Prüfbefehle, Laufzeiten und Commit.
-Die Startseite gruppiert offene Fragen und Werkzeugfunde um eigene Projekte. Die Sammlung zeigt Werkzeuge in vergleichbaren Zeilen mit letztem Befund und GitHub-Änderung. Die Zeilenfläche öffnet den Beleg. Tags bedienen den Filter und der Score öffnet seine Berechnung oder den dokumentierten Grund für fehlende Werte. Das Prüfprofil ist über die Navigation erreichbar.
+Die Startseite zeigt zuerst das URL-Feld mit Run trial und Save only. Auf Unterseiten öffnet der kompakte Einstieg die Eingabe bei Bedarf. Der Verlauf führt über den letzten Befund zum Bericht. Projects beginnt mit der durchsuchbaren Projektliste. Die Sammlung zeigt Werkzeuge in vergleichbaren Zeilen mit letztem Befund und GitHub-Änderung. Die Zeilenfläche öffnet den Beleg. Tags bedienen den Filter und der Score öffnet seine Berechnung oder den dokumentierten Grund für fehlende Werte. Das Prüfprofil liegt unter Settings.
 Status und Testergebnis sind ausgeschrieben. Tastaturfokus bleibt sichtbar, lange Protokolle lassen sich aufklappen.
 
 Die Dateivorschau gruppiert durchsuchbare Pfade nach Prüfverzeichnis. Die Bestätigung nennt den Umfang auch bei gefilterter Liste. Im Archiv stehen der persönliche Grund und der ursprüngliche Prüfbericht zusammen.

@@ -14,6 +14,6 @@ export async function api(path, method = 'GET', data) {
     body: data ? JSON.stringify(data) : undefined,
   });
   const result = await r.json();
-  if (!r.ok) throw new Error(tr(result.error) || tr('Anfrage fehlgeschlagen.'));
+  if (!r.ok) throw new Error(tr(result.error) || 'Request failed.');
   return result;
 }

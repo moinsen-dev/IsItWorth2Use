@@ -14,7 +14,7 @@ async function github(path) {
       throw Object.assign(new Error('Repository oder Vergleichsstand ist auf GitHub nicht erreichbar.'), {
         status: response.status,
       });
-    throw new Error('GitHub antwortete mit HTTP ' + response.status + '.');
+    throw new Error('GitHub returned HTTP ' + response.status + '.');
   }
   return { data: await response.json(), more: /rel="next"/.test(response.headers.get('link') || '') };
 }

@@ -1,0 +1,249 @@
+import { repoUrl } from './repository-url.js';
+import { api, esc, when } from './common.js';
+import { localStatus, tr } from './language.js';
+import { finding } from './workbench.js';
+
+const paths = {
+  repos: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M10 9v11"/>',
+  trials: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+  projekte: '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  archiv: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9M10 13h4"/>',
+  speicher:
+    '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7h1m-1 9h1"/>',
+  profil:
+    '<path d="M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11"/><circle cx="11" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
+};
+const sections = [
+  [
+    'Workspace',
+    [
+      ['repos', 'Workbench'],
+      ['trials', 'Trial history'],
+      ['projekte', 'Projects'],
+    ],
+  ],
+  [
+    'Manage',
+    [
+      ['archiv', 'Archive'],
+      ['speicher', 'Storage'],
+      ['profil', 'Settings'],
+    ],
+  ],
+];
+const names = new Map(sections.flatMap(([, items]) => items.map(([route, name]) => [route, name])));
+const active = (run) => ['checkout', 'test', 'auswertung'].includes(run.status);
+const nav = document.getElementById('app-navigation'),
+  menu = document.querySelector('.mobile-menu');
+const intake = document.getElementById('intake'),
+  form = document.getElementById('quick-repo');
+const firstProfile = document.getElementById('first-profile'),
+  input = document.getElementById('quick-url');
+const error = document.getElementById('entry-error'),
+  context = document.getElementById('entry-context');
+let space,
+  profile,
+  project,
+  previousRoute,
+  busy = false;
+const newTrial = document.querySelector('.new-trial');
+newTrial.onclick = () => {
+  intake.hidden = !intake.hidden;
+  newTrial.setAttribute('aria-expanded', String(!intake.hidden));
+  if (!intake.hidden) input.focus();
+};
+
+nav.innerHTML = sections
+  .map(
+    ([title, items]) =>
+      `<div class="rail-section"><span class="rail-group">${title}</span>${items.map(([route, name]) => `<a href="#${route}"><span class="rail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[route]}</svg></span><span>${name}</span><small aria-hidden="true" data-count="${route}"></small></a>`).join('')}</div>`,
+  )
+  .join('');
+function closeMenu() {
+  menu.setAttribute('aria-expanded', 'false');
+  nav.classList.remove('open');
+}
+menu.onclick = () => menu.setAttribute('aria-expanded', String(nav.classList.toggle('open')));
+nav.addEventListener('click', (event) => {
+  if (event.target.closest('a')) closeMenu();
+});
+menu.closest('aside').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && nav.classList.contains('open')) {
+    closeMenu();
+    menu.focus();
+  }
+});
+document.querySelector('.skip-main').onclick = (event) => {
+  event.preventDefault();
+  document.getElementById('main').focus();
+};
+
+export function trialList(space) {
+  return space.repositories
+    .flatMap((repo) => repo.history.map((run, i) => ({ repo, run, number: repo.history.length - i })))
+    .sort((a, b) => b.run.created.localeCompare(a.run.created));
+}
+export function updateShell(route, section, workspace, settings, system, id) {
+  space = workspace;
+  profile = settings;
+  project = route === 'projekt' ? space.projects.find((p) => p.id === id) : null;
+  const home = route === 'repos' || route === 'labor';
+  const locationKey = route + '/' + (id || '');
+  if (previousRoute !== locationKey) {
+    intake.hidden = !home;
+    newTrial.setAttribute('aria-expanded', String(home));
+    previousRoute = locationKey;
+  }
+  intake.classList.toggle('compact', !home);
+  newTrial.hidden = home;
+  for (const button of form.querySelectorAll('button')) button.disabled = busy;
+  showPreviousDecision();
+  menu.textContent = ['archiv', 'speicher', 'profil'].includes(section)
+    ? 'More · ' + names.get(section)
+    : 'More';
+  const title = names.get(section) || 'Workbench';
+  const page =
+    {
+      repo: 'Repository',
+      probe: 'Trial report',
+      beispiel: 'Example report',
+      projekt: 'Project',
+      verwerfen: 'Discard repository',
+      aufraeumen: 'File preview',
+      pruefdateien: 'Trial files',
+    }[route] || title;
+  document.getElementById('route-name').textContent = page;
+  document.title = page + ' · ItIsWorth2Use';
+  const counts = {
+    repos: space.repositories.filter((r) => !r.archived).length,
+    trials: space.repositories.reduce((n, r) => n + r.history.length, 0),
+    projekte: space.projects.length,
+    archiv: space.repositories.filter((r) => r.archived).length,
+  };
+  for (const link of nav.querySelectorAll('a')) {
+    const target = link.hash.slice(1);
+    if (target === section) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+    link.querySelector('small').textContent = counts[target] ?? '';
+  }
+  const running = space.repositories.flatMap((r) => r.history).find(active);
+  const live = document.getElementById('running-link');
+  live.hidden = !running;
+  if (running) {
+    live.href = '#probe/' + running.id;
+    live.textContent = 'View active trial →';
+  }
+  if (!profile && firstProfile.hidden) {
+    const providers = Object.entries(system.providers);
+    const chosen = providers.find(([, p]) => p.installed)?.[0] || 'codex';
+    firstProfile.innerHTML = `<label>Trial focus<input name="interests" maxlength="2000" value="Practical use, setup effort and project fit"></label><label>Assessment provider<select name="provider">${providers.map(([id, p]) => `<option value="${esc(id)}" ${id === chosen ? 'selected' : ''}>${esc(p.label)}${p.installed ? '' : ' · CLI unavailable'}</option>`).join('')}</select></label>`;
+  }
+  firstProfile.hidden = !!profile;
+  context.textContent =
+    (project ? 'For ' + project.name + ' · ' : '') +
+    (profile
+      ? 'Assessment with ' +
+        (system.providers[profile.provider]?.label || profile.provider) +
+        ' · Saves the repository and its report.'
+      : 'Your first trial saves these preferences. Save only adds the repository to your library.');
+}
+function showPreviousDecision() {
+  const match = document.getElementById('entry-match');
+  let known;
+  try {
+    const url = repoUrl(input.value).toLowerCase();
+    known = space?.repositories.find((r) => r.url.toLowerCase() === url);
+  } catch {
+    /* A partial URL is normal while typing. */
+  }
+  match.hidden = !known?.archived;
+  match.innerHTML = known?.archived
+    ? `<strong>Previously discarded</strong> · ${esc(known.archived.reason)} <a href="#repo/${esc(known.id)}">View decision →</a>`
+    : '';
+}
+export function bindIntake(say) {
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    if (busy || !space) return;
+    const saveOnly = event.submitter?.value === 'save';
+    error.hidden = true;
+    try {
+      const url = repoUrl(input.value);
+      const known = space.repositories.find((r) => r.url.toLowerCase() === url.toLowerCase());
+      if (!saveOnly && !profile && !form.elements.interests?.value.trim()) {
+        form.elements.interests.focus();
+        throw new Error('Enter a trial focus so the assessment can address your interests.');
+      }
+      busy = true;
+      for (const b of form.querySelectorAll('button')) b.disabled = true;
+      form.setAttribute('aria-busy', 'true');
+      const current = known?.history.find(active);
+      if (saveOnly) {
+        const repo = await api('/api/repositories', 'POST', { url, projectId: project?.id });
+        say(
+          repo.archived
+            ? 'Previously archived. Your decision is available below.'
+            : known
+              ? 'Repository already in your library.'
+              : 'Repository saved to your library.',
+        );
+        location.hash = 'repo/' + repo.id;
+      } else if (current) {
+        location.hash = 'probe/' + current.id;
+      } else {
+        const initialProfile = profile
+          ? undefined
+          : { interests: form.elements.interests.value.trim(), provider: form.elements.provider.value };
+        const run = await api('/api/runs', 'POST', {
+          url,
+          initialProfile,
+          decisionId: known?.archived?.id,
+          projectIds: project ? [project.id] : [],
+        });
+        location.hash = 'probe/' + run.id;
+      }
+      input.value = '';
+      showPreviousDecision();
+    } catch (e) {
+      error.textContent = e.message;
+      error.hidden = false;
+    } finally {
+      busy = false;
+      form.removeAttribute('aria-busy');
+      for (const b of form.querySelectorAll('button')) b.disabled = false;
+    }
+  };
+  input.oninput = () => {
+    error.hidden = true;
+    showPreviousDecision();
+  };
+}
+export function historyView(main, space) {
+  const entries = trialList(space);
+  const normalize = (value) => value.toLocaleLowerCase('en').replace(/[-_]+/g, ' ');
+  const row = ({ repo, run, number }) => {
+    const projects = [...new Set([run.followupProject, ...(run.assessedProjects || [])].filter(Boolean))];
+    const project = projects.slice(0, 2).join(', ');
+    const type = run.example ? 'Example' : run.parentId ? 'Follow-up' : 'Trial';
+    const question = tr(run.followupQuestion);
+    const repository = repo.url.slice('https://github.com/'.length);
+    const search = [repository, finding(run), ...projects, question, type, localStatus(run.status)]
+      .filter(Boolean)
+      .join(' ');
+    return `<a href="#probe/${esc(run.id)}" data-search="${esc(normalize(search))}"><div><small>${esc(repository)} · ${type} #${number}${project ? ' · ' + esc(project) : ''}${repo.archived ? ' · Archived' : ''}</small>
+      <strong>${esc(finding(run))}</strong>${question ? `<span>${esc(question)}</span>` : ''}</div>
+      <div><small>${esc(when(run.created))}</small><span>${esc(localStatus(run.status))} →</span></div></a>`;
+  };
+  main.innerHTML = `<h1>Trial history</h1><p class="lede">Reports from your library and archive, newest first.</p>${entries.length ? `<label class="history-filter">Find a report<input type="search" placeholder="Repository, project or finding"></label><div class="history-list">${entries.map(row).join('')}</div><p id="no-reports" hidden>No matching reports.</p>` : '<p>Your first trial report will appear here.</p>'}`;
+  const filter = main.querySelector('input');
+  if (filter)
+    filter.oninput = () => {
+      const terms = normalize(filter.value.trim()).split(/\s+/);
+      let shown = 0;
+      for (const link of main.querySelectorAll('.history-list a')) {
+        link.hidden = !terms.every((term) => link.dataset.search.includes(term));
+        if (!link.hidden) shown++;
+      }
+      main.querySelector('#no-reports').hidden = shown > 0;
+    };
+}

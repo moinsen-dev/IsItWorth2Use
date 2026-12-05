@@ -148,7 +148,7 @@ test('Ein gespeicherter Saisonfolgebericht startet die offizielle Folgefrage mit
     projectName: 'neon_coil',
     question: officialQuestions.en,
   });
-  assert.equal(followupPlan(earlier).question, officialQuestions.de);
+  assert.equal(followupPlan(earlier).question, officialQuestions.en);
   for (const patch of [
     { status: 'test' },
     { example: true },

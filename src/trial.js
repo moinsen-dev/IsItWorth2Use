@@ -15,7 +15,7 @@ export function recipe(files, docs) {
     files.has('requirements.txt')
   ) {
     return {
-      title: 'Python-Tests',
+      title: 'Python tests',
       command: ['python', '-m', 'pytest', '-q', '--disable-warnings', '--maxfail=8'],
       image: 'itisworth2use-runner:1',
     };
@@ -26,21 +26,21 @@ export function recipe(files, docs) {
       manifest = JSON.parse(docs['package.json']);
     } catch {}
     if (manifest?.scripts?.test)
-      return { title: 'Testskript des Projekts', command: ['npm', 'test'], image: 'itisworth2use-runner:1' };
+      return { title: 'Project test script', command: ['npm', 'test'], image: 'itisworth2use-runner:1' };
     if ([...files.keys()].some((p) => /(?:^test\/.*|\.(test|spec))\.[cm]?js$/.test(p))) {
-      return { title: 'Node-Tests', command: ['node', '--test'], image: 'itisworth2use-runner:1' };
+      return { title: 'Node tests', command: ['node', '--test'], image: 'itisworth2use-runner:1' };
     }
   }
   if (files.has('go.mod')) {
     return {
-      title: 'Go-Tests ohne Netz',
+      title: 'Offline Go tests',
       command: ['go', 'test', './...'],
       image: goImage(docs),
     };
   }
   if (files.has('Cargo.toml'))
     return {
-      title: 'Rust-Tests ohne Netz',
+      title: 'Offline Rust tests',
       command: ['cargo', 'test', '--offline'],
       image: 'rust:1-bookworm',
     };
@@ -64,7 +64,7 @@ export function documentedDemo(files, docs) {
     const [, program, path] = match;
     if (path.split('/').includes('..') || !files.has(path)) continue;
     return {
-      title: 'Dokumentierte Demo · ' + path,
+      title: 'Documented demo · ' + path,
       command: [program, path],
       image: 'itisworth2use-runner:1',
     };
@@ -75,7 +75,7 @@ export function documentedDemo(files, docs) {
       const script = npm[1];
       if (JSON.parse(docs['package.json']).scripts?.[script])
         return {
-          title: 'Dokumentierte Demo · npm run ' + script,
+          title: 'Documented demo · npm run ' + script,
           command: ['npm', 'run', script],
           image: 'itisworth2use-runner:1',
         };
@@ -84,7 +84,7 @@ export function documentedDemo(files, docs) {
   const go = /^\s*(?:\$ )?go run \.\/((?:examples?|demos?|samples?)\/[A-Za-z0-9_/-]+)\s*$/m.exec(readme);
   if (go && files.has('go.mod') && files.has(go[1] + '/main.go')) {
     const image = goImage(docs);
-    return { title: 'Dokumentierte Demo · ' + go[1], command: ['go', 'run', './' + go[1]], image };
+    return { title: 'Documented demo · ' + go[1], command: ['go', 'run', './' + go[1]], image };
   }
   const rust = /^\s*(?:\$ )?cargo run --example ([A-Za-z0-9_-]+)\s*$/m.exec(readme);
   if (
@@ -93,7 +93,7 @@ export function documentedDemo(files, docs) {
     (files.has('examples/' + rust[1] + '.rs') || files.has('examples/' + rust[1] + '/main.rs'))
   )
     return {
-      title: 'Dokumentierte Demo · ' + rust[1],
+      title: 'Documented demo · ' + rust[1],
       command: ['cargo', 'run', '--offline', '--example', rust[1]],
       image: 'rust:1-bookworm',
     };
@@ -109,13 +109,13 @@ export function requestedTrial(files, question) {
     const python = path.endsWith('.py');
     if (/(^|\/)(?:test_|tests?\/)|(?:[._](?:test|spec))\./.test(path))
       return {
-        title: 'Gezielter Test · ' + path,
+        title: 'Targeted test · ' + path,
         command: python ? ['python', '-m', 'pytest', '-q', '--', path] : ['node', '--test', path],
         image: 'itisworth2use-runner:1',
       };
     if (/^(?:examples?|demos?|samples?)\//.test(path))
       return {
-        title: 'Gezielte Funktionsprobe · ' + path,
+        title: 'Targeted functional trial · ' + path,
         command: [python ? 'python' : 'node', path],
         image: 'itisworth2use-runner:1',
       };
@@ -142,7 +142,7 @@ export async function tryRepository(source, id, revisit, url, releaseTag, questi
         state: 'ungeprüft',
         scope: plan.title,
         command: plan.command.join(' '),
-        log: 'Abhängigkeiten konnten nicht vorbereitet werden. ' + dependencyError,
+        log: 'Could not prepare dependencies. ' + dependencyError,
       };
     const prepared = needsBundle(plan) ? bundle : null;
     return runTrial(prepared?.path || source.archive, runId, plan, prepared);
@@ -158,7 +158,7 @@ async function runSuite(source, id, revisit, nakama, trial, execute) {
   if (!trial)
     return {
       state: 'ungeprüft',
-      scope: 'Für diesen Projektaufbau ist kein ausführbares Testverfahren hinterlegt.',
+      scope: 'No runnable test recipe is available for this project layout.',
     };
   // These upstream packages run without the separate server/database integration environment.
   const packages = ['console/acl', 'internal/cronexpr', 'internal/skiplist', 'iap', 'social'];
@@ -167,7 +167,7 @@ async function runSuite(source, id, revisit, nakama, trial, execute) {
     trial.command[0] === 'go' &&
     packages.every((dir) => [...source.files.keys()].some((path) => path.startsWith(dir + '/')))
   ) {
-    trial.title = 'Nakama-Checkout · fünf Go-Pakete ohne Datenbank (Auswahl)';
+    trial.title = 'Nakama checkout · five selected Go packages without a database';
     trial.command = ['go', 'test', '-vet=off', ...packages.map((dir) => './' + dir)];
   }
   const result = await execute(trial, id);
@@ -177,9 +177,9 @@ async function runSuite(source, id, revisit, nakama, trial, execute) {
   ) {
     const script = await readFile(new URL('../runner/mimvox-import.py', import.meta.url), 'utf8');
     result.scenario = await runTrial(source.archive, id + '-text', {
-      title: 'Deutsche Hörbuchvorlage importieren',
+      title: 'Import a German audiobook draft',
       command: ['python', '-c', script],
-      display: 'MimVox-Textimport mit einer deutschen Acht-Wort-Probe',
+      display: 'MimVox text import with an eight-word German sample',
       image: trial.image,
     });
   }
@@ -187,7 +187,7 @@ async function runSuite(source, id, revisit, nakama, trial, execute) {
     const cases = previousFailures(revisit.previousLog, source.files);
     if (cases.length) {
       result.repeated = await runTrial(source.archive, id + '-repeat', {
-        title: 'Erneuter Lauf früher fehlgeschlagener Testfälle',
+        title: 'Rerun previously failing test cases',
         image: trial.image,
         command: ['python', '-m', 'pytest', '-v', '--disable-warnings', '--', ...cases],
       });
@@ -208,7 +208,7 @@ export async function runTrial(archive, id, trial, bundle) {
     return {
       ...base,
       state: 'ungeprüft',
-      log: 'Docker oder Prüfumgebung fehlt. ' + image.stderr.slice(-500),
+      log: 'Docker or the trial environment is unavailable. ' + image.stderr.slice(-500),
     };
   // Only the archive crosses into the container. A remote Docker context needs no host mounts.
   const setup = bundle

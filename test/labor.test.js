@@ -78,7 +78,7 @@ test('Nur öffentliche npm-Tarballs mit eingetragener SHA512-Prüfsumme', () => 
     assert.throws(() => planPackages(lock(url)));
 });
 
-test('Echter MCP-Client entdeckt die fünf Werkzeuge und ruft sie mit Revision 2026-07-28 auf', async () => {
+test('Echter MCP-Client entdeckt die neun Werkzeuge und ruft sie mit Revision 2026-07-28 auf', async () => {
   const requests = [];
   const backend = createServer(async (req, res) => {
     let body = '';
@@ -101,7 +101,7 @@ test('Echter MCP-Client entdeckt die fünf Werkzeuge und ruft sie mit Revision 2
       }),
     );
     assert.equal(client.getNegotiatedProtocolVersion(), '2026-07-28');
-    assert.equal((await client.listTools()).tools.length, 5);
+    assert.equal((await client.listTools()).tools.length, 9);
     const id = '00000000-0000-4000-8000-000000000001';
     for (const [name, args] of [
       ['get_profile', {}],
@@ -109,6 +109,10 @@ test('Echter MCP-Client entdeckt die fünf Werkzeuge und ruft sie mit Revision 2
       ['list_evaluations', {}],
       ['start_evaluation', { url: 'https://github.com/a/b' }],
       ['get_evaluation', { id }],
+      ['get_workspace', {}],
+      ['save_repository', { url: 'https://github.com/a/b' }],
+      ['get_repository_updates', { id }],
+      ['add_project_question', { projectId: id, text: 'Wie klingt das?' }],
     ]) {
       const result = await client.callTool({ name, arguments: args });
       assert.equal(result.isError, false);
@@ -116,7 +120,17 @@ test('Echter MCP-Client entdeckt die fünf Werkzeuge und ruft sie mit Revision 2
     }
     assert.deepEqual(
       requests.map((r) => r[1]),
-      ['/api/profile', '/api/profile', '/api/runs', '/api/runs', '/api/runs/' + id],
+      [
+        '/api/profile',
+        '/api/profile',
+        '/api/runs',
+        '/api/runs',
+        '/api/runs/' + id,
+        '/api/workspace',
+        '/api/repositories',
+        '/api/repositories/' + id + '/updates',
+        '/api/projects/' + id + '/questions',
+      ],
     );
     assert.deepEqual(JSON.parse(requests[3][2]), { url: 'https://github.com/a/b' });
   } finally {

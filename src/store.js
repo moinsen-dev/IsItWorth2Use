@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { atomic, createLibrary } from './library.js';
 import { profileSchema } from './profile.js';
 
 export function repoUrl(raw) {
@@ -21,6 +22,7 @@ export function openStore(home) {
     CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created TEXT NOT NULL, owner INTEGER, data TEXT NOT NULL);
     CREATE UNIQUE INDEX IF NOT EXISTS one_active_run ON runs((1)) WHERE owner IS NOT NULL;`);
+  const library = createLibrary(db, repoUrl);
   for (const row of db.prepare('SELECT * FROM runs WHERE owner IS NOT NULL').all()) {
     try {
       process.kill(row.owner, 0);
@@ -41,22 +43,36 @@ export function openStore(home) {
     return job;
   }
   function profile() {
-    return JSON.parse(db.prepare('SELECT body FROM settings WHERE id=1').get()?.body ?? 'null');
+    const saved = JSON.parse(db.prepare('SELECT body FROM settings WHERE id=1').get()?.body ?? 'null');
+    return saved && { ...saved, projects: library.activeProjects() };
   }
   return {
+    library,
     profile,
     save,
     setProfile(value) {
       const valid = profileSchema.parse(value);
       if (new Set(valid.projects.map((p) => p.name.toLowerCase())).size !== valid.projects.length)
         throw new Error('Jeder Projektname muss eindeutig sein.');
-      db.prepare('INSERT OR REPLACE INTO settings VALUES (1, ?)').run(JSON.stringify(valid));
-      return valid;
+      const ids = valid.projects.map((p) => p.id).filter(Boolean);
+      if (new Set(ids).size !== ids.length) throw new Error('Projekt doppelt angegeben.');
+      return atomic(db, () => {
+        library.replaceProjects(valid.projects);
+        db.prepare('INSERT OR REPLACE INTO settings VALUES (1, ?)').run(
+          JSON.stringify({ interests: valid.interests, provider: valid.provider }),
+        );
+        return profile();
+      });
     },
     start(raw) {
       const url = repoUrl(raw),
         snapshot = profile();
       if (!snapshot) throw new Error('Bitte speichere zuerst dein Interessenprofil.');
+      const questions = library.projectQuestions();
+      snapshot.projects = snapshot.projects.map((p) => ({
+        ...p,
+        questions: questions.filter((q) => q.projectId === p.id && q.answer === null).map((q) => q.text),
+      }));
       const job = {
         id: randomUUID(),
         url,
@@ -65,12 +81,16 @@ export function openStore(home) {
         profile: snapshot,
       };
       try {
-        db.prepare('INSERT INTO runs VALUES (?, ?, ?, ?)').run(
-          job.id,
-          job.created,
-          process.pid,
-          JSON.stringify(job),
-        );
+        atomic(db, () => {
+          const repo = library.ensureRepository(url);
+          db.prepare('INSERT INTO runs(id,created,owner,data,repo_id) VALUES (?,?,?,?,?)').run(
+            job.id,
+            job.created,
+            process.pid,
+            JSON.stringify(job),
+            repo.id,
+          );
+        });
       } catch (e) {
         if (e.errcode === 2067) throw Object.assign(new Error('Eine Probe läuft bereits.'), { status: 409 });
         throw e;
@@ -78,7 +98,8 @@ export function openStore(home) {
       return job;
     },
     get(id) {
-      return JSON.parse(db.prepare('SELECT data FROM runs WHERE id=?').get(id)?.data ?? 'null');
+      const row = db.prepare('SELECT data,repo_id FROM runs WHERE id=?').get(id);
+      return row ? { ...JSON.parse(row.data), repositoryId: row.repo_id } : null;
     },
     list() {
       return db

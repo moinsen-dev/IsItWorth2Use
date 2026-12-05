@@ -2,6 +2,15 @@
 
 ## Übergabe
 
+5. Dezember 2026 · Die Startseite **Meine Projekte** stellt offene Fragen voran. **Gespeicherte Repos** führt Funde, frühere Proben, Projektzuordnungen und Änderungen seit dem letzten ausgeführten Test zusammen.
+
+1. **Umgesetzt** — Projekte und Fragen lassen sich vor dem Prüfprofil anlegen, mit GitHub-Funden verknüpfen, beantworten und wieder öffnen. Bei einer eigenen Probe erhält die gewählte CLI die offenen Fragen im Profilschnappschuss.
+2. **Geprüft** — Ein Altdatenbestand mit Profil und Prüflauf wurde migriert und erneut geöffnet. Doppelte URLs bleiben ein Repository. Der Verlauf behält alte Ergebnisse und Profile, auch nach Umbenennen eines Projekts. Das Beispielprofil wird als solches gekennzeichnet.
+3. **Geprüft** — Automatisierte Vergleiche decken neue Releases und Commits, Vorabversionen, auseinanderlaufende Historien, fehlende Vergleichscommits und Abruffehler ab. Bei MimVox meldete GitHub am 5. Dezember 2026 denselben Commit wie in der gespeicherten Beispielprobe und keine spätere Veröffentlichung. Chromium prüfte Projekteinstieg, Zuordnung, Frage beantworten und wieder öffnen, Ergebnisverlauf, Neuigkeiten und mobile Breite. Der reale Vergleich des älteren Tags v0.9.1 fand fünf neuere Commits und den Release v0.9.2. Zwölf automatische Tests sowie die Browserabnahme sind grün. Ein echter MCP-Client las den Live-Vergleich mit der Revision 2026-07-28. MCP stellt neun Werkzeuge bereit.
+4. **Offen** — Udis persönliche Projektauswahl und Fragen. GitHub wird beim Öffnen oder manuell abgerufen. Ein dauerhafter Hintergrunddienst, automatische Wiederholungsprüfungen und Benachrichtigungen sind kein Teil dieses Ausbaus.
+
+## Erste Laborversion
+
 5. Dezember 2026 · Lokales Prüflabor mit deutscher Weboberfläche, Node-Backend, SQLite und stdio-MCP. Fachliches Ziel ist, einen GitHub-Fund an den eigenen Interessen und Projekten zu messen. Profil und Projektliste konfiguriert der Nutzer im Browser oder per MCP.
 
 1. **Umgesetzt und geprüft** — Eingabe, CLI-Auswahl, getrennte Checkouts und gespeicherter Berichtsverlauf. Der Erststart auf Port 4382 hat ein leeres Profil. Die separate Browser-Abnahme nutzte ein fiktives Projekt.

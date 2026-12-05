@@ -14,7 +14,17 @@ npm start
 
 [Prüflabor öffnen](http://127.0.0.1:4382) · [Beispielbericht MimVox](http://127.0.0.1:4382/#beispiel)
 
-Beim ersten Aufruf speicherst du dein Prüfprofil. Für jedes Vergleichsprojekt lassen sich Name und gesuchter Nutzen eintragen. Im Labor setzt du den GitHub-Link ein. Die Seite zeigt den Fortschritt und frühere Berichte. Ein Lauf behält seinen Profilschnappschuss, auch wenn du deine Interessen später änderst.
+## Projekte und offene Fragen
+
+Die Startseite zeigt Projekte und ihre offenen Fragen. Du kannst direkt mit einem Projektnamen und einer Frage beginnen. Ein GitHub-Fund lässt sich mehreren Projekten oder einzelnen Fragen zuordnen. Antworten bleiben im Projekt erhalten und lassen sich wieder öffnen. Frühere KI-Vorschläge werden beim passenden Projekt mit ihrem Prüfbericht verlinkt.
+
+## Gespeicherte Repos
+
+Die Sammlung nimmt auch Funde ohne Test und ohne Prüfprofil auf. Eine eigene Probe benötigt ein Profil. Die KI erhält dessen Interessen, Projekte und zum Startzeitpunkt offene Fragen. Die Repository-Ansicht bewahrt alle Versuche mit ihrem ursprünglichen Profil, zeigt die letzte KI-Einschätzung und ermöglicht eine erneute Probe. Der mitgelieferte MimVox-Bericht lässt sich ausdrücklich als Beispielprobe übernehmen.
+
+Für sichtbare Sammlungseinträge und beim Öffnen eines Repositories fragt das Backend den öffentlichen GitHub-Stand ab. Ein erfolgreicher Abruf gilt 15 Minuten, die Schaltfläche „GitHub-Stand aktualisieren“ prüft sofort. Als Vergleichsbasis dient der Commit der jüngsten abgeschlossenen Probe mit einem tatsächlich ausgeführten Software- oder Funktionstest. Eine fehlgeschlagene Einrichtung verschiebt diese Basis nicht. Die Ansicht zeigt die Commit-Differenz zum aktuellen Standardzweig und separat die seit dem Abschluss veröffentlichten Releases einschließlich Vorabversionen. GitHub-Links führen zum jeweiligen Beleg. Für die Anzeige sind die jüngsten zehn Commits und höchstens zehn Release-Auszüge vorgesehen. Der Abruf berücksichtigt bis zu 90 Releases und kennzeichnet eine unvollständige Liste. Bei einem Abruffehler bleibt der letzte erfolgreiche Stand mit Datum sichtbar. [GitHub-Vergleiche](https://docs.github.com/en/rest/commits/commits#compare-two-commits) · [GitHub-Releases](https://docs.github.com/en/rest/releases/releases#list-releases)
+
+Bestehende Profildaten und Prüfläufe werden beim ersten Start der neuen Version in der lokalen SQLite-Datenbank den Projekten und Repositories zugeordnet. Die archivierten Prüfberichte behalten ihre ursprünglichen Inhalte.
 
 ## Prüfbereich und Ausführung
 
@@ -34,7 +44,7 @@ Der Runner wählt bei gemischten Projekten ein Testverfahren. Desktop-Oberfläch
 
 ## MCP für KI-Clients
 
-Der gebündelte stdio-Server nutzt das offizielle TypeScript-SDK v2 und unterstützt die [MCP-Revision 2026-07-28](https://modelcontextprotocol.io/specification/versioning). Während das Prüflabor läuft, verbindet der MCP-Client sich über folgenden Prozesseintrag. Der absolute Skriptpfad für diesen Rechner steht auch unter „Profil & Einstellungen“.
+Der gebündelte stdio-Server nutzt das offizielle TypeScript-SDK v2 und unterstützt die [MCP-Revision 2026-07-28](https://modelcontextprotocol.io/specification/versioning). Während das Prüflabor läuft, verbindet der MCP-Client sich über folgenden Prozesseintrag. Der absolute Skriptpfad für diesen Rechner steht auch unter „Prüfprofil“.
 
 ```json
 {
@@ -49,12 +59,16 @@ Der gebündelte stdio-Server nutzt das offizielle TypeScript-SDK v2 und unterst�
 
 | Werkzeug | Funktion |
 | --- | --- |
+| get_workspace | Projekte, Fragen, Repo-Zuordnungen und gespeicherten Stand lesen |
+| save_repository | GitHub-Fund merken und optional einem Projekt oder einer Frage zuordnen |
+| get_repository_updates | GitHub-Stand mit der letzten ausgeführten Probe vergleichen |
+| add_project_question | Offene Frage zu einem bestehenden Projekt ergänzen |
 | get_profile | Hinterlegte Interessen, Projekte und Anbieter lesen |
 | set_profile | Interessen, Projekte und Anbieter für die nächste Probe setzen |
 | start_evaluation | GitHub-Link übergeben, Lauf-ID sofort erhalten |
 | list_evaluations | Vorhandene Proben und ihren Status lesen |
 | get_evaluation | Mit der Lauf-ID den Fortschritt oder den abgeschlossenen Bericht abrufen |
 
-`npm test` prüft unter anderem die Profilspeicherung, konkurrierende Starts und den Aufruf aller fünf Werkzeuge mit einem auf die aktuelle Revision festgelegten MCP-Client.
+`npm test` prüft unter anderem die Profilspeicherung, konkurrierende Starts und den Aufruf aller neun Werkzeuge mit einem auf die aktuelle Revision festgelegten MCP-Client.
 
 Mit `npm run test:ui` prüft ein echter Chromium-Browser das Speichern des Profils, die Linkeingabe und den Beispielbericht in einem temporären Labor. Der Test verwendet installiertes Google Chrome. `CHROME_PATH` kann auf ein anderes Chromium-Programm verweisen.

@@ -35,25 +35,84 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
+  // The UI test exercises a published change deterministically. The backend tests cover GitHub paging and ancestry.
+  await page.route('**/api/repositories/*/updates', async (route) => {
+    const url = new URL(route.request().url());
+    url.pathname = url.pathname.replace(/\/updates$/, '');
+    const repo = await (await page.request.get(url.href)).json();
+    if (repo.baseline)
+      repo.snapshot = {
+        baselineId: repo.baseline.id,
+        checkedAt: new Date().toISOString(),
+        description: 'Sprachwerkzeug',
+        branch: 'master',
+        comparison: {
+          status: 'ahead',
+          ahead: 1,
+          behind: 0,
+          url: repo.url,
+          commits: [{ title: 'Zeitmessung berichtigt', url: repo.url }],
+        },
+        releaseCount: 1,
+        releases: [
+          {
+            title: 'Export aktualisiert',
+            tag: 'vTest',
+            published: '2026-12-06',
+            notes: 'Zeitkorrektur beim Export',
+            url: repo.url,
+          },
+        ],
+        releasesPartial: false,
+      };
+    await route.fulfill({ json: repo });
+  });
   await page.goto('http://127.0.0.1:' + port);
-  await page.getByLabel('Deine Interessen').fill('Sprachwerkzeuge');
-  await page.getByRole('button', { name: '+ Projekt hinzufügen' }).click();
+  await page.getByRole('heading', { name: 'Meine Projekte', exact: true }).waitFor();
   await page.getByLabel('Projektname').fill('Hörprobe');
-  await page.getByLabel('Wofür suchst du Werkzeuge?').fill('Vergleich lokaler Sprecherstimmen');
+  await page.getByLabel('Erste offene Frage').fill('Wie klingt Deutsch?');
+  await page.getByRole('button', { name: 'Projekt anlegen' }).click();
+  await page.getByRole('heading', { name: 'Wie klingt Deutsch?' }).waitFor();
+  await page.getByLabel('GitHub-Repository').fill('https://github.com/tarpetos/mimvox');
+  await page.getByLabel('Zuordnung').selectOption({ label: 'Wie klingt Deutsch?' });
+  await page.getByRole('button', { name: 'Mit Projekt verknüpfen' }).click();
+  await page.locator('.question-links a').waitFor();
+  await page.getByRole('link', { name: 'Meine Projekte', exact: true }).click();
+  await page.getByRole('link', { name: /Hörprobe.*Wie klingt Deutsch/ }).click();
+  await page.getByLabel('Antwort', { exact: true }).fill('Hörprobe steht aus, Textimport funktioniert.');
+  await page.getByRole('button', { name: 'Frage abschließen' }).click();
+  await page.getByText('Beantwortete Fragen (1)', { exact: true }).click();
+  await page.getByRole('button', { name: 'Wieder öffnen' }).click();
+  await page.getByRole('heading', { name: 'Wie klingt Deutsch?' }).waitFor();
+  await page.getByRole('link', { name: 'Prüfprofil', exact: true }).click();
+  assert.equal(await page.getByLabel('Projektname').inputValue(), 'Hörprobe');
+  await page.getByLabel('Deine Interessen').fill('Sprachwerkzeuge');
   await page.getByLabel('KI für die Auswertung').selectOption('codex');
-  await page.getByRole('button', { name: 'Profil speichern und Labor öffnen' }).click();
-  await page.getByRole('button', { name: 'MimVox als Testprojekt einsetzen' }).click();
-  assert.equal(await page.getByLabel('GitHub-Repository').inputValue(), 'https://github.com/tarpetos/mimvox');
+  await page.getByRole('button', { name: 'Profil speichern', exact: true }).click();
+  await page.getByRole('heading', { name: 'Meine Projekte', exact: true }).waitFor();
+  await page.getByRole('link', { name: 'Gespeicherte Repos', exact: true }).click();
+  await page.getByText('Bisher ohne Probe', { exact: true }).waitFor();
   await page.getByRole('link', { name: /Beispielbericht MimVox/ }).click();
   await page.getByRole('heading', { name: 'Bedingt interessant' }).waitFor();
+  await page.getByRole('button', { name: 'Mit Beispielbericht merken' }).click();
+  await page.getByRole('heading', { name: 'Seit der letzten Probe' }).waitFor();
+  await page.getByText('Zeitkorrektur beim Export', { exact: true }).waitFor();
+  await page.getByText('Zeitmessung berichtigt', { exact: true }).waitFor();
+  await page.getByRole('link', { name: /Beispielprofil · Test fehlgeschlagen/ }).click();
   await page.getByText('Testprotokoll (Auszug) anzeigen', { exact: true }).click();
   assert.match(await page.locator('details[open] pre').textContent(), /567 passed/);
+  await page.getByRole('link', { name: /Zum Repository/ }).click();
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByText('Zeitkorrektur beim Export', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await page.getByRole('link', { name: 'Profil & Einstellungen' }).click();
-  assert.equal(await page.getByLabel('Projektname').inputValue(), 'Hörprobe');
+  await page.reload();
+  await page.getByText('Zeitkorrektur beim Export', { exact: true }).waitFor();
+  await page.getByRole('link', { name: /Hörprobe · Wie klingt Deutsch/ }).click();
+  await page.getByRole('heading', { name: 'Wie klingt Deutsch?' }).waitFor();
   assert.deepEqual(errors, []);
-  console.log('Profil, Repository-Eingabe und Beispielbericht im Browser geprüft.');
+  console.log(
+    'Projektstart, Fragen, Repo-Zuordnung, Testhistorie und Änderungsvergleich im Browser geprüft.',
+  );
 } finally {
   await browser?.close();
   server.kill();

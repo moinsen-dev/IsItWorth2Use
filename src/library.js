@@ -1,0 +1,236 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { projectSchema } from './profile.js';
+
+const questionText = z.string().trim().min(1).max(600);
+const assignment = z.object({ projectId: z.uuid(), questionId: z.uuid().optional() });
+const missing = (what) => Object.assign(new Error(what + ' nicht gefunden.'), { status: 404 });
+
+export function atomic(db, task) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const value = task();
+    db.exec('COMMIT');
+    return value;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+export function createLibrary(db, normalizeUrl) {
+  const q = (sql) => db.prepare(sql);
+  function ensureRepository(url) {
+    const key = normalizeUrl(url).toLowerCase();
+    q('INSERT INTO repositories(id,url) VALUES(?,?) ON CONFLICT(url) DO NOTHING').run(randomUUID(), key);
+    return q('SELECT id,url FROM repositories WHERE url=?').get(key);
+  }
+  function putProject({ id, name, description }) {
+    const key = name.toLowerCase();
+    const previous = id
+      ? q('SELECT id FROM projects WHERE id=?').get(id)
+      : q('SELECT id FROM projects WHERE name_key=?').get(key);
+    if (id && !previous) throw missing('Projekt');
+    const projectId = previous?.id ?? randomUUID();
+    q(`INSERT INTO projects(id,name_key,name,description) VALUES(?,?,?,?)
+       ON CONFLICT(id) DO UPDATE SET name_key=excluded.name_key,name=excluded.name,description=excluded.description,active=1`).run(
+      projectId,
+      key,
+      name,
+      description,
+    );
+    return projectId;
+  }
+  function project(id) {
+    if (!q('SELECT 1 FROM projects WHERE id=? AND active=1').get(id)) throw missing('Projekt');
+  }
+  function addQuestion(projectId, text) {
+    project(projectId);
+    const id = randomUUID();
+    q('INSERT INTO questions(id,project_id,text) VALUES(?,?,?)').run(id, projectId, questionText.parse(text));
+    return { id };
+  }
+  function link(repoId, input) {
+    const { projectId, questionId } = assignment.parse(input);
+    project(projectId);
+    if (questionId && !q('SELECT 1 FROM questions WHERE id=? AND project_id=?').get(questionId, projectId))
+      throw missing('Projektfrage');
+    q('INSERT OR IGNORE INTO assignments(repo_id,project_id,question_id) VALUES(?,?,?)').run(
+      repoId,
+      projectId,
+      questionId || '',
+    );
+  }
+  atomic(db, () => {
+    db.exec(`CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, name_key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, description TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
+      CREATE TABLE IF NOT EXISTS questions(id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), text TEXT NOT NULL, answer TEXT);
+      CREATE TABLE IF NOT EXISTS repositories(id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, snapshot TEXT, refresh_error TEXT);
+      CREATE TABLE IF NOT EXISTS assignments(repo_id TEXT REFERENCES repositories(id), project_id TEXT REFERENCES projects(id), question_id TEXT NOT NULL DEFAULT '', PRIMARY KEY(repo_id,project_id,question_id));`);
+    if (
+      !q('PRAGMA table_info(runs)')
+        .all()
+        .some((column) => column.name === 'repo_id')
+    ) {
+      db.exec('ALTER TABLE runs ADD COLUMN repo_id TEXT REFERENCES repositories(id)');
+      for (const row of q("SELECT id,json_extract(data,'$.url') AS url FROM runs").all()) {
+        q('UPDATE runs SET repo_id=? WHERE id=?').run(ensureRepository(row.url).id, row.id);
+      }
+      const profile = JSON.parse(q('SELECT body FROM settings WHERE id=1').get()?.body ?? 'null');
+      for (const p of profile?.projects || []) putProject(p);
+    }
+    db.exec('CREATE INDEX IF NOT EXISTS runs_repo_date ON runs(repo_id,created DESC)');
+  });
+  const activeProjects = () =>
+    q('SELECT id,name,description FROM projects WHERE active=1 ORDER BY rowid').all();
+  const projectQuestions = () =>
+    q('SELECT id,project_id AS projectId,text,answer FROM questions ORDER BY rowid').all();
+  const historySql = `SELECT id, repo_id AS repositoryId, created, json_extract(data,'$.status') AS status,
+    json_extract(data,'$.finished') AS finished, json_extract(data,'$.commit') AS sha,
+    json_extract(data,'$.trial.state') AS test, json_extract(data,'$.trial.scenario.state') AS scenario,
+    json_extract(data,'$.assessment.verdict') AS verdict, json_extract(data,'$.example') AS example FROM runs`;
+  function entries(id) {
+    const rows = id
+      ? q('SELECT * FROM repositories WHERE id=?').all(id)
+      : q('SELECT * FROM repositories ORDER BY rowid DESC').all();
+    const runs = id
+      ? q(historySql + ' WHERE repo_id=? ORDER BY created DESC,rowid DESC').all(id)
+      : q(historySql + ' ORDER BY created DESC,rowid DESC').all();
+    const byRepo = Map.groupBy(runs, (run) => run.repositoryId);
+    const links = q(
+      'SELECT a.repo_id AS repoId,p.id AS projectId,p.name,a.question_id AS questionId,s.text AS question FROM assignments a JOIN projects p ON p.id=a.project_id LEFT JOIN questions s ON a.question_id=s.id WHERE p.active=1',
+    ).all();
+    const byAssignment = Map.groupBy(links, (item) => item.repoId);
+    return rows.map((row) => {
+      const history = byRepo.get(row.id) || [];
+      const baseline =
+        history.find(
+          (r) =>
+            ['fertig', 'teilweise', 'abgebrochen', 'fehlgeschlagen'].includes(r.status) &&
+            /^[a-f\d]{40}$/i.test(r.sha) &&
+            (['bestanden', 'fehlgeschlagen'].includes(r.test) ||
+              ['bestanden', 'fehlgeschlagen'].includes(r.scenario)),
+        ) || null;
+      const latestReport = history.find((r) => r.verdict);
+      const insights =
+        id && latestReport
+          ? q(
+              `SELECT data -> 'assessment' ->> 'summary' AS summary, data -> 'assessment' ->> 'next' AS next FROM runs WHERE id=?`,
+            ).get(latestReport.id)
+          : null;
+      const snapshot = JSON.parse(row.snapshot);
+      const error = JSON.parse(row.refresh_error);
+      return {
+        id: row.id,
+        url: row.url,
+        history,
+        baseline,
+        insight: insights ? { ...insights, runId: latestReport.id, example: !!latestReport.example } : null,
+        links: byAssignment.get(row.id) || [],
+        snapshot: snapshot?.baselineId === (baseline?.id || null) ? snapshot : null,
+        error: error?.baselineId === (baseline?.id || null) ? error : null,
+      };
+    });
+  }
+  function repository(id) {
+    const result = entries(id)[0];
+    if (!result) throw missing('Repository');
+    return result;
+  }
+  return {
+    activeProjects,
+    projectQuestions,
+    ensureRepository,
+    putProject,
+    entries,
+    repository,
+    replaceProjects(projects) {
+      db.exec('UPDATE projects SET active=0');
+      for (const p of projects) putProject(p);
+    },
+    workspace() {
+      const questions = Map.groupBy(projectQuestions(), (item) => item.projectId);
+      const proposals =
+        q(`SELECT r.id AS runId,r.repo_id AS repoId,r.created,r.data -> 'profile' -> 'projects' AS original,
+        match.value ->> 'name' AS name,match.value ->> 'reason' AS reason
+        FROM runs r,json_each(r.data,'$.assessment.projects') match
+        WHERE COALESCE(r.data ->> 'example',0)=0 ORDER BY r.created DESC`).all();
+      return {
+        projects: activeProjects().map((p) => {
+          const suggestions = new Map();
+          for (const candidate of proposals) {
+            const prior = JSON.parse(candidate.original || '[]').find(
+              (source) => source.name === candidate.name,
+            );
+            if (
+              (prior?.id ? prior.id === p.id : candidate.name?.toLowerCase() === p.name.toLowerCase()) &&
+              !suggestions.has(candidate.repoId)
+            ) {
+              suggestions.set(candidate.repoId, {
+                repoId: candidate.repoId,
+                runId: candidate.runId,
+                reason: candidate.reason,
+              });
+            }
+          }
+          return { ...p, questions: questions.get(p.id) || [], suggestions: [...suggestions.values()] };
+        }),
+        repositories: entries(),
+      };
+    },
+    addProject(input) {
+      const p = projectSchema.omit({ id: true }).extend({ question: questionText.optional() }).parse(input);
+      return atomic(db, () => {
+        if (q('SELECT 1 FROM projects WHERE active=1 AND name_key=?').get(p.name.toLowerCase()))
+          throw new Error('Das Projekt ist bereits vorhanden.');
+        const id = putProject(p);
+        if (p.question) addQuestion(id, p.question);
+        return { id };
+      });
+    },
+    addQuestion,
+    answerQuestion(id, value) {
+      const answer = z.union([z.null(), z.string().trim().min(1).max(2000)]).parse(value);
+      if (
+        !q(
+          'UPDATE questions SET answer=? WHERE id=? AND project_id IN (SELECT id FROM projects WHERE active=1)',
+        ).run(answer, id).changes
+      )
+        throw missing('Frage');
+      return { id };
+    },
+    bookmark(input) {
+      return atomic(db, () => {
+        const repo = ensureRepository(input.url);
+        if (input.projectId || input.questionId) link(repo.id, input);
+        return repo;
+      });
+    },
+    unlink(id, input) {
+      const { projectId, questionId } = assignment.parse(input);
+      if (
+        !q('DELETE FROM assignments WHERE repo_id=? AND project_id=? AND question_id=?').run(
+          id,
+          projectId,
+          questionId || '',
+        ).changes
+      )
+        throw missing('Zuordnung');
+      return { id };
+    },
+    saveSnapshot(id, value) {
+      q('UPDATE repositories SET snapshot=?, refresh_error=NULL WHERE id=?').run(JSON.stringify(value), id);
+    },
+    refreshError(id, value) {
+      q('UPDATE repositories SET refresh_error=? WHERE id=?').run(JSON.stringify(value), id);
+    },
+    importExample(job) {
+      return atomic(db, () => {
+        const repo = ensureRepository(job.url);
+        q(
+          'INSERT INTO runs(id,created,owner,data,repo_id) VALUES(?,?,NULL,?,?) ON CONFLICT(id) DO NOTHING',
+        ).run(job.id, job.created, JSON.stringify({ ...job, example: true }), repo.id);
+        return repo;
+      });
+    },
+  };
+}

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from './store.js';
+import { githubUpdates } from './github.js';
 import { evaluate } from './evaluate.js';
 import { availability } from './assess.js';
 
@@ -11,9 +12,11 @@ const port = Number(process.env.LAB_PORT || 4382);
 const home = resolve(process.env.LAB_HOME || resolve(root, '.labor'));
 const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
 const store = openStore(home);
+const refresh = githubUpdates(store.library);
 const assets = new Map([
   ['/', ['public/index.html', 'text/html']],
   ['/app.js', ['public/app.js', 'text/javascript']],
+  ['/workspace.js', ['public/workspace.js', 'text/javascript']],
   ['/style.css', ['public/style.css', 'text/css']],
   ['/mimvox.json', ['examples/mimvox.json', 'application/json']],
 ]);
@@ -74,6 +77,45 @@ const server = http.createServer(async (req, res) => {
         return job ? json(job) : json({ error: 'Probe nicht gefunden.' }, 404);
       }
     }
+    if (req.method === 'GET' && path === '/api/workspace') return json(store.library.workspace());
+    if (req.method === 'GET' && path === '/api/repositories') return json(store.library.entries());
+    const parts = path.split('/');
+    const [, api, collection, id, action] = parts;
+    if (api === 'api' && /^[a-f0-9-]{36}$/.test(id)) {
+      if (
+        collection === 'repositories' &&
+        action === 'assignment' &&
+        parts.length === 5 &&
+        req.method === 'DELETE'
+      )
+        return json(store.library.unlink(id, await body(req)));
+      if (collection === 'repositories' && req.method === 'GET' && parts.length === 4)
+        return json(store.library.repository(id));
+      if (
+        collection === 'repositories' &&
+        action === 'updates' &&
+        parts.length === 5 &&
+        req.method === 'POST'
+      ) {
+        return json(await refresh(id, (await body(req))?.force === true));
+      }
+      if (collection === 'projects' && action === 'questions' && parts.length === 5 && req.method === 'POST')
+        return json(store.library.addQuestion(id, (await body(req))?.text), 201);
+      if (collection === 'questions' && req.method === 'PUT' && parts.length === 4)
+        return json(store.library.answerQuestion(id, (await body(req))?.answer));
+    }
+    if (req.method === 'POST' && path === '/api/projects')
+      return json(store.library.addProject(await body(req)), 201);
+    if (req.method === 'POST' && path === '/api/repositories')
+      return json(store.library.bookmark(await body(req)), 201);
+    if (req.method === 'POST' && path === '/api/repositories/example') {
+      await body(req);
+      return json(
+        store.library.importExample(
+          JSON.parse(await readFile(resolve(root, 'examples/mimvox.json'), 'utf8')),
+        ),
+      );
+    }
     if (req.method === 'PUT' && path === '/api/profile') return json(store.setProfile(await body(req)));
     if (req.method === 'POST' && path === '/api/runs') {
       const job = store.start((await body(req))?.url);
@@ -85,7 +127,7 @@ const server = http.createServer(async (req, res) => {
     json({ error: 'Nicht gefunden.' }, 404);
   } catch (e) {
     const message =
-      e.name === 'ZodError' ? 'Bitte Interessen, Anbieter und alle Projektfelder prüfen.' : e.message;
+      e.name === 'ZodError' ? 'Bitte prüfe die Eingabe auf leere oder zu lange Felder.' : e.message;
     json({ error: message }, e.status || 400);
   }
 });

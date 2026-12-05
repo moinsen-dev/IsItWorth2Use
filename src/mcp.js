@@ -17,7 +17,7 @@ async function request(path, method = 'GET', payload) {
       headers: payload ? { 'Content-Type': 'application/json' } : {},
       body: payload ? JSON.stringify(payload) : undefined,
       redirect: 'error',
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(path.endsWith('/updates') ? 55_000 : 10_000),
     });
     const data = await res.json();
     return { isError: !res.ok, content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
@@ -83,6 +83,34 @@ serveStdio(() => {
     z.object({ id: z.uuid() }),
     true,
     ({ id }) => request('/api/runs/' + id),
+  );
+  tool(
+    'get_workspace',
+    'Liest die eigenen Projekte, offenen und beantworteten Fragen, verknüpfte Repositories, bisherige Proben und den gespeicherten GitHub-Vergleich.',
+    z.object({}),
+    true,
+    () => request('/api/workspace'),
+  );
+  tool(
+    'save_repository',
+    'Merkt einen GitHub-Fund ohne Test. Optional mit einem Projekt und einer seiner offenen Fragen verknüpfen.',
+    z.object({ url: z.string().max(250), projectId: z.uuid().optional(), questionId: z.uuid().optional() }),
+    false,
+    (data) => request('/api/repositories', 'POST', data),
+  );
+  tool(
+    'get_repository_updates',
+    'Ruft GitHub-Änderungen gegenüber dem letzten getesteten Commit, veröffentlichte Releases und den Prüfverlauf ab. Frische Ergebnisse kommen aus dem lokalen Speicher.',
+    z.object({ id: z.uuid() }),
+    true,
+    ({ id }) => request('/api/repositories/' + id + '/updates', 'POST', {}),
+  );
+  tool(
+    'add_project_question',
+    'Hält eine offene Frage zu einem vorhandenen Projekt fest.',
+    z.object({ projectId: z.uuid(), text: z.string().trim().min(1).max(600) }),
+    false,
+    ({ projectId, text }) => request('/api/projects/' + projectId + '/questions', 'POST', { text }),
   );
   return server;
 });

@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openStore } from '../src/store.js';
-import { followupPlan, seasonTrial } from '../src/followup.js';
+import { followupPlan, seasonTrial, officialQuestions, officialVerdict } from '../src/followup.js';
 import { requestedTrial } from '../src/trial.js';
 
 const url = 'https://github.com/heroiclabs/nakama';
@@ -131,4 +131,58 @@ test('Eine im Folgeauftrag benannte Testdatei wird ausschließlich aus dem vorha
     'http://example.org/demo/league.mjs',
   ])
     assert.equal(requestedTrial(files, input), null);
+});
+
+test('Ein gespeicherter Saisonfolgebericht startet die offizielle Folgefrage mit demselben Projekt', () => {
+  const projectId = parent.profile.projects[0].id;
+  const earlier = {
+    ...parent,
+    assessment: undefined,
+    followup: { kind: 'neon-season', projectId },
+    trial: { season: { outcome: 'match' } },
+  };
+  assert.deepEqual(followupPlan(earlier, 'en'), {
+    parentId: earlier.id,
+    kind: 'neon-official',
+    projectId,
+    projectName: 'neon_coil',
+    question: officialQuestions.en,
+  });
+  assert.equal(followupPlan(earlier).question, officialQuestions.de);
+  for (const patch of [
+    { status: 'test' },
+    { example: true },
+    { trial: {} },
+    { url: 'https://github.com/example/game' },
+    { followup: { kind: 'neon-season', projectId: randomUUID() } },
+    { profile: { projects: [] } },
+  ])
+    assert.equal(followupPlan({ ...earlier, ...patch }), null);
+});
+test('Nur ein bestätigtes botfreies Duell mit beiden bewerteten Konten und identischen offiziellen Rängen zählt', () => {
+  const rows = [
+    { rank: 1, accountId: 'alpha', rating: 1600, ratedMatches: 1 },
+    { rank: 2, accountId: 'beta', rating: 1400, ratedMatches: 1 },
+  ];
+  const sample = {
+    humans: 2,
+    bots: 0,
+    rated: true,
+    challengeStatus: 'completed',
+    before: [0, 0],
+    accountIds: ['alpha', 'beta'],
+    views: [rows, structuredClone(rows)],
+  };
+  assert.equal(officialVerdict(sample), 'match');
+  for (const [patch, verdict] of [
+    [{ bots: 2 }, 'bots'],
+    [{ rated: false }, 'unrated'],
+    [{ challengeStatus: 'accepted' }, 'unrated'],
+    [{ views: [rows, rows.toReversed()] }, 'different'],
+    [{ views: [[], []] }, 'missing'],
+    [{ accountIds: ['alpha', 'gamma'] }, 'missing'],
+    [{ before: [1, 1] }, 'missing'],
+    [{ views: [rows, rows.map((r) => ({ ...r, rating: r.rating - 5 }))] }, 'different'],
+  ])
+    assert.equal(officialVerdict({ ...sample, ...patch }), verdict);
 });

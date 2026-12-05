@@ -163,7 +163,7 @@ export async function nakamaDemo(id, tag, season) {
               '/work:rw,nosuid,nodev,size=320m,mode=1777',
               client,
               '-ec',
-              'cd /tmp && tar xf - && cd /work && tar xzf /tmp/source.tar.gz --no-same-owner && cp /tmp/offline-lock.json package-lock.json && cp /tmp/neon-season.mjs . && npm ci --offline --omit=dev --ignore-scripts --no-audit --no-fund && exec node neon-season.mjs',
+              'cd /tmp && tar xf - && cd /work && tar xzf /tmp/source.tar.gz --no-same-owner && cp /tmp/offline-lock.json package-lock.json && npm ci --offline --omit=dev --ignore-scripts --no-audit --no-fund && exec node neon-season.mjs',
             ]
           : ['node', client, '--input-type=module', '-']),
       ],

@@ -196,7 +196,7 @@ async function runSuite(source, id, revisit, nakama, trial, execute) {
   return result;
 }
 
-async function runTrial(archive, id, trial, bundle) {
+export async function runTrial(archive, id, trial, bundle) {
   const ctx = process.env.LAB_DOCKER_CONTEXT;
   const docker = ctx ? ['--context', ctx] : [];
   const name = 'worth-probe-' + id;
@@ -212,7 +212,8 @@ async function runTrial(archive, id, trial, bundle) {
     };
   // Only the archive crosses into the container. A remote Docker context needs no host mounts.
   const setup = bundle
-    ? 'tar xf - && mkdir work && cd work && tar xzf ../source.tar.gz --no-same-owner --no-same-permissions && cp ../offline-lock.json package-lock.json && npm ci --offline --ignore-scripts --no-audit --no-fund'
+    ? 'tar xf - && mkdir work && cd work && tar xzf ../source.tar.gz --no-same-owner --no-same-permissions && cp ../offline-lock.json package-lock.json && npm ci --offline --ignore-scripts --no-audit --no-fund' +
+      (bundle.runtimeOnly ? ' --omit=dev' : '')
     : 'mkdir work && cd work && tar xzf - --no-same-owner --no-same-permissions';
   const args = [
     'run',
@@ -277,6 +278,7 @@ async function runTrial(archive, id, trial, bundle) {
   ];
   const result = await run('docker', [...docker, ...args], {
     inputFile: archive,
+    onStdout: trial.onStdout,
     timeout: 205_000,
     limit: 9000,
   });

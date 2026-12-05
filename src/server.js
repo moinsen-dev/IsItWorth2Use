@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from './store.js';
 import { githubUpdates, inspectArchiveChanges } from './github.js';
-import { followupPlan } from './followup.js';
+import { followupPlan, officialQuestions } from './followup.js';
 import { evaluate } from './evaluate.js';
 import { readKajuto } from './kajuto.js';
 import { availability } from './assess.js';
@@ -91,7 +91,15 @@ const server = http.createServer(async (req, res) => {
         const job = store.get(path.split('/').pop());
         if (!job) return json({ error: 'Probe nicht gefunden.' }, 404);
         const plan = followupPlan(job);
-        return json(plan ? { ...job, nextTrialKind: plan.kind } : job);
+        return json(
+          plan
+            ? {
+                ...job,
+                nextTrialKind: plan.kind,
+                ...(plan.kind === 'neon-official' ? { nextQuestions: officialQuestions } : {}),
+              }
+            : job,
+        );
       }
     }
     if (req.method === 'POST' && path === '/api/kajuto/import') {

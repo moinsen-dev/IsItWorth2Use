@@ -85,7 +85,7 @@ export function openStore(home) {
         throw new Error('Ungültiger Startschlüssel.');
       const parent = this.get(parentId);
       if (!parent) throw Object.assign(new Error('Probe nicht gefunden.'), { status: 404 });
-      const proposal = followupPlan(parent);
+      const proposal = followupPlan(parent, locale);
       if (!proposal) throw new Error('Dieser Bericht enthält keine startbare Folgeprobe.');
       const plan = { ...proposal, requestId };
       const existing = () =>

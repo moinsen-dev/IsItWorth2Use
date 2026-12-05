@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+5. Dezember 2026 · Der [Nakama-Übungsbericht](http://127.0.0.1:4382/#probe/4f3b4979-130a-4a35-883f-aa72a19f00de) startet jetzt die nächste Probe zur offiziellen Neon-Coil-Liga. Beide Läufe ergaben denselben Befund. [Prüfbericht der offiziellen Liga](http://127.0.0.1:4382/#probe/3ac964ca-1fab-4b7d-bb29-bed45e8ec8ff)
+
+1. **Echter Spielstand geprüft.** Zwei im Labor vorqualifizierte Konten nahmen das vom originalen Ligadienst angesetzte Duell an. Beide Spielclients und der Server bestätigten das Ende derselben Partie. Im verfügbaren Raum spielten zwei Clients und zwei Bots. Das offizielle Duell blieb angenommen, ohne bestätigte Wertung. Vor und nach der Partie lieferten beide unabhängigen Abfragen der weltweiten Saisonrangliste für `2026-pilot` jeweils null Einträge. Gespielt wurde mit Neon Coil `3796c3192878` auf einem isolierten lokalen Server.
+2. **Berichtsfolge geprüft.** Der direkte Start übernimmt Projekt und Frage auch für bereits gespeicherte Übungsberichte. Auf Deutsch und Englisch führen der vorherige Bericht, der Folgeauftrag und der neue Bericht zueinander. Der Check-in und das Partieende erscheinen anhand der Rückmeldungen des Runners. Fehlt die Laufzeitumgebung, bleibt die Frage offen.
+3. **Abnahme.** 34 automatische Tests, ein deutsch-englischer Browsertest, zwei vollständige Ligaproben und eine zusätzliche Nakama-Übung als Regressionstest. Nach der Sichtprüfung wurde der leere Stand beider Konten direkt beim Urteil erklärt und die laufende Phase präzisiert. Die allgemeine mobile Navigation behält ihr vorhandenes Layout.
+
+## Erste Folgeproben aus dem Prüfbericht
+
 5. Dezember 2026 · Im Prüfbericht startet **Folgeprobe starten** die gespeicherte Frage mit dem ursprünglichen Projektprofil. Die Ergebnisse sind mit dem Ausgangsbericht verknüpft.
 
 1. **Nakama mit Neon Coil geprüft.** Zwei automatisierte Original-Spielclients beendeten auf einem isolierten Spielserver je eine Dominion-Partie. Ein Laboradapter schrieb den bestätigten Endstand pro Konto in Nakama 3.42.0. Beide Konten lasen unabhängig dieselbe Übungsrangliste. Beim ersten Lauf führten beide Tabellen Alpha und Beta mit je einem Punkt. Beim zweiten stand Alpha mit drei Punkten vor Beta mit einem Punkt. In beiden Läufen blieb die offizielle Liga leer. Der Raum mit zwei Spielerplätzen und zwei Bots ist ungewertet. Die vorhandene Spieloberfläche wurde nicht um Nakama erweitert. [Erste Probe](http://127.0.0.1:4382/#probe/2ac628aa-1ead-4107-aee7-7279839f4ed6) · [Wiederholung](http://127.0.0.1:4382/#probe/4f3b4979-130a-4a35-883f-aa72a19f00de)

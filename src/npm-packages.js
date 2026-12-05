@@ -71,10 +71,14 @@ export async function bundlePackages(dir, lock, runtimeOnly = false) {
     controller.abort();
   }
   await writeFile(join(dir, 'offline-lock.json'), JSON.stringify(lock));
-  const result = await run('tar', ['-cf', 'bundle.tar', 'source.tar.gz', 'packages', 'offline-lock.json'], {
-    cwd: dir,
-    env: { ...process.env, COPYFILE_DISABLE: '1' },
-  });
+  const result = await run(
+    'tar',
+    ['--no-xattrs', '-cf', 'bundle.tar', 'source.tar.gz', 'packages', 'offline-lock.json'],
+    {
+      cwd: dir,
+      env: { ...process.env, COPYFILE_DISABLE: '1' },
+    },
+  );
   if (result.code !== 0) throw new Error('npm-Prüfpaket konnte nicht erstellt werden.');
   return { path: join(dir, 'bundle.tar'), count: downloads.size };
 }

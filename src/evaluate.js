@@ -7,11 +7,15 @@ import { seasonTrial } from './followup.js';
 import { assess } from './assess.js';
 
 export async function evaluate(store, home, job) {
-  if (job.followup?.kind === 'neon-season') {
+  if (['neon-season', 'neon-official'].includes(job.followup?.kind)) {
     job.status = 'test';
     store.save(job);
     try {
-      job.trial = await seasonTrial(home, job, store.projectPath(job.followup.projectId));
+      job.trial = await seasonTrial(home, job, store.projectPath(job.followup.projectId), (phase) => {
+        if (job.leaguePhase?.name === phase) return;
+        job.leaguePhase = { name: phase, at: new Date().toISOString() };
+        store.save(job);
+      });
       job.status = job.trial.state === 'ungeprüft' ? 'teilweise' : 'fertig';
     } catch (e) {
       job.status = 'fehlgeschlagen';

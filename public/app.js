@@ -96,8 +96,8 @@ function report(job, example, repo) {
   const a = job.assessment,
     t = job.trial,
     inProgress = active(job.status);
-  if (job.followup?.kind === 'neon-season') {
-    main.innerHTML = seasonReport(job) + revisitReport(job, inProgress, repo);
+  if (['neon-season', 'neon-official'].includes(job.followup?.kind)) {
+    main.innerHTML = seasonReport(job) + nextStep(job, repo, example) + revisitReport(job, inProgress, repo);
     return;
   }
   const phases = ['checkout', 'test', 'auswertung'];

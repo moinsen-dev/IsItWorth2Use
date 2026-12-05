@@ -301,6 +301,50 @@ try {
     await page.getByRole('link', { name: 'Open follow-up report' }).getAttribute('href'),
     '#probe/' + child.id,
   );
+  const nested = openStore(home);
+  let practice;
+  try {
+    const profile = nested.profile();
+    nested.setProfile({ ...profile, projects: [...profile.projects, { name: 'Neon Coil' }] });
+    const practiceRun = nested.start('https://github.com/heroiclabs/nakama');
+    const projectId = practiceRun.profile.projects.find((p) => p.name === 'Neon Coil').id;
+    const table = [
+      { rank: 1, name: 'Alpha', score: 2 },
+      { rank: 2, name: 'Beta', score: 1 },
+    ];
+    practice = nested.save(
+      {
+        ...practiceRun,
+        status: 'fertig',
+        followup: { kind: 'neon-season', parentId: seed.id, projectId, question: 'Practice standings?' },
+        trial: {
+          season: {
+            clients: ['Alpha', 'Beta'],
+            season: 'test',
+            views: [table, table],
+            officialCounts: [0, 0],
+            rankedRoomReady: false,
+          },
+        },
+      },
+      null,
+    );
+  } finally {
+    nested.close();
+  }
+  await page.goto(origin + '/#probe/' + practice.id);
+  await page
+    .getByText(
+      'Can two Neon Coil clients play a ranked match without bots and then see the same official season standings?',
+      { exact: true },
+    )
+    .waitFor();
+  await page.getByRole('button', { name: 'Start follow-up', exact: true }).click();
+  await page.getByRole('heading', { name: 'League trial inconclusive' }).waitFor();
+  assert.equal(
+    await page.getByRole('link', { name: 'Back to practice report' }).getAttribute('href'),
+    '#probe/' + practice.id,
+  );
   assert.deepEqual(errors, []);
   console.log(
     'Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Deutsch und Englisch geprüft.',

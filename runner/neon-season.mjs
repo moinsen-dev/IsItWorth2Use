@@ -1,28 +1,10 @@
 // Runs only in the isolated lab next to the selected, committed game sources.
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
-import { setTimeout as delay } from 'node:timers/promises';
-import { Client } from '@colyseus/sdk';
 import { startNeonCoilServer } from './server.mjs';
-import { DominionRoom } from './src/multiplayer/dominion-room.js';
-import { createDominionMultiplayerClient } from './src/multiplayer/dominion-client.js';
+import { json, post, playDominion } from './neon-match.mjs';
 
 const backend = 'http://' + process.env.NAKAMA_HOST + ':7350';
-async function json(url, options = {}) {
-  const res = await fetch(url, { ...options, signal: AbortSignal.timeout(6000) });
-  assert(res.ok, 'HTTP ' + res.status + ' on ' + new URL(url).pathname);
-  return res.json();
-}
-function post(url, body, authorization) {
-  return json(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(authorization ? { Authorization: authorization } : {}),
-    },
-    body: JSON.stringify(body),
-  });
-}
 async function rpc(value) {
   return post(
     backend +
@@ -32,39 +14,9 @@ async function rpc(value) {
   );
 }
 
-// Capture the server's own finish event before the room broadcasts it to either client.
-let serverResult;
-const broadcast = DominionRoom.prototype.broadcastEvents;
-DominionRoom.prototype.broadcastEvents = function (events) {
-  const finish = events.find((e) => e.type === 'match-ended');
-  if (finish) serverResult = { room: this.roomId, scores: [...finish.scores], tick: finish.tick };
-  return broadcast.call(this, events);
-};
-// Run all original fixed simulation steps. Only the time between ticks is shortened.
-const schedule = DominionRoom.prototype.setSimulationInterval;
-DominionRoom.prototype.setSimulationInterval = function (callback, ms) {
-  return schedule.call(
-    this,
-    () => {
-      for (let i = 0; i < 6; i++) callback(ms);
-    },
-    ms,
-  );
-};
-
 const server = await startNeonCoilServer({ port: 0 });
 const endpoint = 'http://127.0.0.1:' + server.transport.server.address().port;
 const names = ['Alpha', 'Beta'];
-const gameEnds = [];
-const clients = names.map((name, i) =>
-  createDominionMultiplayerClient({
-    ClientClass: Client,
-    endpoint,
-    onEvent: (e) => {
-      if (e.type === 'match-ended') gameEnds[i] = e;
-    },
-  }),
-);
 try {
   const league = await json(endpoint + '/api/league/catalog');
   const season = league.currentSeasonId;
@@ -95,34 +47,10 @@ try {
     ).records || [];
   const initial = await Promise.all(auth.map(standings));
   assert.deepEqual(initial, [[], []]);
-  await clients[0].connect({ name: names[0] });
-  await clients[1].connect({ name: names[1] });
-  assert(clients[0].roomId && clients[0].roomId === clients[1].roomId);
-  const deadline = Date.now() + 150000;
-  let frames = 0;
-  while (!(serverResult && gameEnds[0] && gameEnds[1])) {
-    assert(Date.now() < deadline, 'No complete match observed by both clients before timeout');
-    clients.forEach((c, i) =>
-      c.sendInput({
-        left: i === 0 && frames % 12 < 4,
-        right: i === 1 && frames % 10 < 6,
-        accelerate: frames % 8 < 3,
-      }),
-    );
-    frames++;
-    await delay(100);
-  }
-  assert.notEqual(clients[0].localPlayerId, clients[1].localPlayerId);
-  assert.equal(clients[0].roomId, serverResult.room);
-  for (const end of gameEnds) {
-    assert.deepEqual(end.scores, serverResult.scores);
-    assert.equal(end.tick, serverResult.tick);
-  }
-  const status = await json(endpoint + '/api/statistics');
-  assert.equal(status.gamesPlayed, 1);
+  const serverResult = await playDominion(endpoint, names);
   // One practice participation point plus actual round points. This board never changes official ratings.
-  const players = clients.map((c, i) => {
-    const points = serverResult.scores[c.localPlayerId];
+  const players = serverResult.slots.map((slot, i) => {
+    const points = serverResult.scores[slot];
     assert(Number.isInteger(points) && points >= 0);
     return { owner: ids[i], name: names[i], score: 1 + points };
   });
@@ -161,7 +89,7 @@ try {
     endpoint +
     '/api/league/leaderboards/dominion-control?regionId=world&seasonId=' +
     encodeURIComponent(season);
-  const official = await Promise.all(clients.map(() => json(officialUrl)));
+  const official = await Promise.all(names.map(() => json(officialUrl)));
   assert(official.every((r) => r.seasonId === season && Array.isArray(r.rows)));
   const leagueStatus = await json(endpoint + '/api/league/status');
   console.log(
@@ -184,6 +112,5 @@ try {
       }),
   );
 } finally {
-  await Promise.allSettled(clients.map((c) => c.disconnect()));
   await server.gracefullyShutdown(false);
 }

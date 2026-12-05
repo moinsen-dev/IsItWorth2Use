@@ -2,7 +2,11 @@ import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 
 /** Run a fixed executable without a shell. Keep a bounded tail, including on failure. */
-export function run(command, args, { cwd, env, input, inputFile, timeout = 120_000, limit = 14_000 } = {}) {
+export function run(
+  command,
+  args,
+  { cwd, env, input, inputFile, onStdout, timeout = 120_000, limit = 14_000 } = {},
+) {
   return new Promise((resolve) => {
     const start = Date.now();
     const child = spawn(command, args, { cwd, env, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -17,6 +21,7 @@ export function run(command, args, { cwd, env, input, inputFile, timeout = 120_0
     }
     child.stdout.setEncoding('utf8').on('data', (data) => {
       stdout = append(stdout, data);
+      onStdout?.(stdout);
     });
     child.stderr.setEncoding('utf8').on('data', (data) => {
       stderr = append(stderr, data);

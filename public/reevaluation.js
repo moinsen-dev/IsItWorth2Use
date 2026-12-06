@@ -35,7 +35,7 @@ function result(assessment, title) {
 
 export function leagueContext(league) {
   if (!league) return '';
-  const roster = league.bots > 0 || league.comparison;
+  const roster = league.humans === 2 && Number.isInteger(league.bots);
   const detail = [
     league.comparison ? 'Two-seat lab comparison' : '',
     roster && `${league.humans} players and ${league.bots} bots`,

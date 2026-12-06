@@ -34,6 +34,7 @@ export async function playDominion(endpoint, names, joinOptions = []) {
       serverResult = {
         room: this.roomId,
         scores: [...finish.scores],
+        receipt: finish.leagueResultId,
         tick: finish.tick,
         humanIds: [...humans].sort(),
         monitoredTicks,
@@ -101,6 +102,7 @@ export async function playDominion(endpoint, names, joinOptions = []) {
     for (const end of gameEnds) {
       assert.deepEqual(end.scores, serverResult.scores);
       assert.equal(end.tick, serverResult.tick);
+      assert.equal(end.leagueResultId, serverResult.receipt);
     }
     const status = await json(endpoint + '/api/statistics');
     assert.equal(status.gamesPlayed, 1);

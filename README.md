@@ -90,6 +90,8 @@ After the practice comparison, the selected AI reviews the observed players, poi
 
 A subsequent official-league trial prequalifies two lab accounts and lets the game’s league service schedule a duel. The clients check in, play in the available Dominion room and read the standings before and after the game. The report records the roster and native rating receipt. Matching empty tables alone do not establish that the game rated the match. This separate test of the game’s own league leaves the Nakama practice score unchanged.
 
+For Neon Coil revisions with a persistent City League, the lab requests a separate signed ticket for each account. Both clients must receive the same receipt from the native ranked room. The lab checks the server’s placements against the scores and reopens the isolated SQLite database to verify the receipt and standings. No public league is contacted.
+
 From a completed two-client, two-bot report, start the two-seat comparison to isolate the effect of bots. It uses the original game revision and limits the roster in memory inside the disposable container. The loader checks the engine hash and rejects unknown versions. The lab checks control of each slot on every active simulation step, compares both clients’ final scores with the server, and counts calls to the league’s result service. It never supplies a match result. The original room, checkout and league rules are unchanged.
 
 ## What the lab assesses

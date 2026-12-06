@@ -220,8 +220,42 @@ export async function seasonTrial(home, job, projectPath, onProgress) {
 export function officialVerdict(e) {
   if (e.bots > 0) return 'bots';
   if (e.humans !== 2 || e.bots !== 0 || !e.rated || e.challengeStatus !== 'completed') return 'unrated';
+  if (
+    e.rankedRoomReady &&
+    (!e.persisted ||
+      !e.resultId ||
+      e.rosterSize !== 2 ||
+      e.checkedIn !== 2 ||
+      !e.monitoredTicks ||
+      e.monitoredTicks !== e.tick ||
+      !e.resultSubmissions)
+  )
+    return 'unrated';
+  if (
+    e.views?.length !== 2 ||
+    e.accountIds?.length !== 2 ||
+    new Set(e.accountIds).size !== 2 ||
+    e.before?.length !== 2 ||
+    !e.views.every(Array.isArray)
+  )
+    return 'missing';
   const [a, b] = e.views;
   if (!isDeepStrictEqual(a, b)) return 'different';
+  if (e.rankedRoomReady) {
+    if (e.scores?.length !== 2 || !e.scores.every(Number.isFinite)) return 'missing';
+    for (const [i, id] of e.accountIds.entries()) {
+      const row = a.find((r) => r.accountId === id);
+      const delta = e.scores[i] - e.scores[1 - i];
+      if (
+        !row ||
+        row.wins !== Number(delta > 0) ||
+        row.losses !== Number(delta < 0) ||
+        row.draws !== Number(delta === 0) ||
+        (delta > 0 && row.rank !== 1)
+      )
+        return 'missing';
+    }
+  }
   const expected =
     a.length === 2 &&
     e.before.every((n) => n === 0) &&

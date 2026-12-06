@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+6. Dezember 2026 · **[Gewertetes Neon-Coil-Duell bestanden](http://127.0.0.1:4382/#probe/0533c892-24b6-47d9-96ef-7c3ececd702b).** Beide Clients lasen nach der Partie dieselbe offizielle Saisonrangliste. Die 90/100 in der [Werkbank](http://127.0.0.1:4382/#repos/e0c7884a-97fb-45dc-9f1a-49ec12a9d9f0/score) gelten weiterhin für Nakamas Übungsrangliste.
+
+1. **In Neon Coil umgesetzt.** Lokaler Commit `fbedd18` mit eigenem Raum für zwei Personen, einmaligen signierten Tickets und automatischer Ergebnisübermittlung an die City League. Die Liga speichert Ergebnis, Quittung und Glicko-2-Wertung in SQLite. Der normale Übungsraum behält zwei Bots. Keine Veröffentlichung.
+2. **Im Spiel geprüft.** Zwei Chrome-Clients zeigten nach einem 2 zu 0 in der Saison `2026-pilot` beide Amber2 mit 1662,31 vor Cyan2 mit 1337,69. Ein kompletter Serverneustart erhielt die Werte. Die Spielprobe deckte einen fehlenden Sektormittelpunkt im Online-Countdown auf, der im Spiel korrigiert ist. 187 Tests in Neon Coil bestanden.
+3. **In der Werkbank geprüft.** Neue Folgeprobe aus der Übung auf dem unveränderten Spielstand `fbedd18` im isolierten Docker-Labor. Alpha und Beta hatten jeweils ein vorqualifiziertes Testkonto. Beim 2 zu 2 liefen 14.934 Simulationsschritte mit zwei Clients und null Bots. Der Spielserver meldete genau ein Ergebnis. Beide Konten sahen jeweils ein gewertetes Unentschieden und 1500 Punkte. Die Probe prüfte beide Quittungen und die erneut geöffnete Ligadatenbank. Die 17 älteren Berichte sind unverändert. 100 Tests sowie der Browserdurchlauf und die Sichtprüfung des gespeicherten Berichts bestanden.
+
+## Vorheriger Stand zur Gegenprobe
+
 6. Dezember 2026 · **[Nakama](http://127.0.0.1:4382/#repos/e0c7884a-97fb-45dc-9f1a-49ec12a9d9f0/score) ist für die Übungsrangliste mit 90/100 übernommen. Auch ohne Bots bleibt die offizielle Partie ungewertet.**
 
 1. **Übernommen und geprüft.** Nur Nakama hat einen neuen Bewertungseintrag. Der bestätigte Bedarf bezieht sich auf die [Nakama-Übung](http://127.0.0.1:4382/#probe/1c02db3e-81b3-4961-8652-e0bf3eb2a292). Die Prüfsumme der 16 gespeicherten Originalberichte ist unverändert.

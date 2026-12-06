@@ -137,19 +137,31 @@ function officialReport(job) {
     : 'The league returned no confirmed rating for this match.';
   const rows = res.views;
   const empty = rows.every((v) => v.length === 0);
+  const draw =
+    res.outcome === 'match' &&
+    rows[0].length === 2 &&
+    rows[0].every(
+      (r) => r.draws === 1 && r.rating === rows[0][0].rating && r.deviation === rows[0][0].deviation,
+    );
   const comparison = job.followup.controlRevision;
   const diagnosis =
     comparison && res.resultSubmissions === 0 && res.challengeStatus === 'accepted' && !res.rated
       ? '<p>The game server counted the finished match but never sent a result to City League. The challenge stayed accepted. Removing the bots alone did not enable ranking.</p>'
       : '';
-  const score = comparison
-    ? `<p><b>${res.clients.map((name, i) => esc(name) + ' ' + esc(res.scores[i])).join(' – ')}</b> · Both clients confirmed the final score.</p>`
-    : '';
-  const evidence = comparison
-    ? `<p>The standard room assigns two of four slots to clients. The server drives the other two. This lab run limited the roster to the two client slots in memory. The league and the project checkout were unchanged.</p>
-       <p>Inputs sent · ${res.clients.map((name, i) => esc(name) + ' ' + esc(res.inputs[i])).join(' / ')}<br>
+  const score =
+    res.scores?.length === 2
+      ? `<p><b>${res.clients.map((name, i) => esc(name) + ' ' + esc(res.scores[i])).join(' – ')}</b> · Both clients confirmed the final score.</p>`
+      : '';
+  const setup = comparison
+    ? '<p>The standard room assigns two of four slots to clients. The server drives the other two. This lab run limited the roster to the two client slots in memory. The league and the project checkout were unchanged.</p>'
+    : res.persisted
+      ? `<p>Each account joined the ranked room with its own signed ticket. Both clients received the same result ID. The lab reopened the league database and verified the match receipt and standings.</p><p>Result <code>${esc(res.resultId)}</code></p>`
+      : '';
+  const evidence =
+    res.inputs?.length === 2
+      ? `${setup}<p>Inputs sent · ${res.clients.map((name, i) => esc(name) + ' ' + esc(res.inputs[i])).join(' / ')}<br>
        Simulation steps checked for bots · ${esc(res.monitoredTicks)}<br>Result submissions to City League · ${esc(res.resultSubmissions)}</p>`
-    : '';
+      : '';
   const cell = (rows, index) => {
     const r = rows[index];
     return r
@@ -160,6 +172,7 @@ function officialReport(job) {
   };
   return `<section class="card section"><h2>${leagueVerdict(res.outcome)}</h2><p>After both accounts checked in, the room played with ${esc(res.humans)} game clients and ${esc(res.bots)} ${res.bots === 1 ? 'bot.' : 'bots.'} ${recorded}</p>
   ${score}${diagnosis}
+  ${draw ? '<p>One rated draw each. Both ratings are equal. City League lists the tied players alphabetically.</p>' : ''}
   ${empty ? `<p>Both accounts read the same empty table. A comparison after a rated duel remains open.</p>` : ''}
   <table class="season-table"><caption>Official season · ${esc(res.season)} · World region</caption><thead><tr>${res.clients.map((n) => `<th scope="col">Client ${esc(n)}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: Math.max(1, ...rows.map((v) => v.length)) }, (_, i) => `<tr>${rows.map((v) => `<td>${cell(v, i)}</td>`).join('')}</tr>`).join('')}</tbody></table>
   </section>

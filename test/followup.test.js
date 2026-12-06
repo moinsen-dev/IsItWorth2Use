@@ -264,6 +264,38 @@ test('A finished lab duel with two empty boards explains the missing handoff onl
   assert.doesNotMatch(seasonReport(report), /never sent a result/);
 });
 
+test('A rated draw shows the receipt and explains the order of equally rated accounts', () => {
+  const rows = ['Alpha', 'Beta'].map((handle, i) => ({
+    rank: i + 1,
+    handle,
+    rating: 1500,
+    draws: 1,
+    deviation: 290.32,
+  }));
+  const html = seasonReport({
+    followup: { kind: 'neon-official', parentId: randomUUID() },
+    trial: {
+      official: {
+        clients: ['Alpha', 'Beta'],
+        inputs: [33, 34],
+        scores: [2, 2],
+        views: [rows, rows],
+        outcome: 'match',
+        humans: 2,
+        bots: 0,
+        resultSubmissions: 1,
+        persisted: true,
+        resultId: 'server-receipt',
+        rated: true,
+        challengeStatus: 'completed',
+      },
+    },
+  });
+  assert.match(html, /One rated draw each/);
+  assert.match(html, /server-receipt/);
+  assert.doesNotMatch(html, /limited the roster/);
+});
+
 test('Nur ein bestätigtes botfreies Duell mit beiden bewerteten Konten und identischen offiziellen Rängen zählt', () => {
   const rows = [
     { rank: 1, accountId: 'alpha', rating: 1600, ratedMatches: 1 },
@@ -279,6 +311,32 @@ test('Nur ein bestätigtes botfreies Duell mit beiden bewerteten Konten und iden
     views: [rows, structuredClone(rows)],
   };
   assert.equal(officialVerdict(sample), 'match');
+  const rankedRows = rows.map((row, i) => ({ ...row, wins: 1 - i, losses: i, draws: 0 }));
+  const ranked = {
+    ...sample,
+    rankedRoomReady: true,
+    persisted: true,
+    resultId: 'game-result',
+    rosterSize: 2,
+    checkedIn: 2,
+    monitoredTicks: 123,
+    tick: 123,
+    resultSubmissions: 1,
+    scores: [4, 2],
+    views: [rankedRows, structuredClone(rankedRows)],
+  };
+  assert.equal(officialVerdict(ranked), 'match');
+  for (const change of [
+    { persisted: false },
+    { resultId: null },
+    { monitoredTicks: 122 },
+    { resultSubmissions: 0 },
+    { checkedIn: 1 },
+    { rosterSize: 4 },
+  ])
+    assert.equal(officialVerdict({ ...ranked, ...change }), 'unrated');
+  assert.equal(officialVerdict({ ...ranked, scores: [2, 4] }), 'missing');
+  assert.equal(officialVerdict({ ...ranked, accountIds: ['alpha', 'alpha'] }), 'missing');
   for (const [patch, verdict] of [
     [{ bots: 2 }, 'bots'],
     [{ rated: false }, 'unrated'],

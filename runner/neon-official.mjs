@@ -1,10 +1,12 @@
 // Both accounts and the City League server exist only for this trial.
 import assert from 'node:assert/strict';
-import { startNeonCoilServer } from './server.mjs';
+import * as game from './server.mjs';
 import { createCityLeagueService } from './src/league/service.js';
 import { json, post, playDominion } from './neon-match.mjs';
 
-const service = createCityLeagueService();
+// Earlier four-seat comparisons run their pinned game revision, which predates SQLite.
+const database = '/tmp/neon-city-league.sqlite';
+const service = game.openCityLeague ? game.openCityLeague(database) : createCityLeagueService();
 let resultSubmissions = 0;
 // Observe the server's own submissions, including unsuccessful attempts.
 const league = {
@@ -14,7 +16,7 @@ const league = {
     return service.recordAuthoritativeResult(...args);
   },
 };
-const server = await startNeonCoilServer({ port: 0, leagueService: league });
+const server = await game.startNeonCoilServer({ port: 0, leagueService: league });
 const endpoint = 'http://127.0.0.1:' + server.transport.server.address().port;
 const api = endpoint + '/api/league';
 try {
@@ -84,11 +86,17 @@ try {
   const before = await readBoards();
   assert.deepEqual(before, [[], []]);
   console.log('LEAGUE_PHASE checked-in');
-  const match = await playDominion(
-    endpoint,
-    names,
-    accounts.map((a) => ({ challengeId: challenge.id, sessionToken: a.sessionToken })),
-  );
+  const seats = status.rankedRoomReady
+    ? await Promise.all(
+        tokens.map((token) => post(api + '/challenges/' + challenge.id + '/ticket', {}, token)),
+      )
+    : [];
+  if (game.openCityLeague) {
+    assert.equal(status.rankedRoomReady, true);
+    assert(seats.length === 2 && seats.every((s) => s.challengeId === challenge.id && s.ticket));
+    assert.notEqual(seats[0].ticket, seats[1].ticket);
+  }
+  const match = await playDominion(endpoint, names, seats);
   console.log('LEAGUE_PHASE match-ended');
   const [views, final] = await Promise.all([readBoards(), readChallenge()]);
   assert(final.every((c) => c?.id === challenge.id));
@@ -96,6 +104,34 @@ try {
   const record = league
     .exportState()
     .results.find((r) => r.id === final[0].resultId && r.challengeId === challenge.id);
+  let persisted = false;
+  if (record && game.openCityLeague) {
+    assert.equal(record.source, 'authoritative-match-server');
+    assert.equal(record.id, match.receipt);
+    assert.equal(record.competition.id, challenge.competition.id);
+    assert.equal(record.matchId, match.room);
+    assert.equal(league.exportState().results.length, 1);
+    assert.equal(match.monitoredTicks, match.tick);
+    for (const [i, id] of ids.entries()) {
+      const placement = record.placements.find((p) => p.accountId === id);
+      const score = match.scores[match.slots[i]];
+      assert.equal(placement.score, score);
+      assert.equal(placement.rank, score < match.scores[match.slots[1 - i]] ? 2 : 1);
+    }
+    const reopened = game.openCityLeague(database);
+    try {
+      assert.deepEqual(reopened.exportState().results, [record]);
+      const board = reopened.getLeaderboard({
+        regionId: 'world',
+        seasonId: season,
+        disciplineId: discipline,
+      });
+      assert.deepEqual(board.rows, views[0]);
+      persisted = true;
+    } finally {
+      reopened.close();
+    }
+  }
   // Read only: the native game server is solely responsible for recording an official result.
   const official = {
     season,
@@ -109,6 +145,7 @@ try {
     inputs: match.inputs,
     monitoredTicks: match.monitoredTicks,
     resultSubmissions,
+    ...(record && { resultId: record.id, eventHash: record.eventHash, persisted }),
     humans: match.humanIds.length,
     bots: match.bots,
     rankedRoomReady: status.rankedRoomReady,
@@ -125,4 +162,5 @@ try {
   console.log('OFFICIAL_RESULT ' + JSON.stringify(official));
 } finally {
   await server.gracefullyShutdown(false);
+  service.close?.();
 }

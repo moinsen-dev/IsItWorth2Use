@@ -44,7 +44,9 @@ In repository details, **Preview files before discarding** shows paths, sizes, d
 
 For Nakama and a local Neon Coil project, two automated clients can play a full Grid Dominion game. The lab transfers versioned game sources and verified runtime packages to the configured Docker host. A lab adapter records points in a private Nakama practice season. Both accounts read it independently, and the trial also reads the game’s official league. This requires the local game checkout and prepared Nakama images. Follow-up files are included in cleanup previews.
 
-A subsequent official-league trial prequalifies two lab accounts and lets the game’s league service schedule a duel. The clients check in, play in the available Dominion room and read the standings before and after the game. The report records the roster and native rating receipt. Matching empty tables alone do not establish that the game rated the match.
+After the practice comparison, the selected AI reviews the observed players, points, ranks, consistency of reads and setup in the prepared lab. The Workbench links the practice score to this follow-up. The original report keeps its assessment. Missing evidence or an unavailable provider leaves the measurements intact.
+
+A subsequent official-league trial prequalifies two lab accounts and lets the game’s league service schedule a duel. The clients check in, play in the available Dominion room and read the standings before and after the game. The report records the roster and native rating receipt. Matching empty tables alone do not establish that the game rated the match. This separate test of the game’s own league leaves the Nakama practice score unchanged.
 
 ## What the lab assesses
 

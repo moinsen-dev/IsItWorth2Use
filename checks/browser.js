@@ -354,8 +354,17 @@ try {
         ...practiceRun,
         status: 'fertig',
         followup: { kind: 'neon-season', parentId: seed.id, projectId, question: 'Practice standings?' },
+        assessment: {
+          verdict: 'Ausprobieren',
+          summary: 'The adapter stored the match result.',
+          rating: { task: 4, reliability: 3, setup: 3, evidence: 'Practice ranks agreed after one match.' },
+          projects: [],
+          limits: ['Official scoring remains open.'],
+        },
         trial: {
+          state: 'bestanden',
           season: {
+            outcome: 'match',
             clients: ['Alpha', 'Beta'],
             season: 'testing',
             views: [table, table],
@@ -370,6 +379,13 @@ try {
     nested.close();
   }
   await page.goto(origin + '/#probe/' + practice.id);
+  await page.getByText('Score 70/100', { exact: true }).click();
+  await page.getByText('Practice ranks agreed after one match.').waitFor();
+  await page.getByRole('link', { name: /View score in Workbench/ }).click();
+  await page.getByText('Practice ranks agreed after one match.').waitFor();
+  await page.reload();
+  await page.getByText('Practice ranks agreed after one match.').waitFor();
+  await page.getByRole('link', { name: 'Open assessment report' }).click();
   await page
     .getByText(
       'Can two Neon Coil clients play a ranked match without bots and then see the same official season standings?',
@@ -380,6 +396,13 @@ try {
   await page.getByRole('heading', { name: 'League trial inconclusive' }).waitFor();
   assert.equal(
     await page.getByRole('link', { name: 'Back to practice report' }).getAttribute('href'),
+    '#probe/' + practice.id,
+  );
+  await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  await page.getByRole('button', { name: 'Explain score for nakama · Score 70/100' }).click();
+  await page.getByText('Practice ranks agreed after one match.').waitFor();
+  assert.equal(
+    await page.getByRole('link', { name: 'Open assessment report' }).getAttribute('href'),
     '#probe/' + practice.id,
   );
   // Persist two assessments to exercise the score and its source through the real collection.

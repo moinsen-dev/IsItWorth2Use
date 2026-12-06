@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openStore } from '../src/store.js';
 import { followupPlan, seasonTrial, officialQuestions, officialVerdict } from '../src/followup.js';
 import { requestedTrial } from '../src/trial.js';
+import { assessSeason } from '../src/assess.js';
 
 const url = 'https://github.com/heroiclabs/nakama';
 const question =
@@ -103,6 +104,50 @@ test('Fehlender lokaler Spielstand lässt die Saisonfrage offen', async () => {
   const trial = await seasonTrial('/unbenutzt', { id: randomUUID() }, undefined);
   assert.equal(trial.state, 'ungeprüft');
   assert.equal(trial.season, undefined);
+});
+
+test('Saisonbewertung nutzt die Partie und nur die Demo desselben Images, ohne frühere Punkte zu kopieren', async (t) => {
+  const bin = await mkdtemp(join(tmpdir(), 'worth-cli-'));
+  const path = process.env.PATH;
+  t.after(async () => {
+    process.env.PATH = path;
+    await rm(bin, { recursive: true, force: true });
+  });
+  // The isolated CLI fixture returns a score only when it receives both matching observations.
+  await writeFile(
+    join(bin, 'codex'),
+    `#!${process.execPath}
+    const fs = require('node:fs');
+    const input = JSON.parse(fs.readFileSync(0, 'utf8').trim().split('\\n').at(-1));
+    const both = input.previousReleaseDemo?.log === 'DB ready' && input.trial.season.outcome === 'match';
+    fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify({
+      verdict: 'Ausprobieren', summary: 'Practice trial', limits: [],
+      rating: both ? {task: 4, reliability: 2, setup: 3, evidence: 'Same standings.'} : null,
+      ratingGap: both ? null : 'Setup missing.'
+    }));`,
+    { mode: 0o755 },
+  );
+  process.env.PATH = bin;
+  const original = {
+    ...parent,
+    trial: { scenario: { imageId: 'first', log: 'DB ready' } },
+    assessment: { ...parent.assessment, tags: ['Go'], rating: null },
+  };
+  const job = {
+    url,
+    profile: { ...parent.profile, provider: 'codex' },
+    followup: followupPlan(original),
+    trial: { state: 'bestanden', imageId: 'first', season: { outcome: 'match' } },
+  };
+  const result = await assessSeason(job, original);
+  assert.equal(result.rating.reliability, 2);
+  assert.deepEqual(result.tags, ['Go']);
+  assert.equal(result.next, officialQuestions.en);
+  assert.equal(original.assessment.rating, null);
+  job.trial.imageId = 'other';
+  const missing = await assessSeason(job, original);
+  assert.equal(missing.rating, null);
+  assert.equal(missing.ratingGap, 'Setup missing.');
 });
 test('Eine im Folgeauftrag benannte Testdatei wird ausschließlich aus dem vorhandenen Checkout gewählt', () => {
   const files = new Map(

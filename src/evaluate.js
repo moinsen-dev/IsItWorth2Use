@@ -4,7 +4,22 @@ import { tryRepository } from './trial.js';
 import { projectMaturity } from './github.js';
 import { dependencyAudit } from './engineering.js';
 import { seasonTrial } from './followup.js';
-import { assess } from './assess.js';
+import { assess, assessSeason } from './assess.js';
+
+async function review(store, job, getAssessment) {
+  job.status = 'auswertung';
+  store.save(job);
+  try {
+    job.assessment = await getAssessment();
+    job.status = 'fertig';
+  } catch (e) {
+    job.status = 'teilweise';
+    job.error =
+      e instanceof SyntaxError || e.name === 'ZodError'
+        ? 'The AI response did not match the report format.'
+        : e.message;
+  }
+}
 
 export async function evaluate(store, home, job) {
   if (['neon-season', 'neon-official'].includes(job.followup?.kind)) {
@@ -17,6 +32,15 @@ export async function evaluate(store, home, job) {
         store.save(job);
       });
       job.status = job.trial.state === 'ungeprüft' ? 'teilweise' : 'fertig';
+      if (
+        job.followup.kind === 'neon-season' &&
+        job.trial.season &&
+        ['bestanden', 'fehlgeschlagen'].includes(job.trial.state)
+      ) {
+        const parent = store.get(job.followup.parentId);
+        job.maturity = parent.maturity;
+        await review(store, job, () => assessSeason(job, parent));
+      }
     } catch (e) {
       job.status = 'fehlgeschlagen';
       job.error = e.message;
@@ -44,18 +68,7 @@ export async function evaluate(store, home, job) {
     job.maturity = health;
     job.engineering = { ...code, dependencies: audit };
     job.trial = trial;
-    job.status = 'auswertung';
-    store.save(job);
-    try {
-      job.assessment = await assess(job, { ...source.evidence, engineering: job.engineering });
-      job.status = 'fertig';
-    } catch (e) {
-      job.status = 'teilweise';
-      job.error =
-        e instanceof SyntaxError || e.name === 'ZodError'
-          ? 'The AI response did not match the report format.'
-          : e.message;
-    }
+    await review(store, job, () => assess(job, { ...source.evidence, engineering: job.engineering }));
   } catch (e) {
     job.maturity = await maturity;
     job.status = 'fehlgeschlagen';

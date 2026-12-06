@@ -45,9 +45,17 @@ function row(repo, tags, changeSummary) {
   const source = history.find((run) => run.id === insight?.runId);
   const score = scoreInfo(insight, source || latest);
   const verdict = finding(latest);
-  const context = latest?.officialOutcome || latest?.seasonOutcome ? 'Neon Coil' : latest?.followupProject;
+  const context = latest?.officialOutcome
+    ? 'Neon Coil · City League'
+    : latest?.seasonOutcome
+      ? 'Neon Coil'
+      : latest?.followupProject;
   const count = history.length + ' ' + (history.length === 1 ? 'report' : 'reports');
-  const scoreHeading = source?.example ? 'Example assessment' : 'Personal score';
+  const scoreHeading = source?.example
+    ? 'Example assessment'
+    : source?.seasonOutcome
+      ? 'Neon Coil · Practice'
+      : 'Personal score';
   const bibliography = source
     ? reportLink(source, 'Open assessment report') +
       ' <small class="bench-date">' +
@@ -75,7 +83,7 @@ function row(repo, tags, changeSummary) {
     <p>${bibliography || `<a href="#repo/${id}">Go to tool →</a>`}</p></section></article>`;
 }
 
-export function mountWorkbench(root, list, current, changeSummary) {
+export function mountWorkbench(root, list, current, changeSummary, scoreId) {
   if (!list.length) {
     filters.tag = '';
     filters.term = '';
@@ -164,6 +172,18 @@ export function mountWorkbench(root, list, current, changeSummary) {
       }
     }
   });
+
+  const target = rows.find((row) => row.dataset.pick === scoreId);
+  if (target) {
+    if (target.hidden) {
+      filters.tag = filters.term = select.value = search.value = '';
+      filter();
+    }
+    const button = target.querySelector('[data-open="score"]');
+    button.click();
+    button.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center' });
+  }
 
   // Refresh only visible tools. Keep their expanded panels and the active search intact.
   const queue = [];

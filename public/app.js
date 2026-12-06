@@ -99,8 +99,21 @@ function report(job, example, repo) {
   const a = job.assessment,
     t = job.trial,
     inProgress = active(job.status);
+  const scoreLink =
+    repo?.insight?.rating && !repo.archived && repo.insight.runId === job.id
+      ? `<p><a href="#repos/${repo.id}/score">View score in Workbench →</a></p>`
+      : '';
   if (['neon-season', 'neon-official'].includes(job.followup?.kind)) {
-    main.innerHTML = seasonReport(job) + nextStep(job, repo, example) + revisitReport(job, inProgress, repo);
+    const review = a
+      ? `<section class="card section"><h2>Practice season assessment</h2>
+        <p>${esc(a.summary)}</p>${ratingDetails(a, job)}
+        ${a.limits?.length ? `<p><small>${esc(a.limits.join(' '))}</small></p>` : ''}${scoreLink}</section>`
+      : job.status === 'auswertung'
+        ? '<p role="status">Assessing the practice season results…</p>'
+        : job.trial?.season && job.error
+          ? `<p role="alert">Practice assessment unavailable. ${esc(job.error)}</p>`
+          : '';
+    main.innerHTML = seasonReport(job) + review + nextStep(job, repo, example) + revisitReport(job, inProgress, repo);
     return;
   }
   const phases = ['checkout', 'test', 'auswertung'];
@@ -114,7 +127,7 @@ function report(job, example, repo) {
     <div class="grid section"><section class="card verdict"><h3>AI assessment</h3><h2>${esc(localStatus(a?.verdict) || (inProgress ? 'In progress' : 'Verdict pending'))}</h2>
     ${
       a
-        ? `<p>${esc(summary)}</p>${reviewHighlights(job)}${ratingDetails(a, example ? { ...job, example: true } : job)}<div class="divider"></div><h3>Suitable projects</h3>
+        ? `<p>${esc(summary)}</p>${reviewHighlights(job)}${ratingDetails(a, example ? { ...job, example: true } : job)}${scoreLink}<div class="divider"></div><h3>Suitable projects</h3>
     ${a.projects.length ? a.projects.map((p) => `<p><b>${esc(p.name)}</b><br>${technicalText(p.reason)}</p>`).join('') : `<p>No concrete fit with the projects in this profile.</p>`}
     <div class="divider"></div><h3>Open questions</h3><ul>${a.limits.map((l) => `<li>${technicalText(l)}</li>`).join('')}</ul>${nextStep(job, repo, example)}`
         : `<p>${esc(job.error || 'The AI will review the evidence and your profile after the trial.')}</p>`
@@ -193,7 +206,8 @@ async function render() {
         question === 'wiedervorlage',
       );
     if (route === 'projekt') return projectView(space, id, question, render);
-    if (route === 'repos' || route === 'labor') return repositoriesView(space, current, !!profile);
+    if (route === 'repos' || route === 'labor')
+      return repositoriesView(space, current, !!profile, question === 'score' ? id : undefined);
     if (route === 'repo') {
       const repo = await api('/api/repositories/' + encodeURIComponent(id));
       if (!current()) return;

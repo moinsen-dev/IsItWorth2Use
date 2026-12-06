@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+6. Dezember 2026 · [Nakama für Neon Coil in der Werkbank](http://127.0.0.1:4382/#repos/e0c7884a-97fb-45dc-9f1a-49ec12a9d9f0/score) erreicht **90/100 für die Übungssaison**. Die Bewertung gilt für eine Partie im vorbereiteten Labor. Die offizielle Liga bleibt offen.
+
+1. **[Ausgangsprobe](http://127.0.0.1:4382/#probe/2fa23061-1812-4179-95d8-3abdab08c9e9) geprüft.** Der Schnellstart aus Neon Coil übernahm nur dieses Projekt. Fünf Go-Pakete und die Zwei-Client-Demo von Nakama 3.42.0 bestanden. Die passive Prüfung meldete zwei Treffer unter 68 Abhängigkeiten. Der Bericht behält die ursprüngliche Bewertungslücke.
+2. **[Übungssaison](http://127.0.0.1:4382/#probe/1c02db3e-81b3-4961-8652-e0bf3eb2a292) bewertet.** Der konfigurierte KI-Anbieter bewertet jetzt die tatsächlich abgeschlossene Saisonprobe. Beide Clients sahen dieselben Ränge und je einen Punkt. Die Einrichtung mit Migration und Zustandsprüfung dauerte 5,1 Sekunden. Codex vergab 5/5 für die Eignung, 4/5 für die Zuverlässigkeit und 4/5 für die Einrichtung. Die Werkbank zeigt 50 + 20 + 20 und verlinkt den Folgebericht.
+3. **[Offizielle Liga](http://127.0.0.1:4382/#probe/da31ba45-2a08-4ea5-a0b5-6d4e13f7cb1c) getrennt geprüft.** Zwei Spielclients und zwei Bots, keine Wertung, beide Tabellen leer. Die Liga liefert den jüngsten Befund, der Score gehört zur Übungssaison. 35 automatische Tests, der Chromium-Durchlauf und der Neustart mit den gespeicherten Berichten waren erfolgreich. Ein gewertetes Duell erfordert einen botfreien Raum in Neon Coil.
+
+## Vorheriger Stand zum Schnellstart
+
 5. Dezember 2026 · Die englische [Werkbank](http://127.0.0.1:4382/#repos) ist der Einstieg. GitHub-Link oder `owner/repo` einfügen und Enter drücken. Derselbe Start speichert den Fund, setzt beim ersten Lauf das sichtbare Profil und öffnet den laufenden Bericht. **Save only** speichert ohne Checkout. Beim Wiedereinfügen eines archivierten Links ist der frühere Grund vor dem Start sichtbar.
 
 1. **Einstieg und Navigation umgesetzt.** Desktop-Seitenleiste und mobile Navigation führen zu Werkbank, Verlauf, Projektverzeichnis, Archiv, Speicher und Einstellungen. Auf Unterseiten lässt sich eine weitere Probe über **Try a repository** vorbereiten. Der letzte Befund der Werkzeugzeile öffnet unmittelbar seinen Bericht.

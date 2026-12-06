@@ -394,7 +394,9 @@ try {
   try {
     const profile = nested.profile();
     nested.setProfile({ ...profile, projects: [...profile.projects, { name: 'Neon Coil' }] });
-    const practiceRun = nested.start('https://github.com/heroiclabs/nakama');
+    const nakamaParent = nested.start('https://github.com/heroiclabs/nakama');
+    nested.save({ ...nakamaParent, status: 'fertig' }, null);
+    const practiceRun = nested.start(nakamaParent.url);
     const projectId = practiceRun.profile.projects.find((p) => p.name === 'Neon Coil').id;
     const table = [
       { rank: 1, name: 'Alpha', score: 2 },
@@ -404,7 +406,7 @@ try {
       {
         ...practiceRun,
         status: 'fertig',
-        followup: { kind: 'neon-season', parentId: seed.id, projectId, question: 'Practice standings?' },
+        followup: { kind: 'neon-season', parentId: nakamaParent.id, projectId, question: 'Practice standings?' },
         assessment: {
           verdict: 'Ausprobieren',
           summary: 'The adapter stored the match result.',
@@ -414,10 +416,13 @@ try {
         },
         trial: {
           state: 'bestanden',
+          log: 'Independent Nakama reads checked for season, match, owners, ranks and points: match.',
           season: {
             outcome: 'match',
             clients: ['Alpha', 'Beta'],
             season: 'testing',
+            board: 'neon_practice_testing',
+            matchId: 'practice-game',
             views: [table, table],
             officialCounts: [0, 0],
             rankedRoomReady: false,
@@ -450,6 +455,11 @@ try {
     '#probe/' + practice.id,
   );
   await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  await page.getByRole('button', { name: 'Use tested need' }).click();
+  const projectPreview = page.getByRole('dialog');
+  await projectPreview.getByText(/Confirmed for Neon Coil/).waitFor();
+  assert.equal(await projectPreview.getByText('70/100', { exact: true }).count(), 2);
+  await projectPreview.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Explain score for nakama · Score 70/100' }).click();
   await page.getByText('Practice ranks agreed after one match.').waitFor();
   assert.equal(

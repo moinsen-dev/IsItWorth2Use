@@ -2,6 +2,7 @@ import { api, esc, when } from './common.js';
 import { localStatus } from './language.js';
 import { breakdown, rulesLabel } from './scoring.js';
 import { decisionLabel } from './need-options.js';
+import { leagueVerdict } from './followup.js';
 
 const repoName = (item) => item.url.replace('https://github.com/', '');
 
@@ -32,6 +33,17 @@ function result(assessment, title) {
     <strong>${esc(label)}</strong>${esc([localStatus(assessment.verdict), detail].filter(Boolean).join(' · '))}</div>`;
 }
 
+export function leagueContext(league) {
+  if (!league) return '';
+  const detail = [
+    league.bots > 0 ? `${league.humans} players and ${league.bots} bots` : leagueVerdict(league.outcome),
+    league.rated === false && 'No rating recorded',
+    league.empty && 'Both tables were empty',
+  ].filter(Boolean);
+  return `<p class="league-context"><b>Official City League · ${league.outcome === 'match' ? 'Verified' : 'Unverified'}</b><br>
+    ${esc(detail.join(' · '))} · <a href="#probe/${esc(league.runId)}" target="_blank" rel="noopener">League report ↗</a></p>`;
+}
+
 function comparison(item, applied = false) {
   const { before, after, previousReview, sourceDate, runId, scope, reason } = item;
   const prior = breakdown(before),
@@ -54,10 +66,12 @@ function comparison(item, applied = false) {
     </div>
     <p><b>${same ? 'Score and verdict unchanged' : 'Why it changed'}</b> · ${esc(reason)}</p>
     ${ruleChange ? `<p>${esc(ruleChange)}</p>` : ''}
+    ${leagueContext(item.related)}
     <div class="review-evidence"><b>Same trial evidence</b>${tech ? ` · Reliability ${esc(tech.reliability)}/5 · Ease of setup ${esc(tech.setup)}/5` : ''}
       <div>${scope ? esc(scope) + ' · ' : ''}<a href="#probe/${esc(runId)}" target="_blank" rel="noopener">Report · ${esc(when(sourceDate))} ↗</a></div>
       <details><summary>Scoring and evidence</summary>
         <p>${esc(weights.join(' · '))}</p>
+        ${after.findingQuote ? `<p><b>Trial log</b> · “${esc(after.findingQuote)}”</p>` : ''}
         ${tech?.evidence ? `<p>${esc(tech.evidence)}</p>` : ''}
       </details>
     </div>`;

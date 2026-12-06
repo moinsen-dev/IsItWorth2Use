@@ -173,3 +173,153 @@ test('Fresh assessments record current rules and do not need an immediate review
   assert.ok(preview(id)[0].skip);
   assert.equal(breakdown(get(id).insight).total, 90);
 });
+
+function neonLab(t) {
+  const fixture = lab(t);
+  const { store } = fixture;
+  const projectId = store.library.addProject({ name: 'neon_coil' }).id;
+  const url = 'https://github.com/heroiclabs/nakama';
+  const parent = store.start(url);
+  store.save({ ...parent, status: 'fertig' }, null);
+  const job = store.start(url);
+  delete job.need;
+  const rows = [
+    { rank: 1, name: 'Alpha', score: 1 },
+    { rank: 2, name: 'Beta', score: 1 },
+  ];
+  job.status = 'fertig';
+  job.followup = {
+    kind: 'neon-season',
+    projectId,
+    parentId: parent.id,
+    question: 'Compare practice standings.',
+  };
+  job.trial = {
+    state: 'bestanden',
+    log: 'Independent Nakama reads checked for season, match, owners, ranks and points: match.',
+    season: {
+      outcome: 'match',
+      season: '2026-pilot',
+      board: 'neon_practice_2026-pilot',
+      matchId: 'one',
+      clients: ['Alpha', 'Beta'],
+      views: [rows, structuredClone(rows)],
+    },
+  };
+  job.assessment = {
+    verdict: 'Ausprobieren',
+    summary: 'Practice only',
+    projects: [{ name: 'neon_coil', reason: 'Trial completed.' }],
+    rating: { task: 5, reliability: 4, setup: 4, evidence: 'Both practice boards matched.' },
+  };
+  store.save(job, null);
+  const id = store.get(job.id).repositoryId;
+  return {
+    ...fixture,
+    job,
+    id,
+    projectId,
+    confirm: () => fixture.set(id, { mode: 'tested', runId: job.id }),
+  };
+}
+
+test('Confirmed practice need reuses the audited rankings and keeps the bot-filled league duel separate', (t) => {
+  const { get, preview, confirm, store, job, id, projectId, apply } = neonLab(t);
+  assert.equal(get(id).need.mode, 'unknown');
+  assert.match(preview(id)[0].skip, /Use tested need/);
+  const original = store.get(job.id);
+  confirm();
+  assert.equal(get(id).need.testedRunId, job.id);
+  assert.equal(get(id).links[0].projectId, projectId);
+  const [prior] = preview(id);
+  const league = store.start(job.url);
+  league.status = 'fertig';
+  league.followup = { kind: 'neon-official', parentId: job.id, projectId };
+  league.trial = {
+    state: 'fehlgeschlagen',
+    official: { humans: 2, bots: 2, rated: false, views: [[], []], outcome: 'bots' },
+  };
+  store.save(league, null);
+  assert.throws(() => apply(prior), { status: 409 });
+  const [proposal] = preview(id);
+  assert.equal(proposal.runId, job.id);
+  assert.equal(proposal.after.scoring.total, 90);
+  assert.match(proposal.reason, /Alpha at rank 1.*Beta at rank 2/);
+  assert.equal(proposal.related.runId, league.id);
+  assert.equal(proposal.related.rated, false);
+  assert.equal(proposal.related.empty, true);
+  apply(proposal);
+  assert.equal(get(id).reviews[0].related.bots, 2);
+  assert.equal(get(id).reviewStatus, 'current');
+  assert.deepEqual(store.get(job.id), original);
+  store.library.unlink(id, { projectId });
+  assert.equal(get(id).need.mode, 'unknown');
+});
+
+test('A suggestion, unrelated task, malformed standings or a missing log cannot confirm a project trial', (t) => {
+  const { store, job, confirm, get, id, set, preview } = neonLab(t);
+  for (const change of [
+    (j) => delete j.followup,
+    (j) => (j.followup.parentId = 'unrelated'),
+    (j) => (j.followup.projectId = 'wrong'),
+    (j) => (j.profile.projects = []),
+    (j) => (j.example = true),
+    (j) => (j.trial.log = '99 passed'),
+    (j) => (j.trial.season.views = [[], []]),
+    (j) => j.trial.season.views[1][0].score++,
+    (j) => (j.trial.season.clients = ['Alpha', 'Alpha']),
+    (j) => (j.trial.season.board = 'official'),
+    (j) => (j.need = { mode: 'confirmed', text: 'A different user task' }),
+  ]) {
+    const copy = structuredClone(job);
+    change(copy);
+    store.save(copy, null);
+    assert.ok(!get(id).testedNeed);
+    assert.throws(confirm, { status: 409 });
+    assert.equal(get(id).links.length, 0);
+  }
+  store.save(job, null);
+  set(id, { mode: 'pass', reason: 'workflow' });
+  assert.throws(confirm, { status: 409 });
+  assert.equal(preview(id)[0].after.verdict, 'Zurückstellen');
+  set(id, { mode: 'confirmed', text: 'Can we play an official match without bots?' });
+  assert.equal(preview(id)[0].after.rating, null);
+});
+
+test('A pinned project follow-up carries its exact question and needs a matching log entry', (t) => {
+  const { store, preview, get, set } = lab(t);
+  const projectId = store.library.addProject({ name: 'Arena' }).id;
+  const url = 'https://github.com/team/adapter';
+  const parent = store.start(url, 'en', undefined, [projectId]);
+  const question = 'Can both clients resume the session?';
+  store.save({ ...parent, status: 'fertig', assessment: { next: question, verdict: 'Offen' } }, null);
+  const { job } = store.startFollowup(parent.id, 'en', crypto.randomUUID());
+  const id = store.get(job.id).repositoryId;
+  assert.equal(job.followup.projectId, projectId);
+  const check = {
+    source: 'trial',
+    outcome: 'resolved',
+    quote: 'Both clients reconnected',
+    explanation: 'Both resumed play.',
+  };
+  job.status = 'fertig';
+  job.trial = { state: 'bestanden', log: '1 passed' };
+  job.assessment = scoreAssessment(
+    {
+      verdict: 'Offen',
+      followupCheck: check,
+      rating: { setup: 3, reliability: 4, evidence: 'Repeated reads.' },
+    },
+    job.need,
+  );
+  store.save(job, null);
+  assert.ok(!get(id).testedNeed);
+  job.trial.log = check.quote;
+  store.save(job, null);
+  assert.equal(get(id).testedNeed.text, question);
+  set(id, { mode: 'tested', runId: job.id });
+  const [proposal] = preview(id);
+  assert.equal(proposal.after.rating, null);
+  assert.match(proposal.reason, /did not record a task-fit rating/);
+  assert.equal(proposal.after.findingQuote, check.quote);
+});

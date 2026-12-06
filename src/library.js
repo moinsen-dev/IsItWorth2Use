@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { projectSchema } from './profile.js';
 import { createPortfolio } from './portfolio.js';
 import { needFor, preparePreference } from './need.js';
-import { previewItem, reviewStatus } from './reevaluation.js';
+import { previewItem, reviewStatus, testedProjectNeed } from './reevaluation.js';
 
 const questionText = z.string().trim().min(1).max(600);
 const assignment = z.object({ projectId: z.uuid(), questionId: z.uuid().optional() });
@@ -23,6 +23,7 @@ export function atomic(db, task) {
 
 export function createLibrary(db, normalizeUrl) {
   const q = (sql) => db.prepare(sql);
+  const loadRun = (id) => JSON.parse(q('SELECT data FROM runs WHERE id=?').get(id).data);
   function ensureRepository(url) {
     const key = normalizeUrl(url).toLowerCase();
     q('INSERT INTO repositories(id,url) VALUES(?,?) ON CONFLICT(url) DO NOTHING').run(randomUUID(), key);
@@ -100,6 +101,7 @@ export function createLibrary(db, normalizeUrl) {
   const historySql = `SELECT id, repo_id AS repositoryId, created, json_extract(data,'$.status') AS status,
     json_extract(data,'$.followup.parentId') AS parentId, json_extract(data,'$.finished') AS finished, json_extract(data,'$.commit') AS sha,
     json_extract(data,'$.followup.projectName') AS followupProject, json_extract(data,'$.followup.question') AS followupQuestion,
+    json_extract(data,'$.followup.projectId') AS followupProjectId, json_extract(data,'$.followup.kind') AS followupKind,
     json_extract(data,'$.trial.official.outcome') AS officialOutcome, json_extract(data,'$.trial.season.outcome') AS seasonOutcome,
     json_extract(data,'$.assessment.followupCheck.explanation') AS followupFinding,
     json_extract(data,'$.trial.command') AS command, json_extract(data,'$.need.text') AS needText,
@@ -126,8 +128,9 @@ export function createLibrary(db, normalizeUrl) {
     for (const run of runs) run.assessedProjects = JSON.parse(run.assessedProjects);
     const byRepo = Map.groupBy(runs, (run) => run.repositoryId);
     const reviews = Map.groupBy(
-      q(`SELECT id,repo_id,run_id,created,data FROM reevaluations ${id ? 'WHERE repo_id=?' : ''} ORDER BY id DESC`)
-        .all(...(id ? [id] : [])),
+      q(
+        `SELECT id,repo_id,run_id,created,data FROM reevaluations ${id ? 'WHERE repo_id=?' : ''} ORDER BY id DESC`,
+      ).all(...(id ? [id] : [])),
       (row) => row.repo_id,
     );
     const links = q(
@@ -204,6 +207,39 @@ export function createLibrary(db, normalizeUrl) {
         error: error?.baselineId === (baseline?.id || null) ? error : null,
       };
       repo.need = needFor(repo, preferences.get(row.id), open);
+      if (
+        latestReport?.followupProjectId &&
+        !archived &&
+        !latestReport.example &&
+        history.some((run) => run.id === latestReport.parentId && !run.example)
+      ) {
+        const project = q(`SELECT p.id,p.name FROM projects p LEFT JOIN kajuto_projects k ON k.project_id=p.id
+          WHERE p.id=? AND p.active=1 AND (k.project_id IS NULL OR (k.present=1 AND k.status NOT IN ('Stopped','Frozen')))`).get(
+          latestReport.followupProjectId,
+        );
+        const source = loadRun(latestReport.id);
+        repo.testedNeed = testedProjectNeed(source, project);
+        const league = history.find(
+          (run) =>
+            run.parentId === source.id &&
+            run.followupKind === 'neon-official' &&
+            run.followupProjectId === latestReport.followupProjectId &&
+            !run.example &&
+            run.status === 'fertig' &&
+            run.officialOutcome,
+        );
+        if (league && latestReport.followupKind === 'neon-season') {
+          const { humans, bots, rated, views, outcome } = loadRun(league.id).trial.official;
+          repo.leagueFinding = {
+            runId: league.id,
+            humans,
+            bots,
+            rated,
+            outcome,
+            empty: views?.length === 2 && views.every((view) => view.length === 0),
+          };
+        }
+      }
       const applied = repo.reviews.find((review) => review.runId === latestReport?.id);
       if (applied) Object.assign(repo.insight, applied.after, { needText: applied.after.scoring.need.text });
       repo.reviewStatus = reviewStatus(repo);
@@ -216,7 +252,7 @@ export function createLibrary(db, normalizeUrl) {
     return result;
   }
   function preview(repo) {
-    return previewItem(repo, (id) => JSON.parse(q('SELECT data FROM runs WHERE id=?').get(id).data));
+    return previewItem(repo, loadRun);
   }
   return {
     activeProjects,
@@ -225,6 +261,7 @@ export function createLibrary(db, normalizeUrl) {
     recordFit: portfolio.recordFit,
     projectQuestions,
     ensureRepository,
+    link,
     putProject,
     entries,
     repository,
@@ -235,7 +272,10 @@ export function createLibrary(db, normalizeUrl) {
     },
     applyReevaluation(input) {
       const selection = z.object({ id: z.uuid(), token: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
-      const { selections } = z.object({ selections: z.array(selection).min(1) }).strict().parse(input);
+      const { selections } = z
+        .object({ selections: z.array(selection).min(1) })
+        .strict()
+        .parse(input);
       return atomic(db, () => {
         const single = selections.length === 1 ? selections[0].id : null;
         const repos = new Map(entries(single, []).map((r) => [r.id, r]));
@@ -246,14 +286,18 @@ export function createLibrary(db, normalizeUrl) {
           const item = repo && preview(repo);
           if (item?.token !== token)
             throw Object.assign(
-              new Error('The preview is out of date. Refresh it to review the latest changes. Nothing was applied.'),
+              new Error(
+                'The preview is out of date. Refresh it to review the latest changes. Nothing was applied.',
+              ),
               { status: 409 },
             );
           repos.delete(id);
-          const { before, after, reason, scope, sourceDate, previousReview } = item;
+          const { before, after, reason, scope, sourceDate, previousReview, related } = item;
           insert.run(
-            id, item.runId, created,
-            JSON.stringify({ before, after, reason, scope, sourceDate, previousReview }),
+            id,
+            item.runId,
+            created,
+            JSON.stringify({ before, after, reason, scope, sourceDate, previousReview, related }),
           );
         }
         return { applied: selections.length };
@@ -326,15 +370,21 @@ export function createLibrary(db, normalizeUrl) {
     },
     unlink(id, input) {
       const { projectId, questionId } = assignment.parse(input);
-      if (
-        !q('DELETE FROM assignments WHERE repo_id=? AND project_id=? AND question_id=?').run(
-          id,
-          projectId,
-          questionId || '',
-        ).changes
-      )
-        throw missing('Zuordnung');
-      return { id };
+      return atomic(db, () => {
+        if (
+          !q('DELETE FROM assignments WHERE repo_id=? AND project_id=? AND question_id=?').run(
+            id,
+            projectId,
+            questionId || '',
+          ).changes
+        )
+          throw missing('Zuordnung');
+        if (!questionId)
+          q(
+            `DELETE FROM repository_needs WHERE repo_id=? AND data ->> 'projectId'=? AND data ->> 'testedRunId' IS NOT NULL`,
+          ).run(id, projectId);
+        return { id };
+      });
     },
     saveArchiveScan(id, snapshot, error) {
       q(

@@ -5,7 +5,7 @@ import { leagueVerdict, practiceVerdict } from './followup.js';
 import { projectHints, repositoryBrief } from './repository-brief.js';
 import { currentAssessment, decisionLabel, paused } from './need-options.js';
 import { bindNeeds, needActions, needNote, signalText } from './needs.js';
-import { reviewBadge, reviewHistory } from './reevaluation.js';
+import { leagueContext, reviewBadge, reviewHistory } from './reevaluation.js';
 
 const key = (text) => text.trim().toLocaleLowerCase(locale);
 const filters = { term: '', tag: '' };
@@ -50,8 +50,9 @@ function row(repo, tags, changeSummary) {
   const score = scoreInfo(insight, source || latest);
   const personal = currentAssessment(repo);
   const reviewed = repo.reviews.some((review) => review.runId === source?.id);
-  const verdict = personal && reviewed ? localStatus(insight.verdict)
-    : personal && latest?.id === source?.id ? finding(latest) : decisionLabel(repo);
+  const verdict = personal && latest?.id === source?.id
+    ? reviewed ? localStatus(insight.verdict) : finding(latest)
+    : personal && latest?.officialOutcome ? finding(latest) : decisionLabel(repo);
   const context = latest?.officialOutcome
     ? 'Neon Coil · City League'
     : latest?.seasonOutcome
@@ -93,7 +94,10 @@ function row(repo, tags, changeSummary) {
     }
     <div class="brief-links">${latest ? reportLink(latest, 'Read latest report') : ''}<a href="#repo/${id}">Open tool details →</a></div></section>
     <section class="bench-panel" id="score-${id}" hidden><h3>${scoreHeading} · ${esc(name)}</h3>
-    ${!personal && insight?.rating ? '<p class="need-caption">This score describes the task tested in the original report. It does not establish a current need.</p>' : ''}${score.body}
+    ${!personal && insight?.rating ? `<p class="need-caption">${repo.need.testedRunId === source?.id
+      ? 'You confirmed the tested project need. Re-evaluate to compare it with the original score.'
+      : 'This score describes the task tested in the original report. It does not establish a current need.'}</p>` : ''}${score.body}
+    ${leagueContext(repo.leagueFinding)}
     <p>${bibliography || `<a href="#repo/${id}">Go to tool →</a>`}</p>${reviewHistory(repo)}</section></article>`;
 }
 

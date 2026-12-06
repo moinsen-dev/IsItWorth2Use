@@ -1001,6 +1001,12 @@ body:has(.review-dialog[open]) { overflow: hidden; }
 .review-evidence summary, .review-history > summary { padding-block: 6px; color: var(--green); cursor: pointer; }
 .review-evidence p { font-size: inherit; }
 .review-history section { padding-block: 14px; }
+.league-context {
+  border-left: 3px solid var(--rust);
+  padding: 7px 12px;
+  background: color-mix(in srgb, var(--rust) 6%, var(--surface));
+  font-size: .91rem;
+}
 .review-skip { padding-block: 12px 0; }
 .review-skip p { margin: 2px 0; }
 .review-actions { justify-content: flex-end; padding-block: 12px; }

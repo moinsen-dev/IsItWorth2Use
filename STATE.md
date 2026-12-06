@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+6. Dezember 2026 · **[Nakama für Neon Coil](http://127.0.0.1:4382/#repos/e0c7884a-97fb-45dc-9f1a-49ec12a9d9f0/score) ist neu bewertet.** Der Nutzer hat den Bedarf bestätigt. Projekt und geprüfte Frage sind lokal verknüpft. Die Vorschau zeigt weiterhin 90/100 für die Übungsrangliste. Die Übernahme über „Apply“ bleibt dem Nutzer vorbehalten.
+
+1. **Ursache geklärt.** Projekt und Frage standen in der Folgeprobe. Die Bedarfserkennung kannte nur manuelle Eingaben und verknüpfte offene Projektfragen. Der ältere Übungsbericht hatte zudem kein gesondertes Feld für den Bedarfsnachweis.
+2. **Umgesetzt.** „Use tested need“ verbindet die geprüfte Frage mit dem konkreten Projekt und seinem Bericht. Die Werkbank prüft dafür den protokollierten Befund, bei Nakama zusätzlich Saison, Partie, Spieler und beide Tabellen. Ein bloßer Projektvorschlag oder eine andere Aufgabe übernimmt den Score nicht.
+3. **Geprüft.** Die [Übung](http://127.0.0.1:4382/#probe/1c02db3e-81b3-4961-8652-e0bf3eb2a292) zeigte beiden Clients dieselbe Rangfolge. Die [offizielle Liga](http://127.0.0.1:4382/#probe/da31ba45-2a08-4ea5-a0b5-6d4e13f7cb1c) bleibt separat offen. Zwei Bots spielten mit, die Partie blieb ungewertet, beide Tabellen waren leer. 96 Tests und der isolierte Browserdurchlauf bestanden. Der Live-Vergleich samt Originalzitat ist geöffnet. Keine neue Partie, alle 16 Berichte haben die unveränderte gemeinsame Prüfsumme.
+
+## Vorheriger Stand zur Neubewertung
+
 6. Dezember 2026 · **Neubewertung mit Vorschau ist in der [Werkbank](http://127.0.0.1:4382/#repos) verfügbar.** Alle drei Schritte sind abgeschlossen. Keine Bewertung aus dem persönlichen Labor wurde übernommen.
 
 1. **Regeln und Verlauf umgesetzt.** Neue Bewertungen speichern Regelversion, Gewichte, Gesamtwert und Bedarf. Die Vorschau rechnet lokal mit dem ursprünglichen bewerteten Bericht und der aktuellen Entscheidung. Nur eine bestätigte Auswahl erzeugt Einträge im Verlauf. Bei einer veralteten Auswahl wird der gesamte Vorgang zurückgerollt. Ein neuer bewerteter Bericht hat Vorrang.

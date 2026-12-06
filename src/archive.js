@@ -221,7 +221,15 @@ export function createArchive(db, home, library) {
       idle(id);
       const repo = library.repository(id);
       if (repo.archived) throw conflict('Restore the repository before changing your decision.');
-      const rule = preparePreference(input, library.projectQuestions());
+      let rule;
+      if (input?.mode === 'tested') {
+        const { runId } = z.object({ mode: z.literal('tested'), runId: z.uuid() }).strict().parse(input);
+        if (repo.need.mode !== 'unknown' || repo.testedNeed?.testedRunId !== runId)
+          throw conflict('The project trial or your decision changed. Review the current need first.');
+        const { projectId, project, text, testedRunId } = repo.testedNeed;
+        library.link(id, { projectId });
+        rule = { mode: 'confirmed', text, projectId, project, testedRunId };
+      } else rule = preparePreference(input, library.projectQuestions());
       if (rule.mode === 'archive') {
         context(id);
         const reason = [reasons[rule.reason], rule.note].filter(Boolean).join(' · ');

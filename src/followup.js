@@ -18,6 +18,47 @@ export const officialQuestions = {
   de: 'Können zwei Neon-Coil-Clients ohne Bots eine gewertete Partie spielen und sehen danach beide denselben Stand in der offiziellen Saisonrangliste?',
   en: 'Can two Neon Coil clients play a ranked match without bots and then see the same official season standings?',
 };
+
+// Older practice reports predate needCheck. Reconstruct only the exact observation
+// recorded by the two-client harness. An empty or identical pair alone is insufficient.
+export function practiceFinding(job) {
+  const { season, log, state } = job.trial || {};
+  const project = neonProject(job);
+  if (
+    !project ||
+    project.id !== job.followup?.projectId ||
+    job.followup.kind !== 'neon-season' ||
+    state !== 'bestanden' ||
+    season?.outcome !== 'match' ||
+    !season.season ||
+    !season.matchId ||
+    season.board !== 'neon_practice_' + season.season ||
+    !Array.isArray(season.clients) ||
+    season.clients.length !== 2 ||
+    !season.clients.every((name) => typeof name === 'string' && name.trim()) ||
+    new Set(season.clients).size !== 2 ||
+    !Array.isArray(season.views) ||
+    season.views.length !== 2
+  )
+    return null;
+  const [a, b] = season.views;
+  if (
+    !Array.isArray(a) ||
+    a.length !== 2 ||
+    !isDeepStrictEqual(a, b) ||
+    !a.every((row, i) => row?.rank === i + 1 && Number.isInteger(row.score) && row.score >= 1) ||
+    a[0].score < a[1].score ||
+    !season.clients.every((name) => a.some((row) => row.name === name))
+  )
+    return null;
+  const quote = 'Independent Nakama reads checked for season, match, owners, ranks and points: match.';
+  if (!log?.includes(quote)) return null;
+  return {
+    text: 'Do both Neon Coil clients see the same Nakama practice standings after a Dominion match?',
+    explanation: `Both clients saw ${a.map((r) => r.name + ' at rank ' + r.rank + ' (' + r.score + (r.score === 1 ? ' point)' : ' points)')).join(' and ')}. The lab adapter submitted the result of one practice match.`,
+    quote,
+  };
+}
 export function followupPlan(parent) {
   if (parent.example || !['fertig', 'teilweise'].includes(parent.status)) return null;
   if (parent.followup?.kind === 'neon-season' && parent.trial?.season) {
@@ -33,6 +74,8 @@ export function followupPlan(parent) {
   }
   const question = parent.assessment?.next?.trim();
   if (!question) return null;
+  const selected =
+    parent.projectsPinned && parent.profile.projects.length === 1 && parent.profile.projects[0];
   const project = neonProject(parent);
   const neon =
     project &&
@@ -51,7 +94,9 @@ export function followupPlan(parent) {
             parent.trial?.scenario?.image?.match(/nakama:(\d+\.\d+\.\d+)$/)?.[1] ||
             parent.maturity?.release?.tag,
         }
-      : {}),
+      : selected?.id
+        ? { projectId: selected.id, projectName: selected.name }
+        : {}),
   };
 }
 export async function seasonTrial(home, job, projectPath, onProgress) {

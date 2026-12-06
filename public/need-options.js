@@ -40,6 +40,8 @@ export function currentAssessment(repo) {
     repo.need.text === repo.insight?.needText &&
     (!assessed ||
       (assessed.questionId === (repo.need.questionId ?? null) &&
+        assessed.testedRunId === repo.need.testedRunId &&
+        assessed.projectId === repo.need.projectId &&
         assessed.project === (repo.need.project ?? null)))
   );
 }

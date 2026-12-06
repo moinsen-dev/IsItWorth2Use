@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { checkedReason } from './assess.js';
+import { practiceFinding } from './followup.js';
 import { applyNeed } from './need.js';
 import { decisionLabel, watches } from '../public/need-options.js';
 import { breakdown, currentRules } from '../public/scoring.js';
@@ -8,9 +9,46 @@ import { breakdown, currentRules } from '../public/scoring.js';
 // A GitHub signal can change during a preview. Only the user's decision affects scoring.
 export function scoringNeed(need = { mode: 'unknown' }) {
   const { mode, text, project, questionId, reason, since } = need;
-  if (mode === 'confirmed') return { mode, text, project: project ?? null, questionId: questionId ?? null };
+  if (mode === 'confirmed')
+    return {
+      mode,
+      text,
+      project: project ?? null,
+      questionId: questionId ?? null,
+      ...(need.testedRunId ? { testedRunId: need.testedRunId, projectId: need.projectId } : {}),
+    };
   if (mode === 'watch' || mode === 'pass') return { mode, reason: reason ?? null, since };
   return { mode };
+}
+
+// A project suggestion alone is never evidence or consent. Offer a first-class
+// project question only when a finished follow-up actually exercised it.
+export function testedProjectNeed(job, project) {
+  const plan = job.followup;
+  if (
+    job.example ||
+    job.status !== 'fertig' ||
+    !project ||
+    project.id !== plan?.projectId ||
+    !job.profile.projects.some((p) => p.id === project.id) ||
+    !plan.question?.trim() ||
+    (job.need && job.need.mode !== 'unknown')
+  )
+    return null;
+  let finding;
+  if (plan.kind === 'neon-season') finding = practiceFinding(job);
+  if (plan.kind === 'evidence' && job.assessment?.followupCheck?.quote) {
+    const check = checkedReason(job.assessment.followupCheck, job.trial);
+    if (['resolved', 'persists'].includes(check.outcome))
+      finding = {
+        text: plan.question,
+        explanation: check.explanation,
+        quote: check.quote,
+        outcome: check.outcome,
+      };
+  }
+  if (!finding || finding.text.length > 600) return null;
+  return { ...finding, project: project.name, projectId: project.id, testedRunId: job.id };
 }
 
 export function scoreAssessment(assessment, need) {
@@ -27,6 +65,12 @@ function missingEvidence(repo) {
     return 'Wait for the running trial to finish.';
   if (!insight) return 'Run a trial to collect evidence for an assessment.';
   if (insight.example) return 'Example report only. Run your own trial to assess this repository.';
+  if (repo.need.mode === 'unknown' && repo.testedNeed)
+    return (
+      'A project trial tested this need for ' +
+      repo.testedNeed.project +
+      '. Choose “Use tested need” in the Workbench to confirm it first.'
+    );
   const source = history.find((run) => run.id === insight.runId);
   if (![source.test, source.scenario].some((state) => ['bestanden', 'fehlgeschlagen'].includes(state)))
     return 'No completed test or scenario. ' + (insight.ratingGap || 'A new trial is needed.');
@@ -71,6 +115,22 @@ function reassess(job, repo) {
     reason = `You chose to wait for “${[watches[need.condition], need.keyword].filter(Boolean).join(' · ')}”. Personal scoring is paused.`;
   } else if (need.mode === 'unknown') {
     reason = 'No need is confirmed. A successful trial alone cannot establish personal fit.';
+  } else if (
+    repo.testedNeed &&
+    need.testedRunId === job.id &&
+    need.projectId === repo.testedNeed.projectId &&
+    need.text === repo.testedNeed.text
+  ) {
+    const finding = repo.testedNeed;
+    if (finding.outcome === 'persists') assessment.verdict = 'Zurückstellen';
+    const project = job.followup.kind === 'neon-season' ? 'Neon Coil' : need.project;
+    reason = `Confirmed for ${project} · ${finding.text} ${finding.explanation}`;
+    assessment.findingQuote = finding.quote;
+    if (breakdown(assessment).total === null) {
+      applyNeed(assessment, { mode: 'unknown' });
+      assessment.ratingGap = 'The trial did not record a task-fit rating for this need.';
+      reason += ' ' + assessment.ratingGap;
+    }
   } else {
     const check = job.assessment.needCheck;
     const sameNeed =
@@ -108,6 +168,7 @@ export function previewItem(repo, loadRun) {
     before,
     after,
     reason,
+    related: repo.leagueFinding,
     scope: [
       job.trial.season && 'Practice season',
       job.trial.scenario?.scope || job.trial.scope || job.followup?.question,

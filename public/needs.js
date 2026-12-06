@@ -15,6 +15,7 @@ export function needNote(repo) {
   if (n.mode === 'watch') return esc([watches[n.condition], n.keyword].filter(Boolean).join(' · '));
   if (n.mode === 'pass') return esc(n.note || 'Skip this trial. Your earlier evidence is still available.');
   if (n.mode === 'archive') return esc(repo.archived.reason);
+  if (repo.testedNeed) return esc('Tested for ' + repo.testedNeed.project + ' · ' + repo.testedNeed.text);
   return 'An AI suggestion alone does not establish a need.';
 }
 
@@ -28,6 +29,7 @@ const options = (items, value) =>
 export function needActions(repo, inline = false) {
   if (repo.archived) return '';
   const n = repo.need,
+    tested = n.mode === 'unknown' && repo.testedNeed,
     waiting = n.mode === 'watch',
     pass = n.mode === 'pass';
   return `<div class="need-controls${inline ? ' need-inline' : ''}" data-needs="${repo.id}">
@@ -35,7 +37,8 @@ export function needActions(repo, inline = false) {
     <div data-need-signal>${signalText(repo)}</div>
     <div class="need-buttons">
     ${pass ? control('pass', 'Archive with reason', true) : ''}
-    ${control('confirmed', n.mode === 'confirmed' ? 'Edit need' : 'Set need', !pass && n.mode === 'unknown')}
+    ${tested ? control('tested', 'Use tested need', true) : ''}
+    ${control('confirmed', n.mode === 'confirmed' ? 'Edit need' : 'Set need', !tested && n.mode === 'unknown')}
     ${!pass ? control('pass', 'Not for me') : ''}
     ${control('watch', waiting ? 'Edit watch' : 'Watch for…')}
     ${waiting ? control('clear', 'Stop watching') : ''}
@@ -112,7 +115,9 @@ export function bindNeeds(container, repo, render, checkUpdates) {
       else {
         await render();
         const updated = document.querySelector('[data-needs="' + repo.id + '"]');
-        updated?.querySelector('button')?.focus({ preventScroll: true });
+        if (data.mode === 'tested' && updated?.querySelector('[data-reevaluate]'))
+          updated.querySelector('[data-reevaluate]').click();
+        else updated?.querySelector('button')?.focus({ preventScroll: true });
       }
     } catch (e) {
       error.textContent = e.message;
@@ -126,6 +131,7 @@ export function bindNeeds(container, repo, render, checkUpdates) {
     if (!button || busy) return;
     const mode = button.dataset.pickNeed;
     error.textContent = '';
+    if (mode === 'tested') return save({ mode, runId: repo.testedNeed.testedRunId });
     if (mode === 'clear') return save({ mode });
     if (mode === 'close' || (opener === button && !panel.hidden && mode !== 'updates')) {
       panel.hidden = true;
@@ -157,6 +163,12 @@ export function bindNeeds(container, repo, render, checkUpdates) {
     e.preventDefault();
     const form = e.target;
     const mode = form.dataset.choice === 'pass' ? e.submitter?.value || 'pass' : form.dataset.choice;
-    save({ mode, ...Object.fromEntries(new FormData(form)) });
+    const data = { mode, ...Object.fromEntries(new FormData(form)) };
+    if (mode === 'confirmed' && repo.need.testedRunId && data.text.trim() === repo.need.text) {
+      panel.hidden = true;
+      opener?.focus();
+      return;
+    }
+    save(data);
   });
 }

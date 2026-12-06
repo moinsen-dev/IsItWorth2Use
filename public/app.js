@@ -6,6 +6,7 @@ import { api, esc, when } from './common.js';
 import { archiveView, storageView, cleanupView, ratingDetails } from './lifecycle.js';
 import { locale, tr, localStatus } from './language.js';
 import { projectsView, projectView, repositoriesView, repositoryView } from './workspace.js';
+import { starsView } from './stars.js';
 const main = document.querySelector('#main');
 const notice = document.querySelector('#notice');
 const nameOf = (url) => url.replace('https://github.com/', '');
@@ -170,7 +171,7 @@ async function render() {
       ? space.repositories.find((r) => r.history.some((run) => run.id === id))?.id
       : id;
     const archived = space.repositories.find((r) => r.id === repoId)?.archived;
-    const nav = ['archiv', 'speicher', 'profil', 'trials'].includes(route)
+    const nav = ['archiv', 'speicher', 'profil', 'trials', 'stars'].includes(route)
       ? route
       : route === 'probe'
         ? 'trials'
@@ -182,6 +183,7 @@ async function render() {
               : 'repos'
             : 'projekte';
     updateShell(route, nav, space, profile, system, id);
+    if (route === 'stars') return await starsView(main, space, profile, current, id, say);
     if (route === 'trials') return historyView(main, space);
     if (route === 'archiv') return archiveView(space.repositories);
     if (route === 'speicher') return storageView(space.repositories, current);

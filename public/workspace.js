@@ -197,7 +197,7 @@ export function projectView(space, id, selected, render) {
     <div class="grid"><section class="card"><h2>Open questions</h2>${open.map(question).join('') || `<p>No open questions for this project.</p>`}
     <form class="section" id="new-question"><label>New question<input name="text" required maxlength="600"></label><button>Add question</button>${formError}</form>
     ${closed.length ? `<details class="section"><summary>Answered questions (${closed.length})</summary>${closed.map(question).join('')}</details>` : ''}</section>
-    <aside class="card aside"><h2>Tools for this project</h2>${assigned.length ? `<ul>${assigned.map((r) => `<li>${repoLink(r)}<small>${r.history[0] ? esc(reportText(r.history[0])) : 'No trial yet'}</small></li>`).join('')}</ul>` : `<p>Save a find for this project or for a specific question.</p>`}
+    <aside class="card aside"><h2>Tools for this project</h2>${space.stars?.total ? `<p><a href="#stars/${p.id}">Find matching GitHub stars →</a></p>` : ''}${assigned.length ? `<ul>${assigned.map((r) => `<li>${repoLink(r)}<small>${r.history[0] ? esc(reportText(r.history[0])) : 'No trial yet'}</small></li>`).join('')}</ul>` : `<p>Save a find for this project or for a specific question.</p>`}
     <div class="divider"></div>${bookmarkForm(p, space.repositories)}</aside></div>
     ${
       suggestions.length

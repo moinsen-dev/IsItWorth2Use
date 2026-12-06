@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+6. Dezember 2026 · Der [Ideenpool für GitHub-Sterne](http://127.0.0.1:4382/#stars) läuft mit 1.866 öffentlichen Repositories. Die Werkbank enthält weiterhin drei Werkzeuge und 13 Prüfberichte.
+
+1. **Import und Abgleich geprüft.** 19 GitHub-Seiten ergaben 1.866 eindeutige Einträge, davon 178 auf GitHub archiviert. Nach Serverneustart und manuellem Abgleich blieb der Bestand vollständig. Bei laufendem Labor werden neue Sterne alle 30 Minuten abgeholt, der Gesamtbestand nach 24 Stunden. Beim Import wird kein Quellcode geladen oder ausgeführt.
+2. **Projektbezug geprüft.** Für 793 Repositories gibt es Hinweise auf insgesamt 169 der 313 vorhandenen Projekte. Berichte und Verknüpfungen stehen vor Vorschlägen aus lokalen Textvergleichen mit MiniLM und Stichwörtern. [Neon Coil](http://127.0.0.1:4382/#stars/8be1430e-af4a-4f50-8a71-b9b2c9538d8b) findet Nakama mit dem Beleg der Übungssaison und Flame als ungetesteten Vorschlag. Die Vorschläge allein erzeugen keinen Score.
+3. **Bedienung geprüft.** 40 automatische Tests und der Browserdurchlauf bestanden. Suche, Projektfilter und Abgleich wurden zusätzlich mit den echten Daten geprüft. Ausblenden, Wiederherstellen, Speichern und Probestart liefen in einem getrennten Testlabor. Die mobilen Filter sind einklappbar. Ausblenden wirkt nur lokal.
+
+## Vorheriger Stand zur Nakama-Bewertung
+
 6. Dezember 2026 · [Nakama für Neon Coil in der Werkbank](http://127.0.0.1:4382/#repos/e0c7884a-97fb-45dc-9f1a-49ec12a9d9f0/score) erreicht **90/100 für die Übungssaison**. Die Bewertung gilt für eine Partie im vorbereiteten Labor. Die offizielle Liga bleibt offen.
 
 1. **[Ausgangsprobe](http://127.0.0.1:4382/#probe/2fa23061-1812-4179-95d8-3abdab08c9e9) geprüft.** Der Schnellstart aus Neon Coil übernahm nur dieses Projekt. Fünf Go-Pakete und die Zwei-Client-Demo von Nakama 3.42.0 bestanden. Die passive Prüfung meldete zwei Treffer unter 68 Abhängigkeiten. Der Bericht behält die ursprüngliche Bewertungslücke.

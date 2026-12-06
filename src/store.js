@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { atomic, createLibrary } from './library.js';
 import { createArchive } from './archive.js';
+import { createStars } from './stars.js';
 import { followupPlan } from './followup.js';
 import { profileSchema } from './profile.js';
 
@@ -48,6 +49,7 @@ export function openStore(home) {
   }
   return {
     library,
+    stars: createStars(db),
     archive,
     profile,
     save,

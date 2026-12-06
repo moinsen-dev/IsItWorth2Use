@@ -1,0 +1,33 @@
+{
+  "git" : {
+    "github_url" : "https:\/\/github.com\/moinsen-dev\/ItIsWorth2Use",
+    "has_uncommitted_changes" : false,
+    "is_repo" : true
+  },
+  "project_path" : "\/Users\/udi\/work\/moinsen\/ideas\/ItIsWorth2Use",
+  "pumuckl_version" : 1,
+  "report" : {
+    "accent" : "#167D75",
+    "ai_note" : "The latest Nakama work gives you a concrete result to verify and a clear way to see how the workbench can inform real project decisions.",
+    "ai_suggestion" : "Open the completed Nakama trial in the local workbench and trace the library score back to the match evidence in its report.",
+    "effort_to_complete" : 25,
+    "impact" : 83,
+    "overall_gem_score" : 88,
+    "progress" : 85,
+    "re_entry_action" : "Verify the completed Nakama trial's score against its match evidence in the local workbench.",
+    "re_entry_effort" : "~20 min",
+    "re_entry_why" : "This checks whether the latest change gives you a score you can explain when deciding whether to reuse Nakama.",
+    "recency" : 100,
+    "resumption_ease" : 91,
+    "vision" : "Turn public GitHub repositories into evidence-backed adoption decisions for the projects you work on."
+  },
+  "scoring" : {
+    "ai_note" : "The latest Nakama work gives you a concrete result to verify and a clear way to see how the workbench can inform real project decisions.",
+    "ai_suggestion" : "Open the completed Nakama trial in the local workbench and trace the library score back to the match evidence in its report.",
+    "effort_to_complete" : 25,
+    "impact" : 83,
+    "overall_gem_score" : 88,
+    "progress" : 85,
+    "recency" : 100
+  }
+}

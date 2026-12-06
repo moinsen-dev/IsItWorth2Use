@@ -14,6 +14,16 @@ npm start
 
 Paste a GitHub URL or `owner/repository` and press **Enter** or **Run trial**. This saves the repository and opens its live report. On your first trial, the focus and provider are editable in the same form. **Save only** adds a repository without a profile or checkout. Use **Settings** to change the profile or CLI later. The provider receives your trial interests, relevant project descriptions, selected source excerpts and trial log through your existing account. [Open Workbench](http://127.0.0.1:4382/#repos) · [Read the MimVox example](http://127.0.0.1:4382/#beispiel)
 
+## Star inbox
+
+Enter a GitHub username in the [Star inbox](http://127.0.0.1:4382/#stars) to import public stars. The lab checks for new stars every 30 minutes while running, and refreshes the complete list every 24 hours to reconcile removals and older metadata. **Sync now** checks for new stars immediately. A failed request keeps the last complete local snapshot. The lab never writes to GitHub.
+
+Search by name, description, topic, language or suggested project. Use **Project** to see relevant repositories, or open **Find matching GitHub stars** from a project. Existing trial evidence and explicit links come first. Suggestions compare repository descriptions and topics with project descriptions and open questions. They are leads for a trial and do not affect the score. Missing, stopped and frozen Kajuto projects are excluded from new suggestions.
+
+Matching runs locally. It uses keywords and, when available, a cached multilingual MiniLM model. To configure another installation, set `LAB_STAR_PYTHON` to a Python executable with NumPy, PyTorch and Transformers, and `LAB_STAR_MODEL` to the local snapshot directory of `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` with safetensors weights. The lab does not download model files. It caches embeddings in `LAB_HOME/star-embeddings.sqlite`.
+
+**Save to Workbench** adds a bookmark. **Run trial** uses the displayed project, which you can change before starting. Only a trial checks out code. **Hide from inbox** preserves the GitHub star, saved repository and reports. Select **Hidden** under **Show** to return it to the inbox.
+
 ## Library and trial history
 
 Each library row shows the latest finding, GitHub changes and the score from the most recent assessment. Open a finding to read its report, click a row for more evidence, or select a tag to filter. A score weights task fit at 50%, reliability at 25% and ease of setup at 25%. Open the score to see each contribution or the missing observation. **Trial history** searches across the library and archive. Older reports retain the profile used for their trial.

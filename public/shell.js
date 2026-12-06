@@ -4,6 +4,7 @@ import { localStatus, tr } from './language.js';
 import { finding } from './workbench.js';
 
 const paths = {
+  stars: '<path d="m12 2 3 6.3 7 1-5 4.9 1.1 7-6.1-3.3-6.1 3.3 1.1-7-5-4.9 7-1Z"/>',
   repos: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M10 9v11"/>',
   trials: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   projekte: '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -18,6 +19,7 @@ const sections = [
     'Workspace',
     [
       ['repos', 'Workbench'],
+      ['stars', 'Star inbox'],
       ['trials', 'Trial history'],
       ['projekte', 'Projects'],
     ],
@@ -115,6 +117,7 @@ export function updateShell(route, section, workspace, settings, system, id) {
   document.getElementById('route-name').textContent = page;
   document.title = page + ' · ItIsWorth2Use';
   const counts = {
+    stars: (space.stars?.total || 0).toLocaleString('en'),
     repos: space.repositories.filter((r) => !r.archived).length,
     trials: space.repositories.reduce((n, r) => n + r.history.length, 0),
     projekte: space.projects.length,

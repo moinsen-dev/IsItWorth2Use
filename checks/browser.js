@@ -482,9 +482,93 @@ try {
   const bounds = await face.boundingBox();
   await page.mouse.click(bounds.x + bounds.width - 6, bounds.y + bounds.height - 6);
   assert.equal(await complete.locator('[data-open=info]').getAttribute('aria-expanded'), 'false');
+  // Seed a local inbox through the real importer without making any GitHub changes.
+  const inbox = openStore(home);
+  let game;
+  try {
+    const old = inbox.profile();
+    inbox.setProfile({
+      ...old,
+      projects: old.projects.map((p) =>
+        p.name === 'Neon Coil'
+          ? { ...p, description: 'Multiplayer action game with leaderboards and realtime rooms.' }
+          : p,
+      ),
+    });
+    game = inbox.library.activeProjects().find((p) => p.name === 'Neon Coil');
+    const samples = [
+      ['heroiclabs/nakama', 'Multiplayer game backend with leaderboards and realtime chat.'],
+      ['example/game-engine', 'Multiplayer game engine with seasonal leaderboards.'],
+      ['example/camera', 'Desktop camera exerciser.'],
+    ];
+    await inbox.stars.sync('sample', {
+      get: async () =>
+        Response.json(
+          samples.map(([name, description], i) => ({
+            starred_at: new Date(Date.UTC(2026, 11, 3 - i)).toISOString(),
+            repo: {
+              id: i + 1,
+              full_name: name,
+              private: false,
+              description,
+              archived: i === 2,
+              stargazers_count: 100 - i,
+              language: 'Go',
+              topics: i === 2 ? ['image'] : ['game', 'multiplayer', 'leaderboards'],
+            },
+          })),
+        ),
+    });
+  } finally {
+    inbox.close();
+  }
+  await page.getByRole('link', { name: 'Star inbox', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Search stars' });
+  await search.waitFor();
+  await page.waitForFunction(
+    () => !document.querySelector('#star-model')?.textContent.includes('Matching projects locally'),
+  );
+  const candidate = page.getByRole('article', { name: 'example/game-engine' });
+  await candidate.getByText('Neon Coil', { exact: false }).first().waitFor();
+  const screenshot = async (name) => {
+    if (process.env.LAB_SCREENSHOTS)
+      await page.screenshot({ path: join(process.env.LAB_SCREENSHOTS, name + '.png'), fullPage: true });
+  };
+  await screenshot('inbox-mobile');
+  assert.equal(await page.locator('#star-project').isVisible(), false);
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  assert.equal(await page.locator('#star-project').isVisible(), true);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize({ width: 1350, height: 970 });
+  await screenshot('inbox-desktop');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '19px';
+  });
+  await screenshot('inbox-dark');
+  await search.fill('heroiclabs/nakama');
+  await page.getByRole('link', { name: /Score 70/ }).waitFor();
+  assert.equal(await page.locator('article.star-row').count(), 1);
+  await search.fill('game-engine');
+  await candidate.locator('summary').click();
+  await candidate.getByRole('combobox').selectOption({ label: 'Neon Coil' });
+  await candidate.getByRole('button', { name: 'Hide from inbox' }).click();
+  await page.getByText('No matching stars').waitFor();
+  await page.locator('#star-view').selectOption('dismissed');
+  await candidate.getByRole('button', { name: 'Return to inbox' }).click();
+  await candidate.waitFor({ state: 'hidden' });
+  await page.locator('#star-view').selectOption('all');
+  await page.locator('#star-project').selectOption(game.id);
+  await candidate.getByRole('button', { name: 'Save to Workbench' }).click();
+  await candidate.getByRole('link', { name: 'In Workbench' }).waitFor();
+  const trialRequest = page.waitForRequest((r) => r.url().endsWith('/api/runs') && r.method() === 'POST');
+  await candidate.getByRole('button', { name: 'Run trial' }).click();
+  assert.deepEqual((await trialRequest).postDataJSON().projectIds, [game.id]);
+  await page.waitForURL('**/#probe/*');
+  await page.getByRole('heading', { name: 'game-engine' }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    'Werkbank mit Zeilenklick, Tagfilter, Score und Quellbericht, Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Englisch geprüft. Direkteingabe, erster Profilstart und Berichtssuche mit isoliertem Checkout geprüft.',
+    'Werkbank mit Zeilenklick, Tagfilter, Score und Quellbericht, Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Englisch geprüft. Direkteingabe, Berichtssuche, Sterne, Projektfilter, Ausblenden, Speichern und Probestart mit isoliertem Checkout geprüft.',
   );
 } finally {
   await browser?.close();

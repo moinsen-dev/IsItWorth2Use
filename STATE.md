@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+6. Dezember 2026 · **Neubewertung in der Werkbank, Variante A „Erst vergleichen“ ist beauftragt.** Wegen des Kontingenthinweises nach der Bestandsaufnahme gestoppt. Nur diese Übergabe ist geändert. Anwendungslogik, UI und gespeicherte Bewertungen sind unverändert.
+
+1. **Geprüft.** Lokale API auf Port 4382 lesend geprüft (`/api/workspace` und die zugehörigen `/api/runs/:id`). Vier aktive Repos. CorvinOS hat 80/100 im Originalbericht und inzwischen „No current need“. Nakama hat 90/100 für die Übungssaison, keinen bestätigten Bedarf und einen neueren Bericht ohne Bewertung. Deshalb immer `insight.runId` als Quelle verwenden. Omarig fehlt eine abgeschlossene Probe, MimVox ist ein Beispiel. Keine Testläufe für die neue Funktion, keine Übernahme und keine neuen Hintergrundprozesse.
+2. **Als Nächstes die Vorschau implementieren.** In `src/library.js` und `src/server.js` eine schreibfreie Einzel- und Sammelvorschau aus gespeicherten Prüfbelegen, aktuellem Bedarf und versionierten Bewertungsregeln ergänzen. `src/need.js` und `src/assess.js` liefern die Regeln. Bei geändertem Bedarf oder fehlendem Beleg keine persönliche Punktzahl erfinden. Keine Installation oder neue Probe. Historische Berichte samt früherer Gewichtung erhalten. Erst nach expliziter Auswahl die Vorschläge serverseitig erneut prüfen und als eigenen Verlauf atomar speichern. Bei veralteter Vorschau erneuten Vergleich verlangen.
+3. **Danach Oberfläche und Prüfung.** In `public/workspace.js`, `public/workbench.js` und `public/needs.js` „Re-evaluate all“ und „Re-evaluate“ je Zeile ergänzen. Vor „Apply selected“ alte und neue Punktzahl, Urteil, Gründe, unveränderte technische Befunde und Bericht zeigen. Fehlende Belege, aktuelle und überholte Bewertungen kennzeichnen. Abbrechen, Teilauswahl, komplette Übernahme, veraltete Vorschau und unveränderte Originalberichte in isolierten Tests und `checks/browser.js` prüfen. `npm test` und `npm run test:ui` ausführen. Echte Daten nur in der Vorschau prüfen.
+
+## Vorheriger Stand zum Bedarf
+
 6. Dezember 2026 · Die [Werkbank](http://127.0.0.1:4382/#repos) zeigt bei [CorvinOS](http://127.0.0.1:4382/#repo/cb4823d0-3dc0-42ba-a84f-9659ccb5d478) „No current need“. Der Nutzer sieht keinen eigenen Bedarf für die Spieltest-Sortierung. Der bisherige [Bericht mit 80/100](http://127.0.0.1:4382/#probe/86afd1ec-c77d-450d-8ceb-dbbcbcf986ba) bleibt als Beleg für die damalige Aufgabe erhalten.
 
 1. **Bedarf vor Empfehlung umgesetzt.** Für eine persönliche Empfehlung braucht die KI einen ausdrücklich genannten Bedarf oder eine verknüpfte offene Projektfrage sowie ein Zitat aus der Probe. Ohne Bedarf bleiben technische Beobachtungen sichtbar. Ein neuer Bedarf übernimmt keine alte Bewertung.

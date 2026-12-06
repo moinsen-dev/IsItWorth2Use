@@ -534,3 +534,71 @@
   text-align: left;
   line-height: 1.45;
 }
+
+.star-analysis:not(:empty) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--wash);
+  font-size: 0.9rem;
+}
+.star-analysis > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.star-analysis > div:first-child {
+  flex: 1 1 380px;
+}
+.star-analysis small,
+.star-analysis progress {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+.star-analysis progress {
+  height: 6px;
+  accent-color: var(--green);
+}
+.star-analysis .error {
+  color: var(--rust);
+}
+.star-analysis a,
+.star-analysis button,
+.star-evidence summary {
+  color: var(--green);
+  font-weight: 600;
+  font-size: 0.87rem;
+}
+.star-analysis button {
+  min-height: 42px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 8px 14px;
+}
+.star-evidence {
+  font-size: 0.84rem;
+  margin-top: 8px;
+}
+.star-evidence summary {
+  cursor: pointer;
+  padding-block: 6px;
+}
+.star-evidence[open] {
+  margin-bottom: 12px;
+}
+.star-evidence small,
+.star-evidence > a {
+  display: block;
+  line-height: 1.5;
+  margin-block: 4px;
+}
+.star-evidence small {
+  color: var(--muted);
+}

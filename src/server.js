@@ -10,6 +10,7 @@ import { readKajuto } from './kajuto.js';
 import { tr } from '../public/language.js';
 import { availability } from './assess.js';
 import { createMatcher } from './star-matches.js';
+import { createContentAnalysis } from './star-content.js';
 import { deviceLogin } from './github-session.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -18,8 +19,9 @@ const home = resolve(process.env.LAB_HOME || resolve(root, '.labor'));
 const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
 const store = openStore(home);
 const matcher = createMatcher(store, home);
+const analysis = createContentAnalysis(store.stars, matcher);
 const loginDevice = deviceLogin();
-const starStatus = () => ({ ...store.stars.status(), mode: matcher.mode() });
+const starStatus = () => ({ ...store.stars.status(), mode: matcher.mode(), analysis: analysis.status() });
 const syncInterval = 30 * 60_000;
 let starTimer;
 function scheduleStars(delay = syncInterval) {
@@ -33,6 +35,7 @@ async function syncStars(login, connect = false) {
   await store.stars.sync(login, { connect });
   scheduleStars();
   matcher.read();
+  if (store.stars.connection()) analysis.start();
   return starStatus();
 }
 const lastSync = starStatus().synced;
@@ -160,11 +163,17 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/api/github/disconnect') {
       await body(req);
       store.stars.disconnect();
+      analysis.cancel();
       matcher.read();
       return json(starStatus());
     }
     if (req.method === 'POST' && path === '/api/stars/sync')
       return json(await syncStars((await body(req)).login));
+    if (req.method === 'POST' && path === '/api/stars/analyze') {
+      const { refresh, login } = await body(req);
+      if (login !== starStatus().login) throw new Error('GitHub account changed. Reload the inbox.');
+      return json(analysis.start({ refresh: refresh === true }), 202);
+    }
     if (req.method === 'PUT' && /^\/api\/stars\/\d+$/.test(path)) {
       const data = await body(req);
       return json(store.stars.dismiss(data.login, Number(path.split('/').pop()), data.dismissed));

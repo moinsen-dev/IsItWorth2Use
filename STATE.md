@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+6. Dezember 2026 · Die [53 zusätzlichen Treffer](http://127.0.0.1:4382/#stars/content) verteilen sich auf 48 Projekte. 841 von 1.868 Sternen haben jetzt Vorschläge. Für [1.027 Sterne](http://127.0.0.1:4382/#stars/unmatched) reicht die Evidenz weiterhin nicht aus.
+
+1. **Ausgangslage geprüft.** Alle 1.080 Sterne ohne Vorschlag wurden lokal erneut abgeglichen. Der Vergleich vor und nach der Analyse bestätigte unveränderte Projektlisten für alle 788 bisherigen Treffer. Die drei Werkzeuge und 13 Berichte blieben erhalten.
+2. **Inhaltsanalyse eingebaut und ausgeführt.** Die App prüft beim angemeldeten Abgleich neue oder geänderte Sterne ohne Treffer und speichert Ergebnisse gruppenweise. Die Stichproben umfassten 4.975 Dateien, darunter 3.069 Quelldateien. Für 1.038 Repos lagen Struktur, README und Code vor, für 31 nur Struktur und README, für 11 Struktur und Code. Die Dateiverweise führen zum untersuchten Commit. Es wurde kein fremder Code ausgeführt.
+3. **Ergebnis geprüft.** 59 Tests und die Browserprüfung bestanden. Nach dem Neustart zeigten beide privaten Einträge Treffer. Die Stichprobe deckte Fehlzuordnungen durch allgemeine Dateinamen auf. Ein einzelner Dateiname begründet keinen Projektbezug mehr. Die Vorschläge dienen zur Auswahl einer Probe und ändern keinen Score.
+
+## Vorheriger Stand zur GitHub-Verbindung
+
 6. Dezember 2026 · Die [GitHub-Verbindung](http://127.0.0.1:4382/#profil) ist im lokalen Labor aktiv. Der [Ideenpool](http://127.0.0.1:4382/#stars) enthält 1.868 eindeutige Repositories, davon [zwei private](http://127.0.0.1:4382/#stars/private). Drei Einträge in der Werkbank und 13 historische Prüfberichte blieben erhalten.
 
 1. **Anmeldung umgesetzt.** Die optionale Verbindung verwendet die GitHub-CLI über Secretariat. Die CLI verwaltet die Zugangsdaten. Die App prüft Konto und Vollständigkeit vor dem Speichern. Ohne Verbindung bleibt der öffentliche Import verfügbar.

@@ -28,6 +28,14 @@ Search by name, description, topic, language or suggested project. Use **Project
 
 Matching runs locally. It uses keywords and, when available, a cached multilingual MiniLM model. To configure another installation, set `LAB_STAR_PYTHON` to a Python executable with NumPy, PyTorch and Transformers, and `LAB_STAR_MODEL` to the local snapshot directory of `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` with safetensors weights. The lab does not download model files. It caches embeddings in `LAB_HOME/star-embeddings.sqlite`.
 
+### Analyze unmatched stars
+
+With GitHub connected, a sync waits for local matching to finish, then checks stars with no project suggestion, including private and hidden stars. Hidden items stay hidden. **Analyze unmatched** resumes missing checks. Once all have been checked, **Recheck unmatched** reads the remaining misses again. Leave the lab running. Completed batches survive a restart. A changed push date invalidates the previous sample on sync.
+
+The lab reads the default branch through GitHub CLI and pins further requests to that commit. It inspects folder names and samples up to five files per repository, prioritizing a README, a package manifest, application code and a test. It extracts a short README introduction, structural terms, dependency names and identifiers locally. It does not clone repositories, run their code or send portfolio data to GitHub. The sample can miss files in deep trees, unsupported languages and large or binary files. Disconnecting also removes private samples.
+
+Open [Content matches](http://127.0.0.1:4382/#stars/content) for suggestions from this analysis or [No project match](http://127.0.0.1:4382/#stars/unmatched) to review the rest. Expand the source summary on a row for the exact GitHub revision and file links. A content match is a hypothesis for a trial. It never creates a project link, a report or a score.
+
 **Save to Workbench** adds a bookmark. **Run trial** uses the displayed project, which you can change before starting. Only a trial checks out code. **Hide from inbox** preserves the GitHub star, saved repository and reports. Select **Hidden** under **Show** to return it to the inbox.
 
 ## Library and trial history

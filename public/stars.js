@@ -23,6 +23,11 @@ function joinLibrary(rows, space) {
       [
         row.name,
         row.description,
+        row.content?.intro,
+        row.content?.structure,
+        row.content?.symbols,
+        row.content?.packages,
+        ...(row.content?.hints || []),
         row.language || '',
         row.license || '',
         ...row.topics,
@@ -58,7 +63,11 @@ export async function starsView(main, space, profile, current, projectId, say) {
   )
     filters = {
       query: '',
-      view: projectId === 'private' && data.connected ? 'private' : 'all',
+      view: ['content', 'unmatched'].includes(projectId)
+        ? projectId
+        : projectId === 'private' && data.connected
+          ? 'private'
+          : 'all',
       project: projects.has(projectId) ? projectId : '',
       sort: 'recent',
       page: 0,
@@ -73,6 +82,8 @@ export async function starsView(main, space, profile, current, projectId, say) {
   const viewOptions = [
     ['all', 'All stars', (r) => !r.dismissed],
     ['match', 'Project matches', (r) => !r.dismissed && r.matches.length],
+    ['content', 'Content matches', (r) => !r.dismissed && r.matches.some((m) => m.fromContent)],
+    ['unmatched', 'No project match', (r) => !r.dismissed && !r.matches.length],
     ['private', 'Private', (r) => !r.dismissed && r.private],
     ['new', 'Unreviewed', (r) => !r.dismissed && !r.repo],
     ['saved', 'In Workbench', (r) => !r.dismissed && r.repo && !r.repo.archived],
@@ -91,6 +102,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
       ${data.login ? `<div class="star-sync"><button class="subtle" data-sync>Sync now</button><small>Last sync · ${esc(when(data.synced))}</small></div>` : ''}</div>
       <div class="star-settings">${data.connected ? '<a href="#profil">GitHub connected</a> · Sync every 30 min' : data.login ? `<details><summary>Automatic sync · Every 30 min</summary>${accountForm(data.login)}</details>` : accountForm('')}</div>
       <p role="status" class="star-progress"></p><p class="error" role="alert">${esc(data.error)}</p>
+      <div class="star-analysis"></div>
       ${
         data.login
           ? `<div class="star-filters">
@@ -110,6 +122,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
       };
     if (!data.login) return;
     find('[data-sync]').onclick = () => sync(data.login);
+    showAnalysis();
     const toggle = find('.star-expand');
     toggle.onclick = () =>
       toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
@@ -131,6 +144,63 @@ export async function starsView(main, space, profile, current, projectId, say) {
     }
     updateCounts();
     draw();
+  }
+
+  function showAnalysis() {
+    const box = find('.star-analysis');
+    if (!data.connected || !data.rows.length) return;
+    const a = data.analysis || {};
+    const checked = data.rows.filter((r) => r.content).length;
+    const matches = data.rows.filter((r) => !r.dismissed && r.matches.some((m) => m.fromContent)).length;
+    const missing = data.rows.filter((r) => !r.matches.length);
+    const pending = missing.filter((r) => !r.content).length;
+    const done = a.checked + a.failed;
+    const running = a.running || data.mode === 'matching';
+    const message = running
+      ? a.phase === 'reading'
+        ? `Reading repositories · ${number(done)} of ${number(a.total)}`
+        : 'Matching projects locally…'
+      : `${number(checked)} analyzed · ${number(missing.length)} without a match`;
+    box.innerHTML = `<div><strong>Repository analysis</strong>
+      <span role="status">${message}</span>
+      ${a.running && a.total ? `<progress value="${done}" max="${a.total}" aria-label="Repositories processed"></progress>` : ''}
+      <small>Checks README, folders and selected source files locally. No code runs.</small>
+      ${a.error || a.failed ? `<small class="error">${esc(a.error || number(a.failed) + ' unavailable. Retry to check missing files.')}</small>` : ''}</div>
+      <div>${matches ? `<a href="#stars/content">${number(matches)} content match${matches === 1 ? '' : 'es'} →</a>` : ''}
+      ${!running && missing.length && data.mode !== 'none' ? `<button class="subtle" data-analyze>${pending ? 'Analyze unmatched' : 'Recheck unmatched'}</button>` : ''}</div>`;
+    const button = box.querySelector('button');
+    if (button)
+      button.onclick = async () => {
+        button.disabled = true;
+        try {
+          data.analysis = await api('/api/stars/analyze', 'POST', { login: data.login, refresh: !pending });
+          if (!current()) return;
+          showAnalysis();
+          poll();
+        } catch (error) {
+          button.disabled = false;
+          find('.error').textContent = error.message;
+        }
+      };
+  }
+
+  function contentDetails(r) {
+    const c = r.content;
+    if (!c) return '';
+    const files = c.paths.map(
+      (path) =>
+        `<a href="${esc(r.url)}/blob/${esc(c.sha)}/${esc(path.split('/').map(encodeURIComponent).join('/'))}" target="_blank" rel="noreferrer">${esc(path)} ↗</a>`,
+    );
+    return `<details class="star-evidence"><summary>${c.readme ? 'README · ' : ''}Folder structure · ${c.code ? number(c.code) + ' source file' + (c.code === 1 ? '' : 's') : 'No source sampled'}</summary>
+      <small>${esc(when(c.checked))} · <a target="_blank" rel="noreferrer" href="${esc(r.url)}/tree/${esc(c.sha)}">${esc(c.sha.slice(0, 8))} ↗</a></small>
+      ${!c.readme ? '<small>No readable README in this sample.</small>' : ''}
+      ${c.intro && r.description ? `<small>README · ${esc(c.intro)}</small>` : ''}
+      ${c.hints?.map((hint) => `<small>Possible use · ${esc(hint)}</small>`).join('') || ''}
+      ${c.structure ? `<small>Structure · ${esc(c.structure)}</small>` : ''}
+      ${c.symbols ? `<small>Code · ${esc(c.symbols)}</small>` : ''}
+      ${c.packages ? `<small>Manifest · ${esc(c.packages)}</small>` : ''}
+      ${files.join('')}
+      ${!r.matches.length ? '<small>No strong connection to an active project yet.</small>' : ''}</details>`;
   }
 
   function updateCounts() {
@@ -164,15 +234,17 @@ export async function starsView(main, space, profile, current, projectId, say) {
     const match = r.matches.find((m) => m.id === selected);
     const explanation =
       match?.source ||
-      (match?.matched?.length
-        ? 'Shared topics · ' + match.matched.join(', ')
-        : match
-          ? 'Similar project goal'
-          : project
-            ? 'Your choice'
-            : r.private
-              ? 'No project suggestion'
-              : 'General trial · No project selected');
+      (match?.fromContent
+        ? 'Content match · ' + (match.matched.length ? match.matched.join(', ') : 'Similar goal')
+        : match?.matched?.length
+          ? 'Shared topics · ' + match.matched.join(', ')
+          : match
+            ? 'Similar project goal'
+            : project
+              ? 'Your choice'
+              : r.private
+                ? 'No project suggestion'
+                : 'General trial · No project selected');
     const reason =
       match?.reason ||
       project?.questions.find(
@@ -212,7 +284,8 @@ export async function starsView(main, space, profile, current, projectId, say) {
     return `<article class="star-row" data-star="${r.id}" aria-label="${esc(r.name)}">
       <div class="star-info"><div class="star-facts">${r.private ? '<strong class="star-private">Private</strong> · ' : ''}<span>★ ${number(r.stars)} GitHub ${r.stars === 1 ? 'star' : 'stars'}</span>${r.language ? ' · ' + esc(r.language) : ''} · Starred ${date(r.starred)}</div>
       <h2><a href="${esc(r.url)}" target="_blank" rel="noreferrer"><span>${esc(owner)}/</span>${esc(name)} ↗</a></h2>
-      <p>${esc(r.description || 'No description on GitHub.')}</p>
+      <p>${esc(r.description || r.content?.intro || 'No description on GitHub.')}</p>
+      ${contentDetails(r)}
       <div class="star-tags">${r.archived ? '<b>Archived on GitHub</b>' : ''}${known ? `<a href="#repo/${known.id}">${known.archived ? 'In archive' : 'In Workbench'}</a>` : ''}${r.topics
         .slice(0, 3)
         .map((t) => `<button class="subtle" data-topic="${esc(t)}">${esc(t)}</button>`)
@@ -296,13 +369,13 @@ export async function starsView(main, space, profile, current, projectId, say) {
     const r = rows.get(Number(el.dataset.star));
     choices.set(r.id, id);
     el.querySelector('.star-fit').outerHTML = projectCell(r);
-    el.querySelector('summary').focus({ preventScroll: true });
+    el.querySelector('.star-fit summary').focus({ preventScroll: true });
   }
   root.addEventListener(
     'toggle',
     (e) => {
       const el = e.target.closest('[data-star]');
-      if (!el || !e.target.open) return;
+      if (!el || !e.target.open || !e.target.closest('.star-fit')) return;
       const r = rows.get(Number(el.dataset.star));
       const select = e.target.querySelector('select');
       if (select.options.length === 1) select.insertAdjacentHTML('beforeend', options(sorted));
@@ -360,6 +433,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
         say(r.dismissed ? 'Hidden from the inbox. Your GitHub star is unchanged.' : 'Returned to inbox.');
       }
       if (action !== 'run') {
+        showAnalysis();
         updateCounts();
         draw();
       }
@@ -380,6 +454,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
         if (
           state.connected !== data.connected ||
           state.synced !== data.synced ||
+          state.analysis?.finished !== data.analysis?.finished ||
           (data.mode === 'matching' && state.mode !== 'matching')
         ) {
           const next = await api('/api/stars');
@@ -409,14 +484,19 @@ export async function starsView(main, space, profile, current, projectId, say) {
           updateCounts();
           draw();
           find('.star-sync small').textContent = 'Last sync · ' + when(data.synced);
+          showAnalysis();
+        } else if (state.analysis?.running || data.analysis?.running) {
+          data.analysis = state.analysis;
+          showAnalysis();
         }
         find('.error').textContent = state.error;
       } catch {
         find('.error').textContent = 'The lab is offline. Showing saved stars.';
       }
-      if (current() && token === generation) setTimeout(check, data.mode === 'matching' ? 1200 : 30000);
+      if (current() && token === generation)
+        setTimeout(check, data.mode === 'matching' || data.analysis?.running ? 1500 : 30000);
     };
-    setTimeout(check, data.mode === 'matching' ? 1000 : 30000);
+    setTimeout(check, data.mode === 'matching' || data.analysis?.running ? 1000 : 30000);
   }
   render();
   if (data.login) poll();

@@ -11,6 +11,37 @@ if (args[4] === 'auth' && args[5] === 'login') {
 } else if (!authorized()) {
   console.error('To get started with GitHub CLI, please run: gh auth login');
   process.exit(1);
+} else if (args.includes('--input')) {
+  const { query } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+  const repo = { databaseId: 3, isPrivate: false };
+  if (!query.includes('name:"camera"')) process.exit(2);
+  if (query.includes('defaultBranchRef')) {
+    repo.defaultBranchRef = {
+      target: {
+        oid: 'a'.repeat(40),
+        tree: {
+          entries: [
+            { name: 'README.md', type: 'blob' },
+            { name: 'src', type: 'tree' },
+          ],
+        },
+      },
+    };
+  } else if (query.includes('d0:object')) {
+    repo.d0 = { entries: [{ name: 'arena.go', type: 'blob' }] };
+  } else {
+    repo.f0 = { text: 'Multiplayer game with realtime leaderboards and seasonal rooms.' };
+    repo.f1 = { text: 'func renderLeaderboard() {}' };
+  }
+  console.log(
+    JSON.stringify({
+      data: {
+        viewer: { login: 'sample', databaseId: 12 },
+        r0: repo,
+        rateLimit: { limit: 5000, remaining: 4921 },
+      },
+    }),
+  );
 } else {
   const names = ['heroiclabs/nakama', 'example/game-engine', 'example/camera', 'studio/season-service'];
   const edges = names.map((nameWithOwner, i) => ({

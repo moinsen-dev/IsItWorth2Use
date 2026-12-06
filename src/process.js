@@ -56,6 +56,7 @@ export function run(
     child.once('close', (code) => {
       clearTimeout(timer);
       signal?.removeEventListener('abort', stop);
+      signal?.removeEventListener('abort', stop);
       stream?.destroy();
       resolve({ code, stdout, stderr, timedOut, truncated, ms: Date.now() - start });
     });

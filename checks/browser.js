@@ -587,6 +587,20 @@ try {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.evaluate(() => (document.documentElement.style.fontSize = ''));
   await screenshot('private-desktop');
+  await page.getByRole('link', { name: /1 content match/ }).waitFor({ timeout: 30000 });
+  await page.getByRole('link', { name: /1 content match/ }).click();
+  const analyzed = page.getByRole('article', { name: 'example/camera' });
+  await analyzed.getByText(/Content match/).waitFor();
+  await analyzed.locator('.star-evidence summary').click();
+  await screenshot('star-analysis');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.match(
+    await analyzed.getByRole('link', { name: /src\/arena.go/ }).getAttribute('href'),
+    /\/blob\/a{40}\/src\/arena.go$/,
+  );
+  await analyzed.locator('.star-evidence summary').click();
+  await page.locator('#star-view').selectOption('unmatched');
+  await page.getByText('No matching stars').waitFor();
   await page.getByRole('button', { name: 'Sync now' }).click();
   await page.getByText(/Synced 4 stars/).waitFor();
   await page.locator('#star-view').selectOption('all');

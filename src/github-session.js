@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { run } from './process.js';
 
-async function gh(args, options) {
+export async function gh(args, options) {
   const env = { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1', GH_NO_UPDATE_NOTIFIER: '1' };
   // The settings page displays the sign-in link and the code, even on a headless lab.
   if (args[1] === 'login') env.GH_BROWSER = 'true';

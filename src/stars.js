@@ -73,6 +73,10 @@ export function createStars(db) {
     CREATE TABLE IF NOT EXISTS star_connection (
     singleton INTEGER PRIMARY KEY CHECK(singleton=1), login TEXT NOT NULL, github_id INTEGER NOT NULL,
     request_limit INTEGER, remaining INTEGER);
+    CREATE TABLE IF NOT EXISTS star_content (
+      login TEXT, github_id INTEGER, pushed TEXT, content TEXT NOT NULL,
+      PRIMARY KEY(login,github_id),
+      FOREIGN KEY(login,github_id) REFERENCES github_stars(login,github_id) ON DELETE CASCADE);
     CREATE UNIQUE INDEX IF NOT EXISTS one_star_account ON star_sync(active) WHERE active=1;`);
   const q = (sql) => db.prepare(sql);
   const account = () => q('SELECT login,synced,full_sync AS fullSync FROM star_sync WHERE active=1').get();
@@ -97,10 +101,39 @@ export function createStars(db) {
     };
   }
   function list() {
-    return q(`SELECT data,dismissed FROM github_stars WHERE login=? AND present=1
+    return q(`SELECT data,dismissed,content FROM github_stars LEFT JOIN star_content USING(login,github_id)
+      WHERE login=? AND present=1
       ORDER BY starred DESC,github_id DESC`)
       .all(account()?.login || '')
-      .map((row) => ({ ...JSON.parse(row.data), dismissed: !!row.dismissed }));
+      .map((row) => ({
+        ...JSON.parse(row.data),
+        dismissed: !!row.dismissed,
+        ...(row.content && { content: JSON.parse(row.content) }),
+      }));
+  }
+  function saveContent(auth, entries, quota) {
+    const current = connection();
+    if (!current || current.github_id !== auth.github_id || current.login !== auth.login)
+      throw new Error('GitHub connection changed. Analysis stopped.');
+    return atomic(db, () => {
+      if (quota)
+        q('UPDATE star_connection SET request_limit=?, remaining=?').run(quota.limit, quota.remaining);
+      const insert = q(`INSERT OR REPLACE INTO star_content(login,github_id,pushed,content)
+        SELECT login,github_id,json_extract(data,'$.pushed'),? FROM github_stars
+        WHERE login=? AND github_id=? AND present=1 AND json_extract(data,'$.private')=?
+        AND json_extract(data,'$.pushed') IS ? AND json_extract(data,'$.name')=?`);
+      let count = 0;
+      for (const { row, content } of entries)
+        count += insert.run(
+          JSON.stringify(content),
+          auth.login,
+          row.id,
+          +row.private,
+          row.pushed ?? null,
+          row.name,
+        ).changes;
+      return count;
+    });
   }
   async function sync(name, { full = false, get = fetch, connect = false, authorize = githubSession } = {}) {
     let login = String(name || '')
@@ -167,6 +200,9 @@ export function createStars(db) {
           if (refresh)
             q("DELETE FROM github_stars WHERE present=0 AND json_extract(data,'$.private')=1").run();
         }
+        q(`DELETE FROM star_content WHERE login=? AND NOT EXISTS (
+          SELECT 1 FROM github_stars g WHERE g.login=star_content.login AND g.github_id=star_content.github_id
+          AND g.present=1 AND json_extract(g.data,'$.pushed') IS star_content.pushed)`).run(login);
         q('UPDATE star_sync SET active=0 WHERE active=1').run();
         q('INSERT OR REPLACE INTO star_sync(login,synced,full_sync,active) VALUES(?,?,?,1)').run(
           login,
@@ -204,5 +240,5 @@ export function createStars(db) {
       throw new Error('Star not found.');
     return { dismissed: value };
   }
-  return { sync, list, status, dismiss, disconnect };
+  return { sync, list, status, dismiss, disconnect, connection, saveContent };
 }

@@ -306,7 +306,7 @@ function trialProjectPicker(space, repo, profile) {
   );
   if (!available.length) return '';
   return `<details class="trial-projects"><summary>Choose projects for this trial</summary>
-  <p>Choose up to eight additional Kajuto projects. The AI receives their descriptions and open questions for the next trial.</p>
+  <p>Choose up to eight additional Kajuto projects. With no linked or selected Kajuto project, the AI picks up to three from matching project summaries. Selected projects include open questions for this trial.</p>
   <label>Search projects<input type="search" id="trial-project-search" autocomplete="off"></label>
   <div class="project-choices">${available.map((p) => `<label class="trial-project"><input type="checkbox" name="projectId" value="${p.id}"><span>${esc(p.name)}</span></label>`).join('')}</div><p id="selected-projects" aria-live="polite"></p></details>`;
 }

@@ -53,6 +53,7 @@ function profileView(projectList, returnRepoId, returnDashboard, stars, current)
     <div class="grid"><section class="card"><h2>Trial profile</h2><form id="profile"><label>Your interests<textarea name="interests" maxlength="2000" required placeholder="e.g. local speech generation, multilingual content, ease of setup">${esc(profile?.interests)}</textarea></label>
     <fieldset><legend>Your projects <span class="muted">(optional)</span></legend><div id="projects"></div><button id="add" type="button" class="subtle">+ Add project</button></fieldset>
     <label class="check-line"><input type="checkbox" name="includeKajuto" ${profile?.includeKajuto ? 'checked' : ''}> Include the entire Kajuto portfolio in a trial</label>
+    <p class="hint">By default, if no Kajuto project is linked or selected, the AI sees up to 12 matching project summaries and can choose up to three projects for this trial. Only those choices include open questions.</p>
     <small>This shares names, short descriptions, project status and open questions with the AI. Otherwise it receives your manually added projects and the projects linked to this repository.</small>
     <p><a href="#projekte">View or import Kajuto projects →</a></p>
     <label>AI for assessment<select name="provider">${Object.entries(system.providers)
@@ -101,6 +102,27 @@ function profileView(projectList, returnRepoId, returnDashboard, stars, current)
     }
   };
 }
+function preparation(job) {
+  const plan = job.automation;
+  if (!plan) return '';
+  const last = plan.attempts.at(-1);
+  const status = last
+    ? last.setupComplete ? 'Setup completed' : last.state ? 'Setup unconfirmed' : 'Preparing offline tests…'
+    : job.status === 'test' && !plan.projects.length && !plan.warning ? 'Planning trial…' : 'Project selection';
+  return `<div><b>${esc(status)}</b>
+    ${plan.projects.length ? `<p>Selected from Kajuto · ${plan.projects.map(p => esc(p.name)).join(', ')}</p>` : ''}
+    ${plan.warning ? `<p>${esc(plan.warning)}</p>` : ''}
+    ${plan.projects.length || last ? `<details><summary>View trial plan${last ? ' and setup' : ''}</summary>
+    ${plan.projects.map(p => `<p><strong>${esc(p.name)}</strong> · ${esc(p.reason)}</p>`).join('')}
+    ${plan.previous ? `<p><a href="#probe/${esc(plan.previous.runId)}">Previous startup error</a></p><pre>${esc(plan.previous.error)}</pre>` : ''}
+    ${plan.attempts.map((a,i) => `<p><strong>Attempt ${i+1} · ${a.state ? esc(localStatus(a.state)) : 'Running'}</strong></p>
+    <p>${esc(a.reason)}</p><p>${a.kind === 'npm' ? 'Offline npm ci' + (a.legacyPeers ? ' · Legacy peer resolution' : '') : 'Offline Python environment'}${a.install ? ' · Editable package install' : ''}${a.isolate ? ' · Global pytest fixtures excluded' : ''}</p>
+    ${a.packages?.length ? `<p>Requested wheels · ${esc(a.packages.join(', '))}</p>` : ''}
+    ${a.importPaths?.length ? `<p>Import roots · ${esc(a.importPaths.join(', '))}</p>` : ''}
+    ${a.omitted ? `<p>${a.omitted} unsupported dependency declarations omitted.</p>` : ''}
+    ${a.error ? `<pre>${esc(a.error)}</pre>` : ''}`).join('')}
+    </details>` : ''}</div>`;
+}
 function report(job, example, repo) {
   const a = job.assessment,
     t = job.trial,
@@ -139,6 +161,7 @@ function report(job, example, repo) {
         : `<p>${esc(job.error || 'The AI will review the evidence and your profile after the trial.')}</p>`
     }</section>
     <aside class="card aside"><h2>Trial evidence</h2><div class="keyvalue">
+    ${preparation(job)}
     ${t?.scenario ? `<div><b>Functional trial</b><a class="pill ${t.scenario.state === 'bestanden' ? '' : t.scenario.state === 'fehlgeschlagen' ? 'failed' : 'pending'}" href="#scenario-detail" id="scenario-jump">${esc(localStatus(t.scenario.state))}</a><p>${esc(tr(t.scenario.scope))}</p></div>` : ''}
     <div><b>Software test</b>${t ? `<span class="pill ${t.state === 'fehlgeschlagen' ? 'failed' : t.state === 'bestanden' ? '' : 'pending'}">${esc(localStatus(t.state))}</span><p>${esc(tr(t.scope))}</p>` : 'Pending'}</div>
     ${t?.command ? `<div><b>Test command</b><code>${esc(t.command)}</code></div>` : ''}

@@ -356,7 +356,13 @@ summary {
 }
 .keyvalue {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+}
+.keyvalue,
+.engineering p,
+.verdict p {
+  overflow-wrap: anywhere;
 }
 .keyvalue b {
   display: block;

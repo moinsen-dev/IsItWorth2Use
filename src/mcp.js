@@ -68,7 +68,7 @@ serveStdio(() => {
   );
   tool(
     'start_evaluation',
-    'Start an isolated trial of a public GitHub repository with the saved profile. Returns a run ID for get_evaluation.',
+    'Start an isolated trial of a public GitHub repository. The lab prepares supported dependencies and can repair setup once. Without linked or selected projects the AI can choose matching Kajuto projects. Returns a run ID for get_evaluation.',
     z.object({ url: z.string().max(250), projectIds: z.array(z.uuid()).max(8).optional() }),
     false,
     (input) => request('/api/runs', 'POST', input),

@@ -147,7 +147,9 @@ export function updateShell(route, section, workspace, settings, system, id) {
     (profile
       ? 'Assessment with ' +
         (system.providers[profile.provider]?.label || profile.provider) +
-        ' · Saves the repository and its report.'
+        (!project && !profile.includeKajuto && space.projects.some(p => p.kajutoPresent)
+          ? ' · Uses linked projects or selects matches from Kajuto.'
+          : ' · Saves the repository and its report.')
       : 'Your first trial saves these preferences. Save only adds the repository to your library.');
 }
 function showPreviousDecision() {

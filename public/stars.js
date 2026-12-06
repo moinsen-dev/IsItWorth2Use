@@ -247,7 +247,7 @@ export async function starsView(main, space, profile, current, projectId, say, b
               ? 'Your choice'
               : r.private
                 ? 'No project suggestion'
-                : 'General trial · No project selected')
+                : 'Trial · Automatic project selection')
     );
   }
   function projectCell(r) {
@@ -274,7 +274,7 @@ export async function starsView(main, space, profile, current, projectId, say, b
           .filter((m) => m.id !== selected)
           .map((m) => `<button class="subtle" data-choice="${m.id}">${esc(projects.get(m.id).name)}</button>`)
           .join('')}
-        <label>Project for this trial<select aria-label="Project for ${esc(r.name)}"><option value="">No specific project</option></select></label>
+        <label>Project for this trial<select aria-label="Project for ${esc(r.name)}"><option value="">Automatic selection</option></select></label>
         ${project ? `<a href="#projekt/${project.id}">View project →</a>` : ''}
         ${match?.run ? `<a href="#probe/${match.run}">Read trial evidence →</a>` : ''}</div>
       </details>

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { checkout } from './checkout.js';
-import { tryRepository } from './trial.js';
+import { automatedTrial } from './automation.js';
 import { projectMaturity } from './github.js';
 import { dependencyAudit } from './engineering.js';
 import { seasonTrial } from './followup.js';
@@ -61,9 +61,7 @@ export async function evaluate(store, home, job) {
     const [health, audit, trial] = await Promise.all([
       maturity,
       dependencyAudit(packages),
-      maturity.then((health) =>
-        tryRepository(source, job.id, job.revisit, job.url, health.release?.tag, job.followup?.question),
-      ),
+      maturity.then((health) => automatedTrial(store, job, source, health)),
     ]);
     job.maturity = health;
     job.engineering = { ...code, dependencies: audit };

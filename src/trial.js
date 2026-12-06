@@ -123,16 +123,31 @@ export function requestedTrial(files, question) {
   }
   return null;
 }
-export async function tryRepository(source, id, revisit, url, releaseTag, question) {
+export async function tryRepository(source, id, revisit, url, releaseTag, question, automation) {
   const nakama = url?.toLowerCase() === 'https://github.com/heroiclabs/nakama';
   const requested = requestedTrial(source.files, question);
-  const demo = requested || documentedDemo(source.files, source.evidence.docs);
+  const demo = requested || automation?.demo || documentedDemo(source.files, source.evidence.docs);
   const trial = recipe(source.files, source.evidence.docs);
+  if (automation?.tests?.length && trial?.command.includes('pytest')) {
+    trial.title = 'Selected Python tests';
+    trial.command = [
+      'python',
+      '-m',
+      'pytest',
+      '-q',
+      '--disable-warnings',
+      '--maxfail=8',
+      ...(automation.isolate ? ['--noconftest'] : []),
+      '--',
+      ...automation.tests,
+    ];
+  }
   let bundle, dependencyError;
   const needsBundle = (plan) => ['npm', 'node'].includes(plan?.command[0]);
   if (needsBundle(trial) || needsBundle(demo)) {
     try {
       bundle = await nodeBundle(source);
+      if (bundle && automation?.legacyPeers) bundle.legacyPeers = true;
     } catch (error) {
       dependencyError = error.message;
     }
@@ -145,7 +160,7 @@ export async function tryRepository(source, id, revisit, url, releaseTag, questi
         command: plan.command.join(' '),
         log: 'Could not prepare dependencies. ' + dependencyError,
       };
-    const prepared = needsBundle(plan) ? bundle : null;
+    const prepared = needsBundle(plan) ? bundle : plan.command[0] === 'python' ? automation?.python : null;
     return runTrial(prepared?.path || source.archive, runId, plan, prepared);
   }
   const suite = runSuite(source, id, revisit, nakama, trial, execute);
@@ -187,14 +202,23 @@ async function runSuite(source, id, revisit, nakama, trial, execute) {
   if (revisit && trial.command.includes('pytest')) {
     const cases = previousFailures(revisit.previousLog, source.files);
     if (cases.length) {
-      result.repeated = await runTrial(source.archive, id + '-repeat', {
-        title: 'Rerun previously failing test cases',
-        image: trial.image,
-        command: ['python', '-m', 'pytest', '-v', '--disable-warnings', '--', ...cases],
-      });
+      result.repeated = await execute(
+        {
+          title: 'Rerun previously failing test cases',
+          image: trial.image,
+          command: ['python', '-m', 'pytest', '-v', '--disable-warnings', '--', ...cases],
+        },
+        id + '-repeat',
+      );
     }
   }
   return result;
+}
+
+export function pytestNotRun(code, log) {
+  if ([3, 4, 5].includes(code)) return true;
+  if (code === 2 && /ModuleNotFoundError|ImportError|during collection/i.test(log)) return true;
+  return code === 0 && /\d+ (?:skipped|xfailed)\b/.test(log) && !/\d+ (?:passed|xpassed)\b/.test(log);
 }
 
 export async function runTrial(archive, id, trial, bundle) {
@@ -211,11 +235,24 @@ export async function runTrial(archive, id, trial, bundle) {
       state: 'ungeprüft',
       log: 'Docker or the trial environment is unavailable. ' + image.stderr.slice(-500),
     };
-  // Only the archive crosses into the container. A remote Docker context needs no host mounts.
-  const setup = bundle
-    ? 'tar xf - && mkdir work && cd work && tar xzf ../source.tar.gz --no-same-owner --no-same-permissions && cp ../offline-lock.json package-lock.json && npm ci --offline --ignore-scripts --no-audit --no-fund' +
-      (bundle.runtimeOnly ? ' --omit=dev' : '')
-    : 'mkdir work && cd work && tar xzf - --no-same-owner --no-same-permissions';
+  // Only the archive and a read-only dependency volume cross into the container.
+  const python = bundle?.kind === 'python' ? bundle : null;
+  const setup =
+    bundle && !python
+      ? 'tar xf - && mkdir work && cd work && tar xzf ../source.tar.gz --no-same-owner --no-same-permissions && cp ../offline-lock.json package-lock.json && npm ci --offline --ignore-scripts --no-audit --no-fund' +
+        (bundle.runtimeOnly ? ' --omit=dev' : '') +
+        (bundle.legacyPeers ? ' --legacy-peer-deps' : '')
+      : 'mkdir work && cd work && tar xzf - --no-same-owner --no-same-permissions' +
+        (python
+          ? ' && python -I -m venv --system-site-packages --without-pip /opt/lab/venv && export PATH=/opt/lab/venv/bin:$PATH PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1' +
+            (python.volume
+              ? ' && python -I -m pip install -q --no-compile --no-deps --no-index /wheels/*.whl'
+              : '') +
+            (python.install
+              ? ' && python -I -m pip install --no-index --no-deps --no-compile --no-build-isolation -e .'
+              : '') +
+            ' && echo "LAB_SETUP_COMPLETE"'
+          : '');
   const args = [
     'run',
     '--pull=never',
@@ -237,6 +274,13 @@ export async function runTrial(archive, id, trial, bundle) {
     'nofile=1024:1024',
     '--tmpfs',
     '/tmp:rw,nosuid,nodev,size=1152m,mode=1777',
+    ...(python ? ['--tmpfs', '/opt/lab:rw,exec,nosuid,nodev,size=640m,mode=1777'] : []),
+    ...(python?.volume
+      ? ['--mount', 'type=volume,source=' + python.volume + ',target=/wheels,readonly']
+      : []),
+    ...(python?.importPaths?.length
+      ? ['-e', 'PYTHONPATH=' + python.importPaths.map((path) => '/tmp/work/' + path).join(':')]
+      : []),
     ...(trial.command[0] === 'go' || trial.command[0] === 'cargo'
       ? [
           '--tmpfs',
@@ -287,7 +331,7 @@ export async function runTrial(archive, id, trial, bundle) {
   const noRun = result.timedOut || [78, 124, 125, 126, 127, 137].includes(result.code) || result.code == null;
   const log = [result.stdout, result.stderr].filter(Boolean).join('\n').trim().slice(-11000);
   const empty = trial.command.includes('pytest')
-    ? [4, 5].includes(result.code) || (result.code === 2 && /ModuleNotFoundError|ImportError/.test(log))
+    ? pytestNotRun(result.code, log)
     : /(?:^|\n)(?:ℹ tests 0|# tests 0|1\.\.0)(?:\n|$)/.test(log);
   const goSetup =
     trial.command[0] === 'go' &&
@@ -297,6 +341,7 @@ export async function runTrial(archive, id, trial, bundle) {
     );
   return {
     ...base,
+    ...(bundle ? { setupComplete: !noRun } : {}),
     imageId: image.stdout.trim(),
     state: noRun || empty || goSetup ? 'ungeprüft' : result.code === 0 ? 'bestanden' : 'fehlgeschlagen',
     code: result.code,

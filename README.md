@@ -54,7 +54,9 @@ Visible rows and repository details check the current GitHub state. Successful r
 
 **Import from Kajuto** reads local watched projects through Kajuto’s MCP server. **Sync with Kajuto** refreshes their names, status and descriptions from `report.vision`. Import identifies projects by folder. A missing path keeps its questions and links and is marked missing after a complete sync. A moved folder appears as a separate entry. Manual projects remain independent. Failed or incomplete imports preserve the existing directory. Set `LAB_KAJUTO_MCP` when the executable is outside `/Applications/Kajuto.app/Contents/MacOS/kajuto-mcp`.
 
-By default a trial includes manual projects and Kajuto projects linked to the repository. Open **Choose projects for this trial** to include up to eight additional projects. Suggested matches use descriptions, tags and open questions. Settings can explicitly include the entire Kajuto portfolio. Local folder paths are omitted from the CLI input. Suggested uses recorded later via MCP require a project source, report and next trial. You decide which links to add.
+Manual projects and explicit links stay in the trial profile. If no project is linked or selected, the lab compares your interests and the repository description, topics and README with the local Kajuto directory. It sends the configured AI up to twelve matching names, statuses and short descriptions. The AI can select up to three projects and explain why, or leave the selection empty. Only selected projects contribute their open questions to the assessment. The report saves that selection without creating links or changing the saved profile. Follow-ups retain their original context.
+
+Open **Choose projects for this trial** to include up to eight additional projects instead of automatic selection. Settings can explicitly include the entire Kajuto portfolio. Local folder paths are omitted from the CLI input. Suggested uses recorded later via MCP require a project source, report and next trial. You decide which links to add.
 
 ## Archiving, retesting and cleanup
 
@@ -88,9 +90,14 @@ The Node service binds to loopback. SQLite stores profiles and reports. Each che
 
 Repository code runs as an unprivileged user in a temporary Linux container with limits on memory, time and filesystem access. Generic test containers have networking disabled. The host reads Git objects and supplies bounded text excerpts to the AI. Command results are recorded independently of the assessment.
 
+**Trial evidence → View trial plan and setup** shows project choices, setup attempts and any workarounds. The provider selects from checkout test files, import roots and declared dependencies. It cannot submit shell commands or change the checkout. A Python startup failure can trigger one revised plan for the same tests. Self-contained cases can exclude unrelated global pytest fixtures when a plugin or fixture blocks startup. The lab can also retry an npm peer conflict once with legacy peer resolution and the same lockfile. Assertion failures stay visible. A pre-test crash or an all-skipped suite provides no score evidence.
+
+Python manifest parsing requires Python 3.11+ on the host. A separate container downloads selected binary wheels from PyPI without access to the checkout. The lab mounts them read-only for offline installation and removes the temporary volume after the trial. Direct references, source distributions and unsupported declarations are excluded. An editable install covers the selected scope and does not verify a full production setup.
+
 | Project | Executed check |
 | --- | --- |
-| Python | Pytest with Python 3.14, NumPy, SciPy, SoundFile and FFmpeg in the lab image. Missing project dependencies appear in the log. |
+| Python | A temporary virtual environment with the lab's Python 3.14, pytest, NumPy, SciPy, SoundFile and FFmpeg. The lab installs selected dependencies and installable projects offline before running the suite or selected tests. |
+| CorvinOS | For playtest feedback, two upstream suites plus two fresh local trials with three synthetic reports each. A reader checks identities, severity and priority after the writing process exits. No game, Discord, live delivery or dashboard is connected. |
 | Node.js | The project test script or detected Node tests. Supported npm lockfiles allow SHA-512 verification of public tarballs and offline installation with lifecycle scripts disabled. |
 | Go and Rust | Offline Go or Cargo tests when the required official image is available in the chosen Docker context. |
 | MimVox | Also imports German text and checks word count, chapter count and text preservation. |

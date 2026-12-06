@@ -114,6 +114,7 @@ export function openStore(home) {
             })
           : null;
       const snapshot = existing || firstProfile;
+      let projectsPinned = false;
       if (!snapshot) throw new Error('Bitte speichere zuerst dein Interessenprofil.');
       snapshot.locale = 'en';
       if (origin) {
@@ -138,6 +139,7 @@ export function openStore(home) {
         )
           throw new Error('Wähle bis zu acht vorhandene Projekte für diese Probe.');
         const selected = new Set(projectIds);
+        projectsPinned = !!(selected.size || assigned.size);
         snapshot.projects = projects
           .filter(
             (p) =>
@@ -160,6 +162,7 @@ export function openStore(home) {
         created: new Date().toISOString(),
         status: 'checkout',
         profile: snapshot,
+        ...(projectsPinned ? { projectsPinned } : {}),
         ...(origin ? { followup: origin.plan } : {}),
       };
       try {

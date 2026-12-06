@@ -38,7 +38,7 @@ const checkSchema = z
   })
   .strict();
 const revisitSchema = schema.extend({ reasonCheck: checkSchema }).strict();
-function schemaJson(value) {
+export function schemaJson(value) {
   const { $schema, ...portable } = z.toJSONSchema(value, { target: 'draft-7' });
   return JSON.stringify(portable);
 }
@@ -121,6 +121,7 @@ export async function assess(job, evidence) {
     'Assess maturity using age, stars as a measure of adoption, releases, archive status, dated maintenance signals and commits in the past 90 days. Cite concrete source files, tests and excerpts for engineeringReview.quality. For security, describe the scope of passive checks, advisory IDs, configuration locations and uncertainty about runtime exposure. A published port in a sample configuration alone is not a vulnerability. For outlook, identify a dated maintenance signal and a remaining risk.',
     'Assess fit against a named capability of the game or project. Distinguish the tested checkout from a release demo and its actual user interactions. A login and leaderboard alone do not demonstrate realtime play or scalability. Only suggest projects from the supplied portfolio. Give concrete uses and answer open questions where the supplied evidence allows it. Prefer active projects to parked or retired ones. Return an empty array when none fits. Frame the next trial as a verifiable question.',
     'Give a short application category and a few factual tags. When task fit, reliability or ease of setup lacks practical evidence, set rating to null and state the missing criterion and observation in ratingGap. Otherwise score each criterion from 0 to 5 (easy setup = 5), cite specific evidence for all three and set ratingGap to null.',
+    'Score the demonstrated use for a named project at the scope actually exercised. Explain each criterion in one sentence with measurements, including repeat runs, installation steps and workarounds. Count setup friction even if it was repaired. Record untested integrations as limits. An isolated subset cannot establish full product reliability. Project choices in the plan are hypotheses.',
     'For reasonCheck, check the exact prior discard reason against this trial. Use persists for a reproduced issue and resolved for a demonstrated fix in a comparable case. Both require a meaningful verbatim quote from the NEW log in the selected source (trial, scenario or repeated). A suite pass count, release note or vendor claim alone is insufficient. Otherwise use inconclusive, leave quote empty and explain the required test.',
     ...(neonProject(job)
       ? [
@@ -140,6 +141,7 @@ export async function assess(job, evidence) {
       maturity: job.maturity,
       evidence,
       trial: job.trial,
+      preparation: job.automation,
       earlierDecision: job.revisit,
       followupQuestion: job.followup?.question,
     }),
@@ -156,7 +158,7 @@ export async function assess(job, evidence) {
   return valid;
 }
 
-async function requestAssessment(profile, format, prompt) {
+export async function requestAssessment(profile, format, prompt) {
   const jsonSchema = schemaJson(format);
   const cwd = await mkdtemp(join(tmpdir(), 'worth-review-'));
   const opts = { cwd, timeout: 150_000, limit: 100_000 };

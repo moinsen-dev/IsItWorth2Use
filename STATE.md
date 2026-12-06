@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+6. Dezember 2026 · [CorvinOS in der Werkbank](http://127.0.0.1:4382/#repos/cb4823d0-3dc0-42ba-a84f-9659ccb5d478/score) hat **80/100 für lokales Spieltest-Feedback** erhalten. [Prüfbericht mit Protokoll](http://127.0.0.1:4382/#probe/86afd1ec-c77d-450d-8ceb-dbbcbcf986ba).
+
+1. **Automatische Vorbereitung umgesetzt.** Ohne vorgegebenes Projekt wählt die KI aus bis zu zwölf lokal passenden Kajuto-Beschreibungen maximal drei Projekte. Sie darf für Python deklarierte Pakete, vorhandene Tests und Importpfade wählen. Ein Reparaturversuch ist für Startprobleme und npm-Peer-Konflikte möglich. Bei einem absichtlich fehlenden Importpfad ergänzte Codex `src` und derselbe Test bestand. Fehlgeschlagene Tests bleiben im Bericht.
+2. **CorvinOS geprüft.** Beide bisherigen Berichte blieben erhalten. Der neue Lauf auf `4adecb7ef854` wählte `waverace64` und `serverpod_mercynight`. Die isolierte Installation von CorvinOS 2.0.0 gelang im ersten Versuch. 33 ausgewählte Tests bestanden mit einer Warnung. In zwei Runden las die Anwendung jeweils drei synthetische Meldungen mit korrekten IDs, Autoren, Schweregraden und Prioritäten nach Ende des Schreibprozesses. Die KI vergab dreimal 4/5, gewichtet 40 + 20 + 20. Eine echte Spieleinbindung, der vollständige Installer, Discord und das Dashboard bleiben ungeprüft.
+3. **Werkbank geprüft.** Nach Neustart führt der Bericht zur aufklappbaren Berechnung. Der Bericht passt bei 390 und 1280 Pixeln Breite. 80 lokale Tests bestanden. Die temporären Docker-Volumes und Testcontainer wurden entfernt.
+
+## Vorheriger Stand zum Ideenpool
+
 6. Dezember 2026 · Im [Ideenpool](http://127.0.0.1:4382/#stars) öffnen der Repositoryname und „Key questions“ den Steckbrief direkt am Stern. Der GitHub-Link führt weiterhin zum Original.
 
 1. **Quellen und Zuordnungen geprüft.** Die neun Fragen verwenden die importierten Angaben, vorhandene Inhaltsanalysen und Berichte. Die App lädt bei Bedarf nur die README des geöffneten Sterns und verlinkt den Commit. Nicht erkannte Angaben bleiben offen. Private Sterne behalten ihre bisherigen Einschränkungen.

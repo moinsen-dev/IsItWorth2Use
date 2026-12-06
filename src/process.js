@@ -5,7 +5,7 @@ import { createReadStream } from 'node:fs';
 export function run(
   command,
   args,
-  { cwd, env, input, inputFile, onStdout, timeout = 120_000, limit = 14_000 } = {},
+  { cwd, env, input, inputFile, onStdout, onStderr, signal, timeout = 120_000, limit = 14_000 } = {},
 ) {
   return new Promise((resolve) => {
     const start = Date.now();
@@ -25,6 +25,7 @@ export function run(
     });
     child.stderr.setEncoding('utf8').on('data', (data) => {
       stderr = append(stderr, data);
+      onStderr?.(stderr);
     });
     function stop() {
       if (child.pid) {
@@ -33,6 +34,8 @@ export function run(
         } catch {}
       }
     }
+    if (signal?.aborted) stop();
+    else signal?.addEventListener('abort', stop, { once: true });
     const timer = setTimeout(() => {
       timedOut = true;
       stop();
@@ -52,6 +55,7 @@ export function run(
     else child.stdin.end(input);
     child.once('close', (code) => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', stop);
       stream?.destroy();
       resolve({ code, stdout, stderr, timedOut, truncated, ms: Date.now() - start });
     });

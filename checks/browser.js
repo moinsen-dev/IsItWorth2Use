@@ -22,6 +22,9 @@ await writeFile(
   '#!/bin/sh\necho "Checkout in der Browserprobe nicht verfügbar." >&2\nexit 1\n',
   { mode: 0o755 },
 );
+await writeFile(join(bin, 'secretariat'), '#!/bin/sh\nexec node checks/github-cli-fixture.cjs "$@"\n', {
+  mode: 0o755,
+});
 const server = spawn(process.execPath, ['src/server.js'], {
   env: { ...process.env, PATH: bin + ':' + process.env.PATH, LAB_PORT: String(port), LAB_HOME: home },
   stdio: ['ignore', 'pipe', 'inherit'],
@@ -541,6 +544,61 @@ try {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize({ width: 1350, height: 970 });
   await screenshot('inbox-desktop');
+  const settings = page.getByRole('link', { name: 'Settings', exact: true });
+  const gh = page.getByRole('region', { name: 'GitHub connection' });
+  await settings.click();
+  await gh.getByText('Public only').waitFor();
+  await screenshot('settings-public');
+  await gh.getByRole('button', { name: 'Connect GitHub' }).click();
+  await gh.getByRole('button', { name: 'Sign in on GitHub' }).click();
+  await gh.getByText('A1BC-DEF2').waitFor();
+  assert.equal(
+    await gh.getByRole('link', { name: /Continue on GitHub/ }).getAttribute('href'),
+    'https://github.com/login/device',
+  );
+  await screenshot('settings-device');
+  await writeFile(join(home, 'test-auth'), 'granted');
+  await gh.getByText('Connected · @sample').waitFor();
+  await gh.getByText(/4,921 of 5,000/).waitFor();
+  await screenshot('settings-connected');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await screenshot('settings-mobile');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(() => (document.documentElement.style.fontSize = '19px'));
+  await screenshot('settings-dark');
+  await gh.getByRole('link', { name: '1 private' }).click();
+  await page.waitForURL('**/#stars/private');
+  await page.getByText('4 stars · 1 private').waitFor();
+  assert.equal(await page.locator('#star-view').inputValue(), 'private');
+  await page.locator('#star-view').selectOption('all');
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByText('4 stars · 1 private').waitFor();
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.locator('#star-view').selectOption('private');
+  const privateRow = page.getByRole('article', { name: 'studio/season-service' });
+  await privateRow.getByText('Private', { exact: true }).waitFor();
+  assert.equal(await privateRow.getByRole('button', { name: 'Run trial' }).count(), 0);
+  await privateRow.getByRole('link', { name: 'Neon Coil' }).waitFor();
+  await page.getByText(/1 with project suggestions/).waitFor();
+  await screenshot('private-mobile-dark');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize({ width: 1350, height: 970 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+  await screenshot('private-desktop');
+  await page.getByRole('button', { name: 'Sync now' }).click();
+  await page.getByText(/Synced 4 stars/).waitFor();
+  await page.locator('#star-view').selectOption('all');
+  await settings.click();
+  await gh.getByRole('button', { name: 'Disconnect' }).click();
+  await gh.getByText('Public only').waitFor();
+  const publicState = await (await page.request.get(origin + '/api/stars')).json();
+  assert.equal(publicState.connected, false);
+  assert.equal(publicState.rows.length, 3);
+  assert.ok(!JSON.stringify(publicState).includes('season-service'));
+  await page.getByRole('link', { name: 'Star inbox', exact: true }).click();
+  await search.waitFor();
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '19px';

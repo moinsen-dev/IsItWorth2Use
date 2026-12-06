@@ -15,6 +15,7 @@ model_path = model_path.resolve(strict=True)
 version = str(model_path) + str((model_path / "model.safetensors").stat().st_mtime_ns)
 data = json.load(sys.stdin)
 texts = data["projects"] + data["repos"]
+private = {len(data["projects"]) + i for i in data.get("private", [])}
 keys = [hashlib.sha256((version + text).encode()).digest() for text in texts]
 db = sqlite3.connect(sys.argv[1])
 db.execute("CREATE TABLE IF NOT EXISTS vectors (hash BLOB PRIMARY KEY, vector BLOB NOT NULL)")
@@ -40,7 +41,8 @@ if missing:
                 raise ValueError("Invalid vector")
             for i, vec in zip(batch, vectors):
                 cache[keys[i]] = vec
-                db.execute("INSERT OR REPLACE INTO vectors VALUES(?,?)", (keys[i], vec.tobytes()))
+                if i not in private:
+                    db.execute("INSERT OR REPLACE INTO vectors VALUES(?,?)", (keys[i], vec.tobytes()))
             db.commit()
 db.close()
 n = len(data["projects"])

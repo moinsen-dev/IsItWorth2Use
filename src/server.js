@@ -10,6 +10,7 @@ import { readKajuto } from './kajuto.js';
 import { tr } from '../public/language.js';
 import { availability } from './assess.js';
 import { createMatcher } from './star-matches.js';
+import { deviceLogin } from './github-session.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.LAB_PORT || 4382);
@@ -17,6 +18,7 @@ const home = resolve(process.env.LAB_HOME || resolve(root, '.labor'));
 const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
 const store = openStore(home);
 const matcher = createMatcher(store, home);
+const loginDevice = deviceLogin();
 const starStatus = () => ({ ...store.stars.status(), mode: matcher.mode() });
 const syncInterval = 30 * 60_000;
 let starTimer;
@@ -27,8 +29,8 @@ function scheduleStars(delay = syncInterval) {
     if (login) void syncStars(login).catch(() => scheduleStars());
   }, delay).unref();
 }
-async function syncStars(login) {
-  await store.stars.sync(login);
+async function syncStars(login, connect = false) {
+  await store.stars.sync(login, { connect });
   scheduleStars();
   matcher.read();
   return starStatus();
@@ -53,6 +55,7 @@ const assets = new Map([
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
   ['/workbench.js', ['public/workbench.js', 'text/javascript']],
   ['/stars.js', ['public/stars.js', 'text/javascript']],
+  ['/github-settings.js', ['public/github-settings.js', 'text/javascript']],
   ['/stars.css', ['public/stars.css', 'text/css']],
   ['/style.css', ['public/style.css', 'text/css']],
   ['/mimvox.json', ['examples/mimvox.json', 'application/json']],
@@ -143,6 +146,23 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && path === '/api/stars')
       return json({ ...starStatus(), ...matcher.read() });
     if (req.method === 'GET' && path === '/api/stars/status') return json(starStatus());
+    if (req.method === 'POST' && path === '/api/github/connect') {
+      await body(req);
+      try {
+        return json(await syncStars(null, true));
+      } catch (error) {
+        if (error.needsLogin) return json({ needsLogin: true });
+        throw error;
+      }
+    }
+    if (req.method === 'POST' && path === '/api/github/login')
+      return json(loginDevice(await body(req)));
+    if (req.method === 'POST' && path === '/api/github/disconnect') {
+      await body(req);
+      store.stars.disconnect();
+      matcher.read();
+      return json(starStatus());
+    }
     if (req.method === 'POST' && path === '/api/stars/sync')
       return json(await syncStars((await body(req)).login));
     if (req.method === 'PUT' && /^\/api\/stars\/\d+$/.test(path)) {

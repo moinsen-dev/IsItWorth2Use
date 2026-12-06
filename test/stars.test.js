@@ -156,3 +156,114 @@ test('Project matches use open questions and topic evidence, avoiding weak seman
   assert.deepEqual(rank(rows, projects, index), matches);
   assert.deepEqual(rank([{ name: 'a/b', description: 'photos', topics: [] }], projects, index), [[]]);
 });
+
+test('Connecting reads all personal pages, includes private stars and preserves public dismissals', async (t) => {
+  const s = await lab(t);
+  await s.stars.sync('alice', { get: async () => page([star(9)]) });
+  s.stars.dismiss('alice', 9, true);
+  const authorize = async (full) => {
+    assert.equal(full, true);
+    return {
+      id: 20,
+      login: 'alice',
+      items: [star(9), star(8), star(5, { private: true })],
+      complete: true,
+      quota: { limit: 5000, remaining: 4920 },
+    };
+  };
+  const state = await s.stars.sync(null, { connect: true, authorize });
+  assert.equal(state.connected, true);
+  assert.equal(state.total, 3);
+  assert.equal(state.privateCount, 1);
+  assert.deepEqual(state.quota, { limit: 5000, remaining: 4920 });
+  assert.equal(s.stars.list()[0].dismissed, true);
+  assert.equal(s.stars.list()[2].private, true);
+  await assert.rejects(s.stars.sync('bob'), /Disconnect/);
+  const before = s.stars.list();
+  await assert.rejects(
+    s.stars.sync('alice', { authorize: async () => ({ login: 'alice', id: 99 }) }),
+    /different account/,
+  );
+  await assert.rejects(
+    s.stars.sync('alice', {
+      authorize: async () => {
+        throw new Error('Session expired.');
+      },
+    }),
+    /expired/,
+  );
+  assert.deepEqual(s.stars.list(), before);
+  assert.equal(s.stars.status().connected, true);
+  const disconnected = s.stars.disconnect();
+  assert.equal(disconnected.connected, false);
+  assert.equal(disconnected.total, 2);
+  assert.equal(disconnected.privateCount, 0);
+  assert.deepEqual(
+    s.stars.list().map((r) => r.id),
+    [9, 8],
+  );
+  assert.equal(s.stars.list()[0].dismissed, true);
+  assert.equal(s.library.entries().length, 0);
+  assert.equal(s.list().length, 0);
+});
+
+test('Restart keeps the authenticated sync mode and checks the identity before any refresh', async (t) => {
+  const path = await mkdtemp(join(tmpdir(), 'worth-private-'));
+  t.after(() => rm(path, { recursive: true, force: true }));
+  const first = openStore(path);
+  const authorize = async () => ({
+    login: 'alice',
+    id: 55,
+    items: [star(1, { private: true })],
+    complete: true,
+  });
+  await first.stars.sync(null, { connect: true, authorize });
+  first.close();
+  const next = openStore(path);
+  try {
+    assert.equal(next.stars.status().connected, true);
+    assert.equal(next.stars.status().privateCount, 1);
+    let release;
+    const sync = next.stars.sync('alice', {
+      authorize: () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    });
+    assert.throws(() => next.stars.disconnect(), /in progress/);
+    release({
+      login: 'alice',
+      id: 55,
+      items: [star(2), star(1, { private: true })],
+      total: 2,
+      complete: false,
+    });
+    await sync;
+    assert.equal(next.stars.status().total, 2);
+    await next.stars.sync('alice', {
+      full: true,
+      authorize: async () => ({ login: 'alice', id: 55, items: [star(2)], complete: true }),
+    });
+    assert.equal(next.stars.status().privateCount, 0);
+  } finally {
+    next.close();
+  }
+});
+
+test('Failed connection keeps the public snapshot and never writes a partial login', async (t) => {
+  const s = await lab(t);
+  await s.stars.sync('alice', { get: async () => page([star(1)]) });
+  await assert.rejects(
+    s.stars.sync(null, {
+      connect: true,
+      authorize: async () => ({ login: 'bob', id: 44, items: [star(2, { private: true })], complete: false }),
+    }),
+    /Incomplete/,
+  );
+  assert.equal(s.stars.status().connected, false);
+  assert.equal(s.stars.status().login, 'alice');
+  assert.deepEqual(
+    s.stars.list().map((r) => r.id),
+    [1],
+  );
+});

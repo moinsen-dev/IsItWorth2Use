@@ -15,7 +15,11 @@ const starText = (r) => [r.name.split('/')[1], r.description, ...r.topics.slice(
 export async function similarities(home, rows, projects) {
   const python = process.env.LAB_STAR_PYTHON || (existsSync(envPython) ? envPython : 'python3');
   const result = await run(python, [worker, join(home, 'star-embeddings.sqlite')], {
-    input: JSON.stringify({ repos: rows.map(starText), projects: projects.map(projectText) }),
+    input: JSON.stringify({
+      repos: rows.map(starText),
+      projects: projects.map(projectText),
+      private: rows.flatMap((row, i) => (row.private ? [i] : [])),
+    }),
     timeout: 300000,
     limit: Math.max(50000, rows.length * 480),
   });
@@ -56,7 +60,7 @@ export function createMatcher(store, home) {
       .update(
         JSON.stringify([
           projects.map((p) => [p.id, p.kajutoStatus, projectText(p)]),
-          rows.map((r) => [r.id, starText(r)]),
+          rows.map((r) => [r.id, r.private, starText(r)]),
         ]),
       )
       .digest('hex');

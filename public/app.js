@@ -7,6 +7,10 @@ import { archiveView, storageView, cleanupView, ratingDetails } from './lifecycl
 import { locale, tr, localStatus } from './language.js';
 import { projectsView, projectView, repositoriesView, repositoryView } from './workspace.js';
 import { starsView } from './stars.js';
+import { githubSettings, starAccess } from './github-settings.js';
+starAccess.onmessage = () => {
+  if (location.hash.split('/')[0] === '#stars') void render();
+};
 const main = document.querySelector('#main');
 const notice = document.querySelector('#notice');
 const nameOf = (url) => url.replace('https://github.com/', '');
@@ -37,16 +41,16 @@ function row(project = {}) {
   div.className = 'projectrow';
   div.dataset.id = project.id || '';
   div.innerHTML = `<label>Project name<input class="pname" required maxlength="100" value="${esc(project.name)}" placeholder="e.g. Podcast studio"></label>
-    <label>What do you need tools for?<input class="pdesc" maxlength="600" value="${esc(project.description)}" placeholder="e.g. producing audio samples"></label>
+    <label>What do you need tools for?<textarea class="pdesc" rows="2" maxlength="600" placeholder="e.g. producing audio samples">${esc(project.description)}</textarea></label>
     <button class="subtle remove" type="button">Remove project</button>`;
   div.querySelector('.remove').onclick = () => div.remove();
   return div;
 }
-function profileView(projectList, returnRepoId, returnDashboard) {
+function profileView(projectList, returnRepoId, returnDashboard, stars, current) {
   const first = !profile;
   main.innerHTML = `<h1>Settings</h1>
-    <p class="lede">Your interests guide the AI review. Add projects to find concrete uses for a GitHub tool.</p>
-    <div class="grid"><section class="card"><form id="profile"><label>Your interests<textarea name="interests" maxlength="2000" required placeholder="e.g. local speech generation, multilingual content, ease of setup">${esc(profile?.interests)}</textarea></label>
+    <section class="card github-settings" aria-label="GitHub connection"></section>
+    <div class="grid"><section class="card"><h2>Trial profile</h2><form id="profile"><label>Your interests<textarea name="interests" maxlength="2000" required placeholder="e.g. local speech generation, multilingual content, ease of setup">${esc(profile?.interests)}</textarea></label>
     <fieldset><legend>Your projects <span class="muted">(optional)</span></legend><div id="projects"></div><button id="add" type="button" class="subtle">+ Add project</button></fieldset>
     <label class="check-line"><input type="checkbox" name="includeKajuto" ${profile?.includeKajuto ? 'checked' : ''}> Include the entire Kajuto portfolio in a trial</label>
     <small>This shares names, short descriptions, project status and open questions with the AI. Otherwise it receives your manually added projects and the projects linked to this repository.</small>
@@ -61,6 +65,7 @@ function profileView(projectList, returnRepoId, returnDashboard) {
     <p class="error" role="alert"></p><button>${first ? 'Save profile' : 'Save changes'}</button></form></section>
     <aside class="card aside"><h2>How trials work</h2><ol><li>Paste a GitHub link.</li><li>The lab checks out a revision and runs available tests.</li><li>Review the verdict, project fit and open questions.</li></ol><a class="textlink" href="#beispiel">View the MimVox example report →</a>
     <div class="divider"></div><details><summary>Local configuration</summary><div class="keyvalue hint"><div><b>Trial directory</b><code>${esc(system.workspace)}</code></div><div><b>Docker context</b>${esc(system.docker)}</div><div><b>MCP over stdio</b><code>node ${esc(system.mcp)}</code></div></div></details></aside></div>`;
+  githubSettings(main.querySelector('.github-settings'), stars, current);
   const projects = main.querySelector('#projects');
   for (const p of projectList.filter((p) => !p.kajutoStatus)) projects.append(row(p));
   main.querySelector('#add').onclick = () => {
@@ -206,6 +211,8 @@ async function render() {
         space.projects,
         space.repositories.find((r) => r.id === id)?.id,
         question === 'wiedervorlage',
+        space.stars,
+        current,
       );
     if (route === 'projekt') return projectView(space, id, question, render);
     if (route === 'repos' || route === 'labor')

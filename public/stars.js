@@ -35,7 +35,13 @@ function joinLibrary(rows, space) {
 function accountForm(login) {
   return `<form class="star-account"><label>GitHub username<input required maxlength="39" name="login" placeholder="octocat" value="${esc(login)}" autocapitalize="none" autocomplete="off"></label>
     <button>${login ? 'Use this account' : 'Import public stars'}</button></form>
-    <small>Public repositories only. New stars sync every 30 minutes while the lab is running. No code is downloaded or run until you start a trial.</small>`;
+    <small>Public repositories only. <a href="#profil">Connect GitHub in Settings</a> for private stars and a higher API limit. Sync runs every 30 minutes while the lab is running.</small>`;
+}
+
+function starTotal(data) {
+  return data.connected
+    ? number(data.total) + ' stars · ' + number(data.privateCount) + ' private'
+    : number(data.total) + ' public stars';
 }
 
 export async function starsView(main, space, profile, current, projectId, say) {
@@ -45,10 +51,14 @@ export async function starsView(main, space, profile, current, projectId, say) {
   const sorted = [...projects.values()].sort((a, b) => a.name.localeCompare(b.name));
   const options = (list) => list.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
   if (projectId) choices.clear();
-  if (projectId || (!projects.has(filters.project) && filters.project))
+  if (
+    projectId ||
+    (filters.view === 'private' && !data.connected) ||
+    (!projects.has(filters.project) && filters.project)
+  )
     filters = {
       query: '',
-      view: 'all',
+      view: projectId === 'private' && data.connected ? 'private' : 'all',
       project: projects.has(projectId) ? projectId : '',
       sort: 'recent',
       page: 0,
@@ -63,6 +73,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
   const viewOptions = [
     ['all', 'All stars', (r) => !r.dismissed],
     ['match', 'Project matches', (r) => !r.dismissed && r.matches.length],
+    ['private', 'Private', (r) => !r.dismissed && r.private],
     ['new', 'Unreviewed', (r) => !r.dismissed && !r.repo],
     ['saved', 'In Workbench', (r) => !r.dismissed && r.repo && !r.repo.archived],
     ['archive', 'In archive', (r) => !r.dismissed && r.repo?.archived],
@@ -76,14 +87,14 @@ export async function starsView(main, space, profile, current, projectId, say) {
     const badge = document.querySelector('[data-count="stars"]');
     badge.textContent = number(rows.size);
     root.innerHTML = `<div class="star-head"><div><h1>Star inbox</h1>
-      ${data.login ? `<p><a href="https://github.com/${esc(data.login)}?tab=stars" target="_blank" rel="noreferrer">@${esc(data.login)} ↗</a> · ${number(data.total)} public stars</p>` : '<p>Bring your GitHub bookmarks into the lab.</p>'}</div>
+      ${data.login ? `<p><a href="https://github.com/${esc(data.login)}?tab=stars" target="_blank" rel="noreferrer">@${esc(data.login)} ↗</a> · <span data-total>${starTotal(data)}</span></p>` : '<p>Bring your GitHub bookmarks into the lab.</p>'}</div>
       ${data.login ? `<div class="star-sync"><button class="subtle" data-sync>Sync now</button><small>Last sync · ${esc(when(data.synced))}</small></div>` : ''}</div>
-      <div class="star-settings">${data.login ? `<details><summary>Automatic sync · Every 30 min</summary>${accountForm(data.login)}</details>` : accountForm('')}</div>
+      <div class="star-settings">${data.connected ? '<a href="#profil">GitHub connected</a> · Sync every 30 min' : data.login ? `<details><summary>Automatic sync · Every 30 min</summary>${accountForm(data.login)}</details>` : accountForm('')}</div>
       <p role="status" class="star-progress"></p><p class="error" role="alert">${esc(data.error)}</p>
       ${
         data.login
           ? `<div class="star-filters">
-        <label>Search stars<input type="search" placeholder="Repository, topic, language or project" value="${esc(filters.query)}"></label>
+        <label>Search stars<input type="search" placeholder="Repo, topic, language or project" value="${esc(filters.query)}"></label>
         <button class="subtle star-expand" aria-expanded="${!!(filters.project || filters.view !== 'all' || filters.sort !== 'recent')}" aria-controls="star-project star-view star-sort">Filters</button>
         <label>Project<select id="star-project"><option value="">All projects</option>${options(sorted)}</select></label>
         <label>Show<select id="star-view"></select></label>
@@ -92,10 +103,11 @@ export async function starsView(main, space, profile, current, projectId, say) {
         <div class="star-list"></div><div class="star-pages"></div>`
           : ''
       }`;
-    find('form').onsubmit = (event) => {
-      event.preventDefault();
-      void sync(event.target.elements.login.value.trim());
-    };
+    if (find('form'))
+      find('form').onsubmit = (event) => {
+        event.preventDefault();
+        void sync(event.target.elements.login.value.trim());
+      };
     if (!data.login) return;
     find('[data-sync]').onclick = () => sync(data.login);
     const toggle = find('.star-expand');
@@ -129,14 +141,17 @@ export async function starsView(main, space, profile, current, projectId, say) {
       )
       .join('');
     find('#star-view').value = filters.view;
-    const count = data.rows.filter((r) => !r.dismissed && r.matches.length).length;
+  }
+
+  function showMatchCount() {
+    const count = visible.filter((r) => r.matches.length).length;
     const method = {
       semantic: 'Local AI + keywords',
       keywords: 'Keyword matching · local model unavailable',
       matching: 'Matching projects locally…',
       none: 'Add projects to see matches',
     }[data.mode];
-    find('#star-model').textContent = number(count) + ' with project suggestions in the inbox · ' + method;
+    find('#star-model').textContent = number(count) + ' with project suggestions · ' + method;
   }
 
   function selectedProject(r) {
@@ -155,13 +170,22 @@ export async function starsView(main, space, profile, current, projectId, say) {
           ? 'Similar project goal'
           : project
             ? 'Your choice'
-            : 'General trial · No project selected');
+            : r.private
+              ? 'No project suggestion'
+              : 'General trial · No project selected');
     const reason =
       match?.reason ||
       project?.questions.find(
         (q) => q.answer == null && match?.matched?.some((term) => normalize(q.text).includes(term)),
       )?.text ||
       project?.description;
+    if (r.private)
+      return `<div class="star-fit"><small>${esc(explanation)}</small>
+        ${[...r.matches]
+          .sort((a, b) => Number(b.id === selected) - Number(a.id === selected))
+          .map((m) => `<a href="#projekt/${m.id}">${esc(projects.get(m.id).name)}</a>`)
+          .join(' · ')}
+        ${reason ? `<p title="${esc(reason)}">${esc(reason)}</p>` : ''}</div>`;
     return `<div class="star-fit"><small>${esc(explanation)}</small>
       <details><summary title="Choose the project for this trial">${project ? esc(project.name) : 'Choose a project'}${r.matches.length > (match ? 1 : 0) ? ` <span>+${r.matches.length - (match ? 1 : 0)} more</span>` : ''}</summary>
         <div class="star-options">${r.matches
@@ -186,7 +210,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
           ? '<button data-act="run">Run trial</button>'
           : '<a href="#profil">Set up trials →</a>';
     return `<article class="star-row" data-star="${r.id}" aria-label="${esc(r.name)}">
-      <div class="star-info"><div class="star-facts"><span>★ ${number(r.stars)}</span>${r.language ? ' · ' + esc(r.language) : ''} · Starred ${date(r.starred)}</div>
+      <div class="star-info"><div class="star-facts">${r.private ? '<strong class="star-private">Private</strong> · ' : ''}<span>★ ${number(r.stars)} GitHub ${r.stars === 1 ? 'star' : 'stars'}</span>${r.language ? ' · ' + esc(r.language) : ''} · Starred ${date(r.starred)}</div>
       <h2><a href="${esc(r.url)}" target="_blank" rel="noreferrer"><span>${esc(owner)}/</span>${esc(name)} ↗</a></h2>
       <p>${esc(r.description || 'No description on GitHub.')}</p>
       <div class="star-tags">${r.archived ? '<b>Archived on GitHub</b>' : ''}${known ? `<a href="#repo/${known.id}">${known.archived ? 'In archive' : 'In Workbench'}</a>` : ''}${r.topics
@@ -198,12 +222,14 @@ export async function starsView(main, space, profile, current, projectId, say) {
       <div class="star-actions">${
         r.dismissed
           ? '<button class="subtle" data-act="restore">Return to inbox</button>'
-          : primary +
-            (!known ? '<button class="subtle" data-act="save">Save to Workbench</button>' : '') +
-            (!known?.archived && known?.insight?.rating && profile
-              ? '<button class="subtle" data-act="run">Run again</button>'
-              : '') +
-            '<button class="subtle" data-act="dismiss">Hide from inbox</button>'
+          : r.private
+            ? '<small>Private repos stay local. Trials require public code.</small><button class="subtle" data-act="dismiss">Hide from inbox</button>'
+            : primary +
+              (!known ? '<button class="subtle" data-act="save">Save to Workbench</button>' : '') +
+              (!known?.archived && known?.insight?.rating && profile
+                ? '<button class="subtle" data-act="run">Run again</button>'
+                : '') +
+              '<button class="subtle" data-act="dismiss">Hide from inbox</button>'
       }</div>
         <div class="error" role="alert"></div></article>`;
   }
@@ -230,6 +256,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
     find('.star-expand').textContent = 'Filters' + (applied.length ? ' · ' + applied.join(' · ') : '');
     find('#star-count').textContent =
       number(visible.length) + (visible.length === 1 ? ' repository' : ' repositories');
+    showMatchCount();
     find('.star-list').innerHTML =
       visible
         .slice(start, start + pageSize)
@@ -242,9 +269,9 @@ export async function starsView(main, space, profile, current, projectId, say) {
         : `<button class="subtle" data-page="-1" ${filters.page === 0 ? 'disabled' : ''}>← Previous</button>Page ${filters.page + 1} of ${pages}<button class="subtle" data-page="1" ${filters.page === pages - 1 ? 'disabled' : ''}>Next →</button>`;
   }
   async function sync(login) {
-    if (!login || find('form button').disabled) return;
+    if (!login || find('form button')?.disabled || find('[data-sync]')?.disabled) return;
     const progress = find('.star-progress');
-    progress.textContent = 'Reading public stars from GitHub…';
+    progress.textContent = 'Reading stars from GitHub…';
     find('.error').textContent = '';
     for (const b of root.querySelectorAll('form button,[data-sync]')) b.disabled = true;
     try {
@@ -256,7 +283,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
       data = await api('/api/stars');
       if (!current()) return;
       render();
-      say('Synced ' + number(data.total) + ' public stars.');
+      find('.star-progress').textContent = 'Synced ' + starTotal(data) + '.';
       poll();
     } catch (error) {
       progress.textContent = '';
@@ -350,10 +377,20 @@ export async function starsView(main, space, profile, current, projectId, say) {
       try {
         const state = await api('/api/stars/status');
         if (!current() || token !== generation) return;
-        if (state.synced !== data.synced || (data.mode === 'matching' && state.mode !== 'matching')) {
+        if (
+          state.connected !== data.connected ||
+          state.synced !== data.synced ||
+          (data.mode === 'matching' && state.mode !== 'matching')
+        ) {
           const next = await api('/api/stars');
           if (!current() || token !== generation) return;
-          if (next.login !== data.login || root.querySelector('article details[open],article:focus-within')) {
+          if (next.connected !== data.connected || next.login !== data.login) {
+            data = next;
+            render();
+            poll();
+            return;
+          }
+          if (root.querySelector('article details[open],article:focus-within')) {
             find('.star-progress').innerHTML =
               '<button class="subtle" data-reset>Updated stars available · Reload inbox</button>';
             find('.star-progress button').onclick = (e) => {
@@ -368,6 +405,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
           joinLibrary(data.rows, space);
           rows = new Map(data.rows.map((r) => [r.id, r]));
           document.querySelector('[data-count="stars"]').textContent = number(data.total);
+          find('[data-total]').textContent = starTotal(data);
           updateCounts();
           draw();
           find('.star-sync small').textContent = 'Last sync · ' + when(data.synced);

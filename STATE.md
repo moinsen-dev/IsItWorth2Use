@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+6. Dezember 2026 · Die [GitHub-Verbindung](http://127.0.0.1:4382/#profil) ist im lokalen Labor aktiv. Der [Ideenpool](http://127.0.0.1:4382/#stars) enthält 1.868 eindeutige Repositories, davon [zwei private](http://127.0.0.1:4382/#stars/private). Drei Einträge in der Werkbank und 13 historische Prüfberichte blieben erhalten.
+
+1. **Anmeldung umgesetzt.** Die optionale Verbindung verwendet die GitHub-CLI über Secretariat. Die CLI verwaltet die Zugangsdaten. Die App prüft Konto und Vollständigkeit vor dem Speichern. Ohne Verbindung bleibt der öffentliche Import verfügbar.
+2. **Import live geprüft.** Ein vollständiger Abruf und ein Folgeabgleich über die Oberfläche waren erfolgreich. Beim letzten Abruf waren 4.948 von 5.000 GraphQL-Punkten verfügbar. 788 Repositories haben Projektvorschläge. Die beiden privaten Einträge haben bislang keine Treffer. Sie werden lokal abgeglichen und haben keine Aktion zum Auschecken. Trennen entfernt die privaten Einträge aus dem Ideenpool und lässt die CLI angemeldet.
+3. **Bedienung und Fehlerfälle geprüft.** 46 automatische Tests und der Browserdurchlauf bestanden. Der Gerätecode, Abbruch und Trennen wurden mit Testdaten geprüft. Der echte Import nutzte eine vorhandene Anmeldung. Ein vorübergehend fehlgeschlagener Abruf ließ den öffentlichen Bestand intakt. Die Statusmeldung steht jetzt beim jeweiligen Vorgang und der Vorschlagszähler bezieht sich auf die gefilterte Liste.
+
+## Vorheriger Stand zum öffentlichen Sterneimport
+
 6. Dezember 2026 · Der [Ideenpool für GitHub-Sterne](http://127.0.0.1:4382/#stars) läuft mit 1.866 öffentlichen Repositories. Die Werkbank enthält weiterhin drei Werkzeuge und 13 Prüfberichte.
 
 1. **Import und Abgleich geprüft.** 19 GitHub-Seiten ergaben 1.866 eindeutige Einträge, davon 178 auf GitHub archiviert. Nach Serverneustart und manuellem Abgleich blieb der Bestand vollständig. Bei laufendem Labor werden neue Sterne alle 30 Minuten abgeholt, der Gesamtbestand nach 24 Stunden. Beim Import wird kein Quellcode geladen oder ausgeführt.

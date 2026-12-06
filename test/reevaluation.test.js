@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -254,6 +255,36 @@ test('Confirmed practice need reuses the audited rankings and keeps the bot-fill
   assert.deepEqual(store.get(job.id), original);
   store.library.unlink(id, { projectId });
   assert.equal(get(id).need.mode, 'unknown');
+});
+
+test('A bot-free comparison updates the current league finding while preserving the applied practice review', (t) => {
+  const { get, preview, confirm, store, job, id, apply } = neonLab(t);
+  confirm();
+  const original = store.startFollowup(job.id, 'en', randomUUID()).job;
+  original.status = 'fertig';
+  original.trial = {
+    projectRevision: 'a'.repeat(40),
+    state: 'fehlgeschlagen',
+    official: { humans: 2, bots: 2, rated: false, views: [[], []], outcome: 'bots' },
+  };
+  store.save(original, null);
+  apply(preview(id)[0]);
+  const review = get(id).reviews[0];
+  const duel = store.startFollowup(original.id, 'en', randomUUID()).job;
+  duel.status = 'fertig';
+  duel.trial = {
+    state: 'fehlgeschlagen',
+    official: { humans: 2, bots: 0, rated: false, views: [[], []], outcome: 'unrated' },
+  };
+  store.save(duel, null);
+  const saved = get(id);
+  assert.equal(saved.leagueFinding.runId, duel.id);
+  assert.equal(saved.leagueFinding.comparison, true);
+  assert.equal(saved.leagueFinding.bots, 0);
+  assert.equal(saved.insight.scoring.total, 90);
+  assert.equal(saved.reviewStatus, 'current');
+  assert.equal(review.related.bots, 2);
+  assert.deepEqual(saved.reviews, [review]);
 });
 
 test('A suggestion, unrelated task, malformed standings or a missing log cannot confirm a project trial', (t) => {

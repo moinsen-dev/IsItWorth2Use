@@ -4,7 +4,16 @@ import { startNeonCoilServer } from './server.mjs';
 import { createCityLeagueService } from './src/league/service.js';
 import { json, post, playDominion } from './neon-match.mjs';
 
-const league = createCityLeagueService();
+const service = createCityLeagueService();
+let resultSubmissions = 0;
+// Observe the server's own submissions, including unsuccessful attempts.
+const league = {
+  ...service,
+  recordAuthoritativeResult(...args) {
+    resultSubmissions++;
+    return service.recordAuthoritativeResult(...args);
+  },
+};
 const server = await startNeonCoilServer({ port: 0, leagueService: league });
 const endpoint = 'http://127.0.0.1:' + server.transport.server.address().port;
 const api = endpoint + '/api/league';
@@ -95,6 +104,11 @@ try {
     accountIds: ids,
     matchId: match.room,
     tick: match.tick,
+    scores: match.slots.map((slot) => match.scores[slot]),
+    rosterSize: match.scores.length,
+    inputs: match.inputs,
+    monitoredTicks: match.monitoredTicks,
+    resultSubmissions,
     humans: match.humanIds.length,
     bots: match.bots,
     rankedRoomReady: status.rankedRoomReady,

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from './store.js';
 import { githubUpdates, inspectArchiveChanges } from './github.js';
-import { followupPlan, officialQuestions } from './followup.js';
+import { followupPlan } from './followup.js';
 import { evaluate } from './evaluate.js';
 import { readKajuto } from './kajuto.js';
 import { tr } from '../public/language.js';
@@ -134,7 +134,7 @@ const server = http.createServer(async (req, res) => {
             ? {
                 ...job,
                 nextTrialKind: plan.kind,
-                ...(plan.kind === 'neon-official' ? { nextQuestions: { en: officialQuestions.en } } : {}),
+                ...(plan.kind === 'neon-official' ? { nextQuestions: { en: plan.question } } : {}),
               }
             : job,
         );

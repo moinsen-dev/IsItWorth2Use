@@ -25,6 +25,7 @@ export async function playDominion(endpoint, names, joinOptions = []) {
   // Capture the server's own finish event before the room broadcasts it to either client.
   let serverResult;
   let maxBots = 0;
+  let monitoredTicks = 0;
   const broadcast = DominionRoom.prototype.broadcastEvents;
   DominionRoom.prototype.broadcastEvents = function (events) {
     const finish = events.find((e) => e.type === 'match-ended');
@@ -35,6 +36,7 @@ export async function playDominion(endpoint, names, joinOptions = []) {
         scores: [...finish.scores],
         tick: finish.tick,
         humanIds: [...humans].sort(),
+        monitoredTicks,
         bots: Math.max(maxBots, this.match.state.players.filter((p) => !humans.has(p.id)).length),
       };
     }
@@ -48,9 +50,13 @@ export async function playDominion(endpoint, names, joinOptions = []) {
       () => {
         for (let i = 0; i < 6; i++) {
           const match = this.match;
-          if (match?.connectedHumans.size === 2) {
-            const humans = match.assignedHumans;
-            maxBots = Math.max(maxBots, match.state.players.filter((p) => !humans.has(p.id)).length);
+          if (match && !['waiting', 'matchEnd'].includes(match.state.phase)) {
+            monitoredTicks++;
+            // A disconnected human slot immediately falls back to bot control.
+            const bots = match.state.players.filter(
+              (p) => !match.assignedHumans.has(p.id) || !match.connectedHumans.has(p.id),
+            );
+            maxBots = Math.max(maxBots, bots.length);
           }
           callback(ms);
         }
@@ -74,15 +80,19 @@ export async function playDominion(endpoint, names, joinOptions = []) {
     assert(clients[0].roomId && clients[0].roomId === clients[1].roomId);
     const deadline = Date.now() + 150000;
     let frames = 0;
+    const inputs = clients.map(() => 0);
     while (!(serverResult && gameEnds[0] && gameEnds[1])) {
       assert(Date.now() < deadline, 'No complete match observed by both clients before timeout');
-      clients.forEach((c, i) =>
-        c.sendInput({
-          left: i === 0 && frames % 12 < 4,
-          right: i === 1 && frames % 10 < 6,
-          accelerate: frames % 8 < 3,
-        }),
-      );
+      clients.forEach((c, i) => {
+        if (
+          c.sendInput({
+            left: i === 0 && frames % 12 < 4,
+            right: i === 1 && frames % 10 < 6,
+            accelerate: frames % 8 < 3,
+          })
+        )
+          inputs[i]++;
+      });
       frames++;
       await delay(100);
     }
@@ -97,7 +107,8 @@ export async function playDominion(endpoint, names, joinOptions = []) {
 
     const slots = clients.map((c) => c.localPlayerId);
     assert.deepEqual([...slots].sort(), serverResult.humanIds);
-    return { ...serverResult, slots };
+    assert(inputs.every((n) => n > 0));
+    return { ...serverResult, slots, inputs };
   } finally {
     await Promise.allSettled(clients.map((c) => c.disconnect()));
     DominionRoom.prototype.broadcastEvents = broadcast;

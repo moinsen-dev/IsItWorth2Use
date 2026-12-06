@@ -35,9 +35,11 @@ function result(assessment, title) {
 
 export function leagueContext(league) {
   if (!league) return '';
+  const roster = league.bots > 0 || league.comparison;
   const detail = [
-    league.bots > 0 ? `${league.humans} players and ${league.bots} bots` : leagueVerdict(league.outcome),
-    league.rated === false && 'No rating recorded',
+    league.comparison ? 'Two-seat lab comparison' : '',
+    roster && `${league.humans} players and ${league.bots} bots`,
+    league.bots > 0 ? league.rated === false && 'No rating recorded' : leagueVerdict(league.outcome),
     league.empty && 'Both tables were empty',
   ].filter(Boolean);
   return `<p class="league-context"><b>Official City League · ${league.outcome === 'match' ? 'Verified' : 'Unverified'}</b><br>

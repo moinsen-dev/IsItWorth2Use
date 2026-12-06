@@ -219,9 +219,21 @@ export function createLibrary(db, normalizeUrl) {
         );
         const source = loadRun(latestReport.id);
         repo.testedNeed = testedProjectNeed(source, project);
+        // A two-seat comparison belongs to the bot-filled trial it reproduces.
+        const leagueParents = new Set([source.id]);
+        for (const run of history)
+          if (
+            run.parentId === source.id &&
+            run.followupKind === 'neon-official' &&
+            run.followupProjectId === latestReport.followupProjectId &&
+            !run.example &&
+            run.status === 'fertig' &&
+            run.officialOutcome === 'bots'
+          )
+            leagueParents.add(run.id);
         const league = history.find(
           (run) =>
-            run.parentId === source.id &&
+            leagueParents.has(run.parentId) &&
             run.followupKind === 'neon-official' &&
             run.followupProjectId === latestReport.followupProjectId &&
             !run.example &&
@@ -236,6 +248,7 @@ export function createLibrary(db, normalizeUrl) {
             bots,
             rated,
             outcome,
+            comparison: league.parentId !== source.id,
             empty: views?.length === 2 && views.every((view) => view.length === 0),
           };
         }

@@ -61,6 +61,30 @@ export function practiceFinding(job) {
 }
 export function followupPlan(parent) {
   if (parent.example || !['fertig', 'teilweise'].includes(parent.status)) return null;
+  if (parent.followup?.kind === 'neon-official') {
+    const project = neonProject(parent);
+    const result = parent.trial?.official;
+    if (
+      !project ||
+      project.id !== parent.followup.projectId ||
+      parent.followup.controlRevision ||
+      parent.status !== 'fertig' ||
+      result?.outcome !== 'bots' ||
+      result.humans !== 2 ||
+      result.bots !== 2 ||
+      !/^[a-f0-9]{40,64}$/.test(parent.trial.projectRevision)
+    )
+      return null;
+    return {
+      parentId: parent.id,
+      projectId: project.id,
+      projectName: project.name,
+      kind: 'neon-official',
+      controlRevision: parent.trial.projectRevision,
+      question:
+        'Does City League record the match and show both clients the same standings if the lab removes the two bot slots?',
+    };
+  }
   if (parent.followup?.kind === 'neon-season' && parent.trial?.season) {
     const project = neonProject(parent);
     if (project && project.id === parent.followup.projectId)
@@ -101,9 +125,12 @@ export function followupPlan(parent) {
 }
 export async function seasonTrial(home, job, projectPath, onProgress) {
   const official = job.followup?.kind === 'neon-official';
-  const scope = official
-    ? 'Neon Coil · official City League duel without bots'
-    : 'Neon Coil · season standings after a Dominion match';
+  const control = official && job.followup.controlRevision;
+  const scope = control
+    ? 'Neon Coil · City League with two slots in the lab'
+    : official
+      ? 'Neon Coil · official City League duel without bots'
+      : 'Neon Coil · season standings after a Dominion match';
   if (!projectPath)
     return {
       scope,
@@ -120,7 +147,8 @@ export async function seasonTrial(home, job, projectPath, onProgress) {
         throw new Error('Could not read the Neon Coil trial sources at the local revision.');
       return res.stdout.trim();
     }
-    projectRevision = await git(['rev-parse', '--verify', 'HEAD^{commit}']);
+    if (control && !/^[a-f0-9]{40,64}$/.test(control)) throw new Error('Invalid control revision.');
+    projectRevision = await git(['rev-parse', '--verify', (control || 'HEAD') + '^{commit}']);
     if (!/^[a-f0-9]{40,64}$/.test(projectRevision)) throw new Error('Invalid project revision.');
     const lock = JSON.parse(await git(['show', projectRevision + ':package-lock.json'], 2_000_000));
     const scriptDir = fileURLToPath(new URL('../runner/', import.meta.url));
@@ -128,6 +156,7 @@ export async function seasonTrial(home, job, projectPath, onProgress) {
     await git([
       'archive',
       '--add-file=' + join(scriptDir, 'neon-match.mjs'),
+      ...(control ? ['--add-file=' + join(scriptDir, 'neon-duel.mjs')] : []),
       '--add-file=' + join(scriptDir, harness),
       '--format=tar.gz',
       '--output',
@@ -151,7 +180,7 @@ export async function seasonTrial(home, job, projectPath, onProgress) {
         {
           title: scope,
           image: runnerImage,
-          command: ['node', harness],
+          command: control ? ['node', '--import', './neon-duel.mjs', harness] : ['node', harness],
           onStdout(log) {
             if (log.includes('\nLEAGUE_PHASE match-ended\n')) onProgress?.('match-ended');
             else if (log.includes('\nLEAGUE_PHASE checked-in\n')) onProgress?.('checked-in');
@@ -162,6 +191,14 @@ export async function seasonTrial(home, job, projectPath, onProgress) {
       const line = trial.log?.split('\n').find((l) => l.startsWith('OFFICIAL_RESULT '));
       if (trial.state !== 'bestanden' || !line) return { ...trial, projectRevision, state: 'ungeprüft' };
       const evidence = JSON.parse(line.slice('OFFICIAL_RESULT '.length));
+      if (
+        control &&
+        (evidence.bots !== 0 ||
+          evidence.humans !== 2 ||
+          evidence.rosterSize !== 2 ||
+          !(evidence.monitoredTicks > 0))
+      )
+        throw new Error('The lab could not verify two connected players and zero bots throughout the match.');
       const outcome = officialVerdict(evidence);
       return {
         ...trial,

@@ -8,6 +8,7 @@ import { openStore } from '../src/store.js';
 import { followupPlan, seasonTrial, officialQuestions, officialVerdict } from '../src/followup.js';
 import { requestedTrial } from '../src/trial.js';
 import { assessSeason } from '../src/assess.js';
+import { seasonReport } from '../public/followup.js';
 
 const url = 'https://github.com/heroiclabs/nakama';
 const question =
@@ -139,7 +140,12 @@ test('Saisonbewertung nutzt die Partie und nur die Demo desselben Images, ohne f
     profile: { ...parent.profile, provider: 'codex' },
     need: { mode: 'confirmed', text: 'Can both clients see the same practice standings?' },
     followup: followupPlan(original),
-    trial: { state: 'bestanden', imageId: 'first', season: { outcome: 'match' }, log: 'Both clients saw the same standings.' },
+    trial: {
+      state: 'bestanden',
+      imageId: 'first',
+      season: { outcome: 'match' },
+      log: 'Both clients saw the same standings.',
+    },
   };
   const result = await assessSeason(job, original);
   assert.equal(result.rating.reliability, 2);
@@ -206,6 +212,58 @@ test('Ein gespeicherter Saisonfolgebericht startet die offizielle Folgefrage mit
   ])
     assert.equal(followupPlan({ ...earlier, ...patch }), null);
 });
+test('Only the original two-bot trial offers a two-seat comparison at the same revision', () => {
+  const projectId = parent.profile.projects[0].id;
+  const revision = 'a'.repeat(40);
+  const original = {
+    ...parent,
+    followup: { kind: 'neon-official', projectId, parentId: randomUUID() },
+    trial: { projectRevision: revision, official: { humans: 2, bots: 2, outcome: 'bots' } },
+  };
+  const plan = followupPlan(original);
+  assert.equal(plan.controlRevision, revision);
+  assert.equal(plan.parentId, original.id);
+  assert.equal(plan.projectId, projectId);
+  assert.match(plan.question, /removes the two bot slots/);
+  for (const patch of [
+    { status: 'teilweise' },
+    { trial: { ...original.trial, projectRevision: 'HEAD' } },
+    { trial: { ...original.trial, official: { humans: 2, bots: 0, outcome: 'unrated' } } },
+    { followup: plan },
+    { profile: { projects: [] } },
+    { example: true },
+  ])
+    assert.equal(followupPlan({ ...original, ...patch }), null);
+});
+
+test('A finished lab duel with two empty boards explains the missing handoff only when observed', () => {
+  const report = {
+    followup: { kind: 'neon-official', controlRevision: 'a'.repeat(40), parentId: randomUUID() },
+    trial: {
+      official: {
+        humans: 2,
+        bots: 0,
+        clients: ['Alpha', 'Beta'],
+        scores: [1, 3],
+        inputs: [50, 52],
+        views: [[], []],
+        resultSubmissions: 0,
+        challengeStatus: 'accepted',
+        rated: false,
+        outcome: 'unrated',
+      },
+    },
+  };
+  const html = seasonReport(report);
+  assert.match(html, /Two-seat comparison/);
+  assert.match(html, /Alpha 1 – Beta 3/);
+  assert.match(html, /never sent a result/);
+  assert.equal(html.match(/0 entries/g).length, 2);
+  assert.ok(html.includes('#probe/' + report.followup.parentId));
+  report.trial.official.resultSubmissions = 1;
+  assert.doesNotMatch(seasonReport(report), /never sent a result/);
+});
+
 test('Nur ein bestätigtes botfreies Duell mit beiden bewerteten Konten und identischen offiziellen Rängen zählt', () => {
   const rows = [
     { rank: 1, accountId: 'alpha', rating: 1600, ratedMatches: 1 },

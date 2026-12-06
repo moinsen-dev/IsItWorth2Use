@@ -7,14 +7,16 @@ export function nextStep(job, repo, example) {
   if (paused(repo)) return '';
   const next = job.nextQuestions?.[locale] || job.assessment?.next;
   if (!next) return '';
-  const heading = `<h3>${repo?.need?.mode==='unknown'?'Optional exploration':'Next useful trial'}</h3><p>${esc(next)}</p>`;
+  const heading = `<h3>${repo?.need?.mode === 'unknown' ? 'Optional exploration' : 'Next useful trial'}</h3><p>${esc(next)}</p>`;
   if (example || job.example || !repo || !job.nextTrialKind) return heading;
   const scope =
-    job.nextTrialKind === 'neon-official'
-      ? 'Two qualified lab accounts check in with City League. After the match, the trial verifies the roster, rating record and both official standings.'
-      : job.nextTrialKind === 'neon-season'
-        ? 'Two game clients from your local Git revision play in the Docker lab. The trial compares their Nakama practice standings and checks whether the match counts for the official league.'
-        : 'Tests the question in the lab using the project context from this report.';
+    job.trial?.official?.outcome === 'bots' && job.nextTrialKind === 'neon-official'
+      ? 'The lab replays this revision with two player slots. Only the roster changes. The official league still decides whether to rate the match.'
+      : job.nextTrialKind === 'neon-official'
+        ? 'Two qualified lab accounts check in with City League. After the match, the trial verifies the roster, rating record and both official standings.'
+        : job.nextTrialKind === 'neon-season'
+          ? 'Two game clients from your local Git revision play in the Docker lab. The trial compares their Nakama practice standings and checks whether the match counts for the official league.'
+          : 'Tests the question in the lab using the project context from this report.';
   const children = repo.history.filter((r) => r.parentId === job.id);
   const latest = children[0];
   const saved = latest
@@ -79,9 +81,14 @@ export function seasonReport(job) {
   const trial = job.trial,
     result = trial?.season;
   const isOfficial = job.followup.kind === 'neon-official';
-  const backLabel = isOfficial ? 'Back to practice report' : 'Original trial report';
+  const backLabel = job.followup.controlRevision
+    ? 'Compare with the original four-player room'
+    : isOfficial
+      ? 'Back to practice report'
+      : 'Original trial report';
   const parent = `<a class="back" href="#probe/${esc(job.followup.parentId)}">← ${backLabel}</a>`;
-  const header = `${parent}<div class="report-head"><p class="metadata">Follow-up · ${isOfficial ? 'City League' : 'Nakama'} · Started ${esc(when(job.created))}</p><h1>${isOfficial ? 'Official season standings' : 'Season standings'}</h1><p class="lede">Nakama for Neon Coil · Local lab</p><p class="report-question">${esc(tr(job.followup.question))}</p></div>`;
+  const label = isOfficial ? 'Neon Coil · City League' : 'Nakama for Neon Coil';
+  const header = `${parent}<div class="report-head"><p class="metadata">Follow-up · ${isOfficial ? 'City League' : 'Nakama'} · Started ${esc(when(job.created))}</p><h1>${isOfficial ? 'Official season standings' : 'Season standings'}</h1><p class="lede">${label} · Local lab${job.followup.controlRevision ? ' · Two-seat comparison' : ''}</p><p class="report-question">${esc(tr(job.followup.question))}</p></div>`;
   if (isOfficial) return header + officialReport(job);
   if (!result)
     return (
@@ -130,6 +137,19 @@ function officialReport(job) {
     : 'The league returned no confirmed rating for this match.';
   const rows = res.views;
   const empty = rows.every((v) => v.length === 0);
+  const comparison = job.followup.controlRevision;
+  const diagnosis =
+    comparison && res.resultSubmissions === 0 && res.challengeStatus === 'accepted' && !res.rated
+      ? '<p>The game server counted the finished match but never sent a result to City League. The challenge stayed accepted. Removing the bots alone did not enable ranking.</p>'
+      : '';
+  const score = comparison
+    ? `<p><b>${res.clients.map((name, i) => esc(name) + ' ' + esc(res.scores[i])).join(' – ')}</b> · Both clients confirmed the final score.</p>`
+    : '';
+  const evidence = comparison
+    ? `<p>The standard room assigns two of four slots to clients. The server drives the other two. This lab run limited the roster to the two client slots in memory. The league and the project checkout were unchanged.</p>
+       <p>Inputs sent · ${res.clients.map((name, i) => esc(name) + ' ' + esc(res.inputs[i])).join(' / ')}<br>
+       Simulation steps checked for bots · ${esc(res.monitoredTicks)}<br>Result submissions to City League · ${esc(res.resultSubmissions)}</p>`
+    : '';
   const cell = (rows, index) => {
     const r = rows[index];
     return r
@@ -139,9 +159,10 @@ function officialReport(job) {
         : '—';
   };
   return `<section class="card section"><h2>${leagueVerdict(res.outcome)}</h2><p>After both accounts checked in, the room played with ${esc(res.humans)} game clients and ${esc(res.bots)} ${res.bots === 1 ? 'bot.' : 'bots.'} ${recorded}</p>
+  ${score}${diagnosis}
   ${empty ? `<p>Both accounts read the same empty table. A comparison after a rated duel remains open.</p>` : ''}
   <table class="season-table"><caption>Official season · ${esc(res.season)} · World region</caption><thead><tr>${res.clients.map((n) => `<th scope="col">Client ${esc(n)}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: Math.max(1, ...rows.map((v) => v.length)) }, (_, i) => `<tr>${rows.map((v) => `<td>${cell(v, i)}</td>`).join('')}</tr>`).join('')}</tbody></table>
   </section>
-  <details class="card section"><summary>Trial details and evidence</summary><p>The local original server scheduled an official qualifier for two accounts prequalified in the lab. Both accepted through the league API and received the available Dominion room’s match-end event. The game server reported the roster and final scores. Both accounts read the official world standings before and after the match.</p>
+  <details class="card section"><summary>Trial details and evidence</summary>${evidence}<p>City League scheduled a qualifier for two accounts prequalified in the lab. Both accepted through the league API. Two automated clients received the same Dominion match-end event. Each account read the official world standings before and after the match. This checks the game's own league, separate from Nakama practice standings.</p>
   <p>Challenge status · <code>${esc({ accepted: 'Accepted', completed: 'Completed' }[res.challengeStatus] || res.challengeStatus)}</code> · Room <code>${esc(res.matchId)}</code> · Neon Coil <code>${esc(job.trial.projectRevision?.slice(0, 12))}</code></p><pre>${esc(job.trial.log)}</pre></details>`;
 }

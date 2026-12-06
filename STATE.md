@@ -2,6 +2,16 @@
 
 ## Übergabe
 
+6. Dezember 2026 · **[Nakama](http://127.0.0.1:4382/#repos/e0c7884a-97fb-45dc-9f1a-49ec12a9d9f0/score) ist für die Übungsrangliste mit 90/100 übernommen. Auch ohne Bots bleibt die offizielle Partie ungewertet.**
+
+1. **Übernommen und geprüft.** Nur Nakama hat einen neuen Bewertungseintrag. Der bestätigte Bedarf bezieht sich auf die [Nakama-Übung](http://127.0.0.1:4382/#probe/1c02db3e-81b3-4961-8652-e0bf3eb2a292). Die Prüfsumme der 16 gespeicherten Originalberichte ist unverändert.
+2. **Ursache und Gegenprobe.** Beim [ersten Versuch](http://127.0.0.1:4382/#probe/da31ba45-2a08-4ea5-a0b5-6d4e13f7cb1c) reserviert `DominionRoom` zwei Clientplätze. `createAuthoritativeDominionMatch` besetzt alle vier Startplätze. Die Engine steuert jede Figur ohne verbundenen Client. Aus diesem Bericht startet jetzt der [Vergleich mit zwei Plätzen](http://127.0.0.1:4382/#probe/1b70853c-d861-4a84-982b-c2189b9ed25b) auf derselben Neon-Coil-Revision `3796c3192878`. Nur die Spielerliste im Speicher des Testcontainers wurde begrenzt. Zwei automatisierte Clients bestätigten Alpha 4 zu Beta 2. In 12.678 Simulationsschritten spielte kein Bot mit. Laufzeit der Probe rund 0,75 Minuten.
+3. **Ergebnis geprüft.** Die Spielstatistik zählte eine Partie, die City League erhielt null Ergebnismeldungen. Die Herausforderung blieb angenommen. Beide Konten lasen vor und nach dem Spiel jeweils null Einträge für die Saison `2026-pilot`. Diese Probe prüft die lokale City League des Spiels. Das Spielprojekt und der Livebetrieb blieben unverändert. `npm test` bestand mit 99 Tests. `npm run test:ui` bestand nach einem Zeitlimit beim lokalen Sternabgleich im zweiten Durchlauf. Werkbank, Score und Ligabericht wurden zusätzlich im eingebauten Browser geprüft.
+
+Offen für Neon Coil bleibt ein eigener gewerteter Raum mit signierter Zuordnung beider Konten zur Herausforderung und dauerhafter serverseitiger Ergebnisübermittlung. Erst danach lässt sich die Rangfolge beider Konten nach einem gewerteten Duell vergleichen.
+
+## Vorheriger Stand zum Neon-Coil-Bedarf
+
 6. Dezember 2026 · **[Nakama für Neon Coil](http://127.0.0.1:4382/#repos/e0c7884a-97fb-45dc-9f1a-49ec12a9d9f0/score) ist neu bewertet.** Der Nutzer hat den Bedarf bestätigt. Projekt und geprüfte Frage sind lokal verknüpft. Die Vorschau zeigt weiterhin 90/100 für die Übungsrangliste. Die Übernahme über „Apply“ bleibt dem Nutzer vorbehalten.
 
 1. **Ursache geklärt.** Projekt und Frage standen in der Folgeprobe. Die Bedarfserkennung kannte nur manuelle Eingaben und verknüpfte offene Projektfragen. Der ältere Übungsbericht hatte zudem kein gesondertes Feld für den Bedarfsnachweis.

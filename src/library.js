@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { projectSchema } from './profile.js';
 import { createPortfolio } from './portfolio.js';
+import { needFor, preparePreference } from './need.js';
 
 const questionText = z.string().trim().min(1).max(600);
 const assignment = z.object({ projectId: z.uuid(), questionId: z.uuid().optional() });
@@ -66,6 +67,7 @@ export function createLibrary(db, normalizeUrl) {
     db.exec(`CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, name_key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, description TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
       CREATE TABLE IF NOT EXISTS questions(id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), text TEXT NOT NULL, answer TEXT);
       CREATE TABLE IF NOT EXISTS repositories(id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, snapshot TEXT, refresh_error TEXT);
+      CREATE TABLE IF NOT EXISTS repository_needs(repo_id TEXT PRIMARY KEY REFERENCES repositories(id), data TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS archive_cache(id TEXT PRIMARY KEY, snapshot TEXT, error TEXT);
       CREATE TABLE IF NOT EXISTS assignments(repo_id TEXT REFERENCES repositories(id), project_id TEXT REFERENCES projects(id), question_id TEXT NOT NULL DEFAULT '', PRIMARY KEY(repo_id,project_id,question_id));`);
     if (
@@ -96,7 +98,7 @@ export function createLibrary(db, normalizeUrl) {
     json_extract(data,'$.followup.projectName') AS followupProject, json_extract(data,'$.followup.question') AS followupQuestion,
     json_extract(data,'$.trial.official.outcome') AS officialOutcome, json_extract(data,'$.trial.season.outcome') AS seasonOutcome,
     json_extract(data,'$.assessment.followupCheck.explanation') AS followupFinding,
-    json_extract(data,'$.trial.command') AS command,
+    json_extract(data,'$.trial.command') AS command, json_extract(data,'$.need.text') AS needText,
     json_extract(data,'$.trial.scenario.scope') AS scenarioScope,
     (SELECT json_group_array(p.value ->> 'name') FROM json_each(runs.data,'$.assessment.projects') p
       WHERE p.type='object' AND json_type(p.value,'$.name')='text') AS assessedProjects,
@@ -120,9 +122,17 @@ export function createLibrary(db, normalizeUrl) {
     for (const run of runs) run.assessedProjects = JSON.parse(run.assessedProjects);
     const byRepo = Map.groupBy(runs, (run) => run.repositoryId);
     const links = q(
-      'SELECT a.repo_id AS repoId,p.id AS projectId,p.name,a.question_id AS questionId,s.text AS question FROM assignments a JOIN projects p ON p.id=a.project_id LEFT JOIN questions s ON a.question_id=s.id WHERE p.active=1',
+      'SELECT a.repo_id AS repoId,p.id AS projectId,p.name,a.question_id AS questionId,s.text AS question,s.answer FROM assignments a JOIN projects p ON p.id=a.project_id LEFT JOIN questions s ON a.question_id=s.id WHERE p.active=1',
     ).all();
     const byAssignment = Map.groupBy(links, (item) => item.repoId);
+    const preferences = new Map(
+      q('SELECT repo_id,data FROM repository_needs')
+        .all()
+        .map((r) => [r.repo_id, JSON.parse(r.data)]),
+    );
+    const open = q(`SELECT s.id,s.project_id AS projectId,p.name,s.text,s.answer FROM questions s
+      JOIN projects p ON p.id=s.project_id LEFT JOIN kajuto_projects k ON k.project_id=p.id
+      WHERE s.answer IS NULL AND p.active=1 AND (k.project_id IS NULL OR (k.present=1 AND k.status NOT IN ('Stopped','Frozen')))`).all();
     return rows.map((row) => {
       const history = byRepo.get(row.id) || [];
       const baseline =
@@ -137,14 +147,14 @@ export function createLibrary(db, normalizeUrl) {
       const latestReport = history.find((r) => r.verdict);
       const insights = latestReport
         ? q(
-            `SELECT data -> 'maturity' AS maturity,data -> 'assessment' ->> 'summary' AS summary, data -> 'assessment' ->> 'next' AS next, data -> 'assessment' -> 'rating' AS rating, data -> 'assessment' ->> 'ratingGap' AS ratingGap, data -> 'assessment' ->> 'category' AS category, data -> 'assessment' -> 'tags' AS tags FROM runs WHERE id=?`,
+            `SELECT data -> 'maturity' AS maturity,data -> 'assessment' ->> 'summary' AS summary, data -> 'assessment' ->> 'next' AS next, data -> 'assessment' -> 'rating' AS rating, data -> 'assessment' -> 'technicalRating' AS technicalRating, data -> 'assessment' ->> 'ratingGap' AS ratingGap, data -> 'assessment' ->> 'category' AS category, data -> 'assessment' -> 'tags' AS tags FROM runs WHERE id=?`,
           ).get(latestReport.id)
         : null;
       const snapshot = JSON.parse(row.snapshot);
       const error = JSON.parse(row.refresh_error);
       const archived = events.find((e) => e.kind === 'archive' && !e.restored) || null;
       const cached = archived && q('SELECT snapshot,error FROM archive_cache WHERE id=?').get(archived.id);
-      return {
+      const repo = {
         id: row.id,
         url: row.url,
         archived,
@@ -159,8 +169,10 @@ export function createLibrary(db, normalizeUrl) {
               ...insights,
               maturity: JSON.parse(insights.maturity),
               rating: JSON.parse(insights.rating),
+              technicalRating: JSON.parse(insights.technicalRating),
               tags: JSON.parse(insights.tags) || [],
               runId: latestReport.id,
+              needText: latestReport.needText,
               example: !!latestReport.example,
             }
           : null,
@@ -169,6 +181,8 @@ export function createLibrary(db, normalizeUrl) {
         snapshot: snapshot?.baselineId === (baseline?.id || null) ? snapshot : null,
         error: error?.baselineId === (baseline?.id || null) ? error : null,
       };
+      repo.need = needFor(repo, preferences.get(row.id), open);
+      return repo;
     });
   }
   function repository(id) {
@@ -235,6 +249,18 @@ export function createLibrary(db, normalizeUrl) {
     bookmark(input) {
       return atomic(db, () => {
         const repo = ensureRepository(input.url);
+        if (input.needText) {
+          const current = repository(repo.id);
+          if (current.archived || ['pass', 'watch'].includes(current.need.mode))
+            throw Object.assign(new Error('Review your saved decision before changing this need.'), {
+              status: 409,
+            });
+          const rule = preparePreference({ mode: 'confirmed', text: input.needText }, []);
+          q('INSERT OR REPLACE INTO repository_needs(repo_id,data) VALUES(?,?)').run(
+            repo.id,
+            JSON.stringify(rule),
+          );
+        }
         if (input.projectId || input.questionId) link(repo.id, input);
         return repo;
       });

@@ -1,4 +1,6 @@
 import { api, esc, when } from './common.js';
+import { currentAssessment, watches } from './need-options.js';
+import { signalText } from './needs.js';
 import { number, bytes, localStatus } from './language.js';
 const main = document.querySelector('#main');
 const name = (r) => r.url.replace('https://github.com/', '');
@@ -37,7 +39,7 @@ export function scoreInfo(assessment, run) {
       ? 'This tool has no trials yet.'
       : 'No trial report has provided a personal assessment yet.';
   } else {
-    label = 'Missing scores';
+    label = assessment.technicalRating ? 'Technical findings' : 'Missing scores';
     const tested = [run?.test ?? run?.trial?.state, run?.scenario ?? run?.trial?.scenario?.state].some(
       (state) => ['bestanden', 'fehlgeschlagen'].includes(state),
     );
@@ -51,7 +53,9 @@ export function scoreInfo(assessment, run) {
     : `<p class="score-weights"><b>Weights</b> · ${criteria.map(({ label, weight }) => label + ' ' + weight + ' %').join(' · ')}</p>`;
   return {
     label,
-    body: `<p>${esc(reason)}</p>${parts}<small>Each criterion is rated from 0 to 5. The weighted total is worth up to 100 points.</small>`,
+    body: `<p>${esc(reason)}</p>`+(assessment?.technicalRating ?
+      `<p>Reliability · ${esc(assessment.technicalRating.reliability)}/5 · Ease of setup · ${esc(assessment.technicalRating.setup)}/5</p><p>${esc(assessment.technicalRating.evidence)}</p>` :
+      `${parts}<small>Each criterion is rated from 0 to 5. The weighted total is worth up to 100 points.</small>`),
   };
 }
 export function ratingDetails(assessment, run) {
@@ -59,6 +63,7 @@ export function ratingDetails(assessment, run) {
   return `<details class="score-details"><summary>${score.label}</summary>${score.body}</details>`;
 }
 function receipt(event) {
+  if (event.result?.keptFiles) return 'Archived without deleting trial files.';
   if (['stay', 'restore'].includes(event.kind)) return '';
   if (event.kind === 'keep') return 'Kept in the collection.';
   if (event.busy) return 'Cleanup in progress.';
@@ -76,6 +81,8 @@ export function decisionPanel(repo) {
   const run = e && repo.history.find((r) => r.id === e.runId);
   return `<section class="card decision section"><h2>${e ? 'Previously discarded' : 'Decision'}</h2>
  ${e ? `<small>Archived on ${esc(when(e.created))}</small><p class="archive-reason"><b>Reason · </b>${esc(e.reason)}</p><p>${run ? `<a href="#probe/${run.id}">Trial report · ${esc(tested(run) || localStatus(run.status))}</a>` : 'Archived before a trial was run.'}</p><small>${esc(receipt(e))}</small>` : ''}
+ ${repo.archived?.result?.rule ? `<p>Reconsider · ${esc(watches[repo.need.condition])}</p>${signalText(repo)}` : ''}
+ ${repo.insight?.rating && !currentAssessment(repo) ? '<small>Original trial score · Historical evidence only</small>' : ''}
  ${ratingDetails(repo.insight, repo.history.find((r) => r.id === repo.insight?.runId) || repo.history[0])}
  <div class="decision-actions">${e ? `<button id="restore" class="subtle">Restore to collection</button>` : kept ? `<strong>Decision: keep</strong>` : `<button id="keep">Keep in collection</button>`}
  ${active ? 'A trial is running. File preview will be available when it finishes.' : `<a href="#${e ? 'aufraeumen' : 'verwerfen'}/${repo.id}">${e ? 'Review remaining trial files' : 'Preview files before discarding …'}</a>`}</div><p id="decision-error" role="alert" class="error"></p>

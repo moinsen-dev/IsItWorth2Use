@@ -68,7 +68,21 @@ export async function inspectGithub(repo, get = github) {
   if (!/^[a-f0-9]{40}$/i.test(head)) throw new Error('GitHub lieferte keinen gültigen Commit.');
   const readme =
     repo.snapshot?.head === head && repo.snapshot.readme ? repo.snapshot.readme : readmeAt(get, path, head);
-  const releaseInfo = await releasesSince(first, releasePage, since, repo.url);
+  const watchSince = ['integration', 'examples', 'setup'].includes(repo.need?.condition)
+    ? repo.need.since
+    : null;
+  const releaseInfo = await releasesSince(first, releasePage, since || watchSince, repo.url);
+  let watchCommits;
+  if (!baseline && watchSince) {
+    const batch = await get(
+      path + '/commits?per_page=50&sha=' + head + '&since=' + encodeURIComponent(watchSince),
+    );
+    watchCommits = batch.data.map((c) => ({
+      title: c.commit.message.split('\n')[0].slice(0, 300),
+      date: c.commit.committer?.date,
+      url: repo.url + '/commit/' + c.sha,
+    }));
+  }
   let comparison = null;
   if (baseline) {
     const url = repo.url + '/compare/' + baseline.sha + '...' + head;
@@ -97,6 +111,7 @@ export async function inspectGithub(repo, get = github) {
             .reverse()
             .map((x) => ({
               sha: x.sha,
+              date: x.commit.committer?.date,
               title: (x.commit.message || '').split('\n')[0].slice(0, 300),
               url: repo.url + '/commit/' + x.sha,
             })),
@@ -122,6 +137,7 @@ export async function inspectGithub(repo, get = github) {
     branch: meta.default_branch,
     head,
     comparison,
+    ...(watchCommits ? { watchCommits } : {}),
     ...releaseInfo,
   };
 }
@@ -150,6 +166,13 @@ export async function inspectArchiveChanges(repo, get = github) {
       date: c.commit.committer.date,
       url: repo.url + '/commit/' + c.sha,
     }));
+  const evidence = archiveEvidence(repo.archived.reason, commits, releaseInfo.releases);
+  if (repo.need?.condition) {
+    for (const item of evidence) {
+      const release = releaseInfo.releases.find((r) => r.url === item.url);
+      if (release) item.notes = release.notes;
+    }
+  }
   return {
     checkedAt: new Date().toISOString(),
     head,
@@ -157,7 +180,7 @@ export async function inspectArchiveChanges(repo, get = github) {
     partial: Boolean(
       batch.more || releaseInfo.releasesPartial || releaseInfo.releaseCount > releaseInfo.releases.length,
     ),
-    evidence: archiveEvidence(repo.archived.reason, commits, releaseInfo.releases),
+    evidence,
   };
 }
 

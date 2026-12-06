@@ -1,5 +1,6 @@
 import { repoUrl } from './repository-url.js';
 import { api, esc, when } from './common.js';
+import { paused, decisionLabel, watches } from './need-options.js';
 import { localStatus, tr } from './language.js';
 import { finding } from './workbench.js';
 
@@ -161,10 +162,15 @@ function showPreviousDecision() {
   } catch {
     /* A partial URL is normal while typing. */
   }
-  match.hidden = !known?.archived;
-  match.innerHTML = known?.archived
-    ? `<strong>Previously discarded</strong> · ${esc(known.archived.reason)} <a href="#repo/${esc(known.id)}">View decision →</a>`
-    : '';
+  const review = paused(known);
+  const run=document.getElementById('quick-run');
+  run.textContent=review ? 'Review decision →' : 'Run trial →';
+  document.getElementById('quick-need').hidden=review;
+  match.hidden = !review;
+  match.innerHTML = review
+    ? `<strong>${esc(decisionLabel(known))}</strong> · ${esc(known.archived?.reason || known.need.note || watches[known.need.condition])}
+      · ${esc(when(known.archived?.created || known.need.since))} · No automatic retest.
+      <a href="#repo/${esc(known.id)}">View decision →</a>` : '';
 }
 export function bindIntake(say) {
   form.onsubmit = async (event) => {
@@ -175,6 +181,15 @@ export function bindIntake(say) {
     try {
       const url = repoUrl(input.value);
       const known = space.repositories.find((r) => r.url.toLowerCase() === url.toLowerCase());
+      if (paused(known)) {
+        location.hash='repo/'+known.id;
+        intake.hidden=true;
+        newTrial.setAttribute('aria-expanded','false');
+        input.value='';
+        form.elements.needText.value='';
+        showPreviousDecision();
+        return;
+      }
       if (!saveOnly && !profile && !form.elements.interests?.value.trim()) {
         form.elements.interests.focus();
         throw new Error('Enter a trial focus so the assessment can address your interests.');
@@ -184,7 +199,7 @@ export function bindIntake(say) {
       form.setAttribute('aria-busy', 'true');
       const current = known?.history.find(active);
       if (saveOnly) {
-        const repo = await api('/api/repositories', 'POST', { url, projectId: project?.id });
+        const repo = await api('/api/repositories', 'POST', { url, projectId: project?.id, needText:form.elements.needText.value.trim() });
         say(
           repo.archived
             ? 'Previously archived. Your decision is available below.'
@@ -202,12 +217,14 @@ export function bindIntake(say) {
         const run = await api('/api/runs', 'POST', {
           url,
           initialProfile,
-          decisionId: known?.archived?.id,
+          needText: form.elements.needText.value.trim(),
           projectIds: project ? [project.id] : [],
         });
         location.hash = 'probe/' + run.id;
       }
       input.value = '';
+      form.elements.needText.value='';
+      document.getElementById('quick-need').open=false;
       showPreviousDecision();
     } catch (e) {
       error.textContent = e.message;

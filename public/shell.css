@@ -879,3 +879,57 @@ body {
     opacity: 1;
   }
 }
+
+/* Need and decision controls share the report and workbench surfaces. */
+#quick-need {
+  font-size: .87rem;
+  color: var(--muted);
+}
+#quick-need summary { display: list-item; width: fit-content; padding: 4px 0; }
+#quick-need label, #quick-need small { margin-block: 5px; }
+#quick-need summary small { display: inline; margin-left: 5px; font-weight: 400; }
+.need-controls, .need-summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.need-controls:not(.need-inline), .need-summary:not(.need-controls *) {
+  margin-block: 14px;
+  padding: 17px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.need-inline { padding: 0 clamp(14px, 2vw, 26px) 15px; }
+.need-summary { margin-bottom: 12px; }
+.need-description, .need-caption, .need-signal { font-size: .89rem; color: var(--muted); }
+.need-signal { margin: 0 0 10px; }
+.need-description { display: block; margin: 0 0 6px; }
+.need-buttons, .need-reasons { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.need-controls button, .need-reasons label {
+  font-size: .85rem;
+  min-height: 36px;
+  padding: 7px 12px;
+  line-height: 1.3;
+}
+.need-controls .error:empty { display: none; }
+.need-controls [data-need-content] {
+  margin-top: 12px;
+  background: color-mix(in srgb, var(--green) 6%, var(--surface));
+  border-radius: 10px;
+  padding: 16px;
+}
+.need-controls form { margin: 0; max-width: 780px; display: grid; gap: 12px; }
+.need-controls form p { font-size: .9rem; margin: 0; }
+.need-reasons label {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--line); background: var(--surface);
+  border-radius: 7px; cursor: pointer; margin: 0;
+}
+.need-reasons label:has(:checked) { border-color: var(--green); color: var(--green); }
+.need-reasons input { width: 16px; min-height: 0; height: 16px; margin: 0; accent-color: var(--green); }
+.need-controls [data-need-content] > button { margin-top: 12px; }
+.bench-rating .finding-link { font-size: .86rem; display: block; width: fit-content; }
+@media (pointer:coarse), (max-width:620px) {
+  .need-controls button, .need-reasons label { min-height: 44px; }
+  .need-buttons button { flex: 1 1 auto; }
+}

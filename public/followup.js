@@ -1,11 +1,13 @@
 import { api, esc, when } from './common.js';
+import { paused } from './need-options.js';
 import { locale, localStatus, tr } from './language.js';
 
 const running = (s) => ['checkout', 'test', 'auswertung'].includes(s);
 export function nextStep(job, repo, example) {
+  if (paused(repo)) return '';
   const next = job.nextQuestions?.[locale] || job.assessment?.next;
   if (!next) return '';
-  const heading = `<h3>Next useful trial</h3><p>${esc(next)}</p>`;
+  const heading = `<h3>${repo?.need?.mode==='unknown'?'Optional exploration':'Next useful trial'}</h3><p>${esc(next)}</p>`;
   if (example || job.example || !repo || !job.nextTrialKind) return heading;
   const scope =
     job.nextTrialKind === 'neon-official'

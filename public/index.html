@@ -53,6 +53,10 @@
             <button type="submit" value="save" class="save-only" disabled>Save only</button>
           </div>
           <div id="first-profile" hidden></div>
+          <details id="quick-need"><summary>What problem should this solve? <small>Optional</small></summary>
+            <label>My current need<input name="needText" maxlength="600" placeholder="Which step would this replace or improve?" /></label>
+            <small>Leave blank to explore. Only a confirmed need or a linked open question can lead to a personal recommendation.</small>
+          </details>
           <p id="entry-context" class="entry-context"></p>
           <p id="entry-match" aria-live="polite" hidden></p>
           <p id="entry-error" role="alert" hidden></p>

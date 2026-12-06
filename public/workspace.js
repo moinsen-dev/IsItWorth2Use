@@ -1,4 +1,6 @@
 import { finding, mountWorkbench } from './workbench.js';
+import { needActions,bindNeeds,signalText } from './needs.js';
+import { paused } from './need-options.js';
 import { projectMatches } from './project-matches.js';
 import { maintenance } from './engineering.js';
 import { api, esc, when } from './common.js';
@@ -242,7 +244,7 @@ function changeSummary(repo) {
   if (c.ahead === 0 && s.releaseCount === 0 && !s.releasesPartial) return 'No changes since the trial';
   return count(c.ahead, 'new commit', 'new commits') + ' · ' + releases;
 }
-export function repositoriesView(space, current, hasProfile, targetId, panel) {
+export function repositoriesView(space, current, hasProfile, targetId, panel, render) {
   const list = space.repositories.filter((r) => !r.archived);
   const archived = space.repositories.some((repo) => repo.archived);
   const runs = list.reduce((count, repo) => count + repo.history.length, 0);
@@ -257,6 +259,8 @@ export function repositoriesView(space, current, hasProfile, targetId, panel) {
     space.projects,
     targetId,
     panel,
+    render,
+    changes,
   );
 }
 
@@ -315,9 +319,10 @@ export function repositoryView(space, repo, profile, current, render) {
   const activeRun = repo.history.find((r) => ['checkout', 'test', 'auswertung'].includes(r.status));
   main.innerHTML = `<a class="back" href="#${repo.archived ? 'archiv' : 'repos'}">${repo.archived ? '← Archive' : '← Saved repositories'}</a><div class="report-head"><p class="metadata">${esc(repoName(repo.url).split('/')[0])}</p><h1>${esc(repoName(repo.url).split('/')[1])}</h1>
   <p id="repo-description">${esc(repo.snapshot?.description)}</p><a href="${esc(repo.url)}" rel="noreferrer" target="_blank">Repository on GitHub ↗</a></div>
-  <div class="repo-actions">${activeRun ? `<a href="#probe/${activeRun.id}">View active trial →</a>` : profile ? `<form id="start"><button>${repo.archived ? 'Retest archived repository' : repo.history.length ? 'Run another trial' : 'Run trial'}</button>${trialProjectPicker(space, repo, profile)}${formError}</form>` : '<button type="button" id="prepare-trial">Run trial</button>'}
-  ${repo.history.length ? `<a href="#probe/${repo.history[0].id}">Latest report · ${esc(finding(repo.history[0]))} →</a>` : ''}</div>
+  ${needActions(repo)}
   ${decisionPanel(repo)}
+  <div class="repo-actions">${activeRun ? `<a href="#probe/${activeRun.id}">View active trial →</a>` : profile ? `<form id="start"><button class="${paused(repo)?'subtle':''}">${repo.archived ? 'Retest archived repository' : paused(repo) ? 'Run trial anyway' : repo.history.length ? 'Run another trial' : 'Run trial'}</button>${trialProjectPicker(space, repo, profile)}${formError}</form>` : '<button type="button" id="prepare-trial">Run trial</button>'}
+  ${repo.history.length ? `<a href="#probe/${repo.history[0].id}">Latest report · ${esc(finding(repo.history[0]))} →</a>` : ''}</div>
   ${maintenance(repo.insight?.maturity, repo.url)}
   ${
     repo.suggestions.length
@@ -361,6 +366,7 @@ export function repositoryView(space, repo, profile, current, render) {
       document.getElementById('quick-run').focus();
     };
   bindRestore(repo, render);
+  bindNeeds(main.querySelector('[data-needs]'),repo,render);
   repo.suggestions.forEach((s, i) =>
     onForm('accept-fit-' + i, async () => {
       await api('/api/repositories', 'POST', { url: repo.url, projectId: s.projectId });
@@ -411,7 +417,7 @@ export function repositoryView(space, repo, profile, current, render) {
     };
   onForm('start', async (_, form) => {
     const projectIds = new FormData(form).getAll('projectId');
-    const j = await api('/api/runs', 'POST', { url: repo.url, locale, projectIds });
+    const j = await api('/api/runs', 'POST', { url: repo.url, locale, projectIds, decisionId:repo.archived?.id, reviewed:repo.need.since });
     location.hash = 'probe/' + j.id;
   });
   repo.links.forEach((l, i) =>
@@ -435,6 +441,8 @@ export function repositoryView(space, repo, profile, current, render) {
       const latest = await api('/api/repositories/' + repo.id + '/updates', 'POST', { force });
       if (!current()) return;
       suggestProjects(latest);
+      const signal=main.querySelector('[data-need-signal]');
+      if(signal)signal.innerHTML=signalText(latest);
       document.getElementById('changes').innerHTML = changes(latest);
       document.getElementById('repo-description').textContent = latest.snapshot?.description || '';
     } catch (e) {

@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+6. Dezember 2026 · Die [Werkbank](http://127.0.0.1:4382/#repos) zeigt bei [CorvinOS](http://127.0.0.1:4382/#repo/cb4823d0-3dc0-42ba-a84f-9659ccb5d478) „No current need“. Der Nutzer sieht keinen eigenen Bedarf für die Spieltest-Sortierung. Der bisherige [Bericht mit 80/100](http://127.0.0.1:4382/#probe/86afd1ec-c77d-450d-8ceb-dbbcbcf986ba) bleibt als Beleg für die damalige Aufgabe erhalten.
+
+1. **Bedarf vor Empfehlung umgesetzt.** Für eine persönliche Empfehlung braucht die KI einen ausdrücklich genannten Bedarf oder eine verknüpfte offene Projektfrage sowie ein Zitat aus der Probe. Ohne Bedarf bleiben technische Beobachtungen sichtbar. Ein neuer Bedarf übernimmt keine alte Bewertung.
+2. **Entscheidungen umgesetzt.** Ablehnungsgrund speichern, ohne Löschen archivieren, gezielt beobachten und GitHub-Änderungen öffnen. Die Beobachtung sucht beim Aktualisieren nach passenden Texten in neuen offenen Projektfragen oder GitHub-Auszügen. Sie startet keine Probe.
+3. **Geprüft.** Die erneute Eingabe von CorvinOS öffnete die Entscheidung. Es blieben drei Berichte und alle Prüfdateien erhalten. Der manuelle GitHub-Abgleich zeigte keine Änderungen. Der Archivvorschlag ist offen. 88 lokale Tests und ein Browserdurchlauf mit isolierten Testdaten decken unter anderem Bestätigung, Wiedererkennen, Archivierung und Wiederherstellung ab.
+
+## Vorheriger Stand zur CorvinOS-Probe
+
 6. Dezember 2026 · [CorvinOS in der Werkbank](http://127.0.0.1:4382/#repos/cb4823d0-3dc0-42ba-a84f-9659ccb5d478/score) hat **80/100 für lokales Spieltest-Feedback** erhalten. [Prüfbericht mit Protokoll](http://127.0.0.1:4382/#probe/86afd1ec-c77d-450d-8ceb-dbbcbcf986ba).
 
 1. **Automatische Vorbereitung umgesetzt.** Ohne vorgegebenes Projekt wählt die KI aus bis zu zwölf lokal passenden Kajuto-Beschreibungen maximal drei Projekte. Sie darf für Python deklarierte Pakete, vorhandene Tests und Importpfade wählen. Ein Reparaturversuch ist für Startprobleme und npm-Peer-Konflikte möglich. Bei einem absichtlich fehlenden Importpfad ergänzte Codex `src` und derselbe Test bestand. Fehlgeschlagene Tests bleiben im Bericht.

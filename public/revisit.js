@@ -1,4 +1,6 @@
 import { api, esc, when } from './common.js';
+import { signalText } from './needs.js';
+import { watches } from './need-options.js';
 import { locale, tr, bytes } from './language.js';
 
 const outcome = (value) =>
@@ -99,6 +101,7 @@ function classify(repo) {
   const scan = repo.archiveScan?.snapshot,
     last = recentTrial(repo);
   if (last && running(last)) return 'running';
+  if (repo.need?.condition) return repo.need.signal ? 'match' : 'watching';
   if (!scan) return 'unknown';
   if (last?.sha === scan.head && last.reasonOutcome) return 'tested';
   const since = last?.reasonOutcome && last.reasonOutcome !== 'inconclusive' ? Date.parse(last.created) : 0;
@@ -121,6 +124,7 @@ function renderCard(repo, hasProfile) {
     `<div class="change-source"><small>${e.kind === 'release' ? 'Release' : 'Commit'} · ${esc(when(e.date))}</small><a target="_blank" rel="noreferrer" href="${esc(e.url)}">${esc(e.title)}&nbsp;↗</a>${e.excerpt ? `<p>${esc(e.excerpt)}</p>` : ''}</div>`;
   return `<article class="revisit-card"><h3><a href="#repo/${repo.id}">${esc(repo.url.slice('https://github.com/'.length))}</a></h3>
    <small>Discarded on ${esc(when(decision.created))}</small><blockquote>${esc(decision.reason)}</blockquote>
+   ${repo.need?.condition ? `<p>Reconsider · ${esc(watches[repo.need.condition])}</p>${signalText(repo)}` : ''}
    ${first ? evidence(first) : ''}
    ${state === 'recommend' ? `<p>Related terms from your reason · ${esc(first.matched.join(', '))}</p>` : ''}
    ${
@@ -160,7 +164,9 @@ export function archiveDashboard(repositories, hasProfile, current) {
     const href = active?.getAttribute('href');
     const groups = Map.groupBy([...repos.values()], classify);
     const labels = {
+      match: 'Review a matching change or project question',
       recommend: 'Changes that may address your reason',
+      watching: 'Waiting for your condition',
       changed: 'Other changes with no identified link',
       running: 'Retests in progress',
       tested: 'Already retested at this revision',
@@ -177,7 +183,7 @@ export function archiveDashboard(repositories, hasProfile, current) {
           return bTime.localeCompare(aTime);
         });
         const cards = group.map((r) => renderCard(r, hasProfile)).join('');
-        return key === 'recommend'
+        return key === 'recommend'||key === 'match'
           ? `<h3 class="revisit-group">${label}</h3>${cards}`
           : `<details class="revisit-group" data-group="${key}"><summary>${label}&nbsp;(${group.length})</summary>${cards}</details>`;
       })

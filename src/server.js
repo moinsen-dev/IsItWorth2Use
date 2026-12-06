@@ -57,6 +57,8 @@ const assets = new Map([
   ['/shell.css', ['public/shell.css', 'text/css']],
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
   ['/workbench.js', ['public/workbench.js', 'text/javascript']],
+  ['/need-options.js', ['public/need-options.js', 'text/javascript']],
+  ['/needs.js', ['public/needs.js', 'text/javascript']],
   ['/repository-brief.js', ['public/repository-brief.js', 'text/javascript']],
   ['/stars.js', ['public/stars.js', 'text/javascript']],
   ['/github-settings.js', ['public/github-settings.js', 'text/javascript']],
@@ -209,6 +211,7 @@ const server = http.createServer(async (req, res) => {
         );
       }
       if (collection === 'repositories' && parts.length === 5 && req.method === 'POST') {
+        if (action === 'need') return json(store.archive.setNeed(id, await body(req)));
         if (action === 'archive-updates')
           return json(await refreshArchive(id, (await body(req))?.force === true));
         if (action === 'storage') {
@@ -269,7 +272,15 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PUT' && path === '/api/profile') return json(store.setProfile(await body(req)));
     if (req.method === 'POST' && path === '/api/runs') {
       const data = await body(req);
-      const job = store.start(data?.url, 'en', data?.decisionId, data?.projectIds, null, data?.initialProfile);
+      const job = store.start(
+        data?.url,
+        'en',
+        data?.decisionId,
+        data?.projectIds,
+        null,
+        data?.initialProfile,
+        { needText: data?.needText, reviewed: data?.reviewed },
+      );
       launch(job);
       return json({ id: job.id, status: job.status }, 202);
     }

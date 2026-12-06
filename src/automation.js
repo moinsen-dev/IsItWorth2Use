@@ -156,7 +156,9 @@ export async function automatedTrial(
     Object.entries(source.evidence.docs)
       .find(([k]) => /^readme\b/i.test(k))?.[1]
       ?.slice(0, 1400) || '';
-  const focus = [profile.interests, job.followup?.question, job.revisit?.reason].filter(Boolean).join(' ');
+  const focus = [job.need?.text, profile.interests, job.followup?.question, job.revisit?.reason]
+    .filter(Boolean)
+    .join(' ');
   const feedback =
     job.url.toLowerCase() === 'https://github.com/corvinlabs/corvinos' &&
     /game|spiel|playtest|feedback|triage/i.test(focus) &&

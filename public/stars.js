@@ -1,6 +1,7 @@
 import { api, esc, when } from './common.js';
 import { number } from './language.js';
 import { scoreInfo } from './lifecycle.js';
+import { paused, decisionLabel, currentAssessment } from './need-options.js';
 import { inboxBrief } from './repository-brief.js';
 
 const pageSize = 24;
@@ -327,8 +328,10 @@ export async function starsView(main, space, profile, current, projectId, say, b
     const known = r.repo;
     const primary = known?.archived
       ? `<a href="#repo/${known.id}">Review archive →</a>`
+      : paused(known)
+        ? `<a href="#repo/${known.id}">${esc(decisionLabel(known))} · Review →</a>`
       : known?.insight?.rating
-        ? `<a class="star-score" href="#repos/${known.id}/score">${esc(scoreInfo(known.insight, known.history[0]).label)} →</a>`
+        ? `<a class="star-score" href="#repos/${known.id}/score">${currentAssessment(known)?'':'Past trial · '}${esc(scoreInfo(known.insight, known.history[0]).label)} →</a>`
         : profile
           ? '<button data-act="run">Run trial</button>'
           : '<a href="#profil">Set up trials →</a>';
@@ -350,7 +353,7 @@ export async function starsView(main, space, profile, current, projectId, say, b
             ? '<small>Private repos stay local. Trials require public code.</small><button class="subtle" data-act="dismiss">Hide from inbox</button>'
             : primary +
               (!known ? '<button class="subtle" data-act="save">Save to Workbench</button>' : '') +
-              (!known?.archived && known?.insight?.rating && profile
+              (!paused(known) && known?.insight?.rating && profile
                 ? '<button class="subtle" data-act="run">Run again</button>'
                 : '') +
               '<button class="subtle" data-act="dismiss">Hide from inbox</button>'

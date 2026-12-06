@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { atomic } from './library.js';
+import { preparePreference } from './need.js';
+import { reasons } from '../public/need-options.js';
 
 const helper = fileURLToPath(new URL('../runner/trial-files.py', import.meta.url));
 const conflict = (message) => Object.assign(new Error(message), { status: 409 });
@@ -213,5 +215,33 @@ export function createArchive(db, home, library) {
       return { id };
     });
   }
-  return { preview, commit, restore, idle, keep, decide };
+  // Archive without touching the filesystem. Deleting files always uses preview + commit.
+  function setNeed(id, input) {
+    return atomic(db, () => {
+      idle(id);
+      const repo = library.repository(id);
+      if (repo.archived) throw conflict('Restore the repository before changing your decision.');
+      const rule = preparePreference(input, library.projectQuestions());
+      if (rule.mode === 'archive') {
+        context(id);
+        const reason = [reasons[rule.reason], rule.note].filter(Boolean).join(' · ');
+        q(`INSERT INTO decisions(id,repo_id,kind,reason,created,run_id,token,result)
+          VALUES(?,?,'archive',?,?,?,?,?)`).run(
+          randomUUID(),
+          id,
+          reason,
+          rule.since,
+          repo.history[0]?.id ?? null,
+          randomUUID(),
+          JSON.stringify({ keptFiles: true, rule }),
+        );
+      } else if (rule.mode === 'clear') {
+        q('DELETE FROM repository_needs WHERE repo_id=?').run(id);
+      } else {
+        q('INSERT OR REPLACE INTO repository_needs(repo_id,data) VALUES(?,?)').run(id, JSON.stringify(rule));
+      }
+      return library.repository(id);
+    });
+  }
+  return { preview, commit, restore, idle, keep, decide, setNeed };
 }

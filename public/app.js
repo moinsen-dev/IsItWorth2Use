@@ -1,4 +1,6 @@
 import { updateShell, bindIntake, historyView } from './shell.js';
+import { needActions,bindNeeds } from './needs.js';
+import { currentAssessment,paused } from './need-options.js';
 import { nextStep, bindFollowup, followupHeading, seasonReport } from './followup.js';
 import { maintenance, engineeringReport, reviewHighlights, technicalText } from './engineering.js';
 import { revisitReport, bindReportDecision } from './revisit.js';
@@ -127,6 +129,9 @@ function report(job, example, repo) {
   const a = job.assessment,
     t = job.trial,
     inProgress = active(job.status);
+  const historical=repo && !example && !job.example && (!currentAssessment(repo)||repo.insight?.runId!==job.id);
+  const decision=repo&&!example&&!job.example&&!inProgress ? (repo.archived ?
+    `<div class="need-summary"><b>Archived</b> · ${esc(repo.archived.reason)} · <a href="#repo/${repo.id}">Review decision</a></div>` : needActions(repo)) : '';
   const scoreLink =
     repo?.insight?.rating && !repo.archived && repo.insight.runId === job.id
       ? `<p><a href="#repos/${repo.id}/score">View score in Workbench →</a></p>`
@@ -141,21 +146,25 @@ function report(job, example, repo) {
         : job.trial?.season && job.error
           ? `<p role="alert">Practice assessment unavailable. ${esc(job.error)}</p>`
           : '';
-    main.innerHTML = seasonReport(job) + review + nextStep(job, repo, example) + revisitReport(job, inProgress, repo);
+    main.innerHTML = decision + seasonReport(job) + review + nextStep(job, repo, example) + revisitReport(job, inProgress, repo);
     return;
   }
   const phases = ['checkout', 'test', 'auswertung'];
   const summary = a?.summary?.replace(/^[^·\n]{1,90} · (?:Fertig|Läuft|Braucht dich|Blockiert) · /, '');
   main.innerHTML = `<a class="back" href="#${job.repositoryId ? 'repo/' + job.repositoryId : 'repos'}">← ${job.repositoryId ? 'Back to repository' : 'Saved repositories'}</a><div class="report-head">
     <p class="metadata">${example || job.example ? 'EXAMPLE REPORT · FICTIONAL PROFILE' : 'TRIAL REPORT'} · ${esc(when(job.created))}</p><h1>${esc(nameOf(job.url).split('/')[1])}</h1>
-    <a href="${esc(job.url)}" rel="noreferrer" target="_blank">${esc(nameOf(job.url))}</a> ${job.nextTrialKind && repo && !example ? `<a href="#next-trial" id="next-jump">Go to the next trial ↓</a>` : ''} ${example ? `<button class="subtle" id="keep-example">Save with example report</button>` : ''}</div>
+    <a href="${esc(job.url)}" rel="noreferrer" target="_blank">${esc(nameOf(job.url))}</a> ${job.nextTrialKind && repo && !example && !paused(repo) ? `<a href="#next-trial" id="next-jump">Go to the next trial ↓</a>` : ''} ${example ? `<button class="subtle" id="keep-example">Save with example report</button>` : ''}</div>
+    ${decision}
     ${followupHeading(job)}
     ${revisitReport(job, inProgress, repo)}
     ${inProgress ? `<section class="card"><h2>${esc(words[job.status])}</h2><ol class="stage">${phases.map((p, i) => `<li class="${p === job.status ? 'current' : ''}">${i + 1}. ${['Check out', 'Test', 'Assess'][i]}</li>`).join('')}</ol><small>This report updates automatically.</small></section>` : ''}
-    <div class="grid section"><section class="card verdict"><h3>AI assessment</h3><h2>${esc(localStatus(a?.verdict) || (inProgress ? 'In progress' : 'Verdict pending'))}</h2>
+    <div class="grid section"><section class="card verdict"><h3>${historical?'Original trial assessment':'AI assessment'}</h3><h2>${historical && a ? 'Trial findings' : esc(localStatus(a?.verdict) || (inProgress ? 'In progress' : 'Verdict pending'))}</h2>
+    ${historical && a ? `<p class="need-caption">Recorded verdict · ${esc(localStatus(a.verdict))}. This is evidence for the original task only.</p>`:''}
+    ${job.need?.text?`<p>Tested need · ${esc(job.need.text)}</p>`:''}
+    ${a?.needCheck?.explanation ? `<p>${esc(a.needCheck.explanation)}</p>${a.needCheck.quote ? `<blockquote>${esc(a.needCheck.quote)}</blockquote>`:''}` : ''}
     ${
       a
-        ? `<p>${esc(summary)}</p>${reviewHighlights(job)}${ratingDetails(a, example ? { ...job, example: true } : job)}${scoreLink}<div class="divider"></div><h3>Suitable projects</h3>
+        ? `<p>${esc(summary)}</p>${reviewHighlights(job)}${ratingDetails(a, example ? { ...job, example: true } : job)}${scoreLink}<div class="divider"></div><h3>${historical?'Possible uses from this trial':'Suitable projects'}</h3>
     ${a.projects.length ? a.projects.map((p) => `<p><b>${esc(p.name)}</b><br>${technicalText(p.reason)}</p>`).join('') : `<p>No concrete fit with the projects in this profile.</p>`}
     <div class="divider"></div><h3>Open questions</h3><ul>${a.limits.map((l) => `<li>${technicalText(l)}</li>`).join('')}</ul>${nextStep(job, repo, example)}`
         : `<p>${esc(job.error || 'The AI will review the evidence and your profile after the trial.')}</p>`
@@ -245,6 +254,7 @@ async function render() {
         !!profile,
         ['score', 'brief'].includes(question) ? id : undefined,
         question,
+        render,
       );
     if (route === 'repo') {
       const repo = await api('/api/repositories/' + encodeURIComponent(id));
@@ -259,6 +269,7 @@ async function render() {
         route === 'beispiel',
         space.repositories.find((r) => r.id === job.repositoryId),
       );
+      bindNeeds(main.querySelector('[data-needs]'),space.repositories.find(r=>r.id===job.repositoryId),render);
       bindReportDecision(job, render, current);
       bindFollowup(job.id, current);
       const keep = document.getElementById('keep-example');

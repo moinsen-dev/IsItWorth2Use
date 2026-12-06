@@ -122,6 +122,7 @@ test('Saisonbewertung nutzt die Partie und nur die Demo desselben Images, ohne f
     const both = input.previousReleaseDemo?.log === 'DB ready' && input.trial.season.outcome === 'match';
     fs.writeFileSync(process.argv[process.argv.indexOf('-o') + 1], JSON.stringify({
       verdict: 'Ausprobieren', summary: 'Practice trial', limits: [],
+      needCheck: {outcome:'resolved',source:'trial',quote:'Both clients saw the same standings',explanation:'Standings matched.'},
       rating: both ? {task: 4, reliability: 2, setup: 3, evidence: 'Same standings.'} : null,
       ratingGap: both ? null : 'Setup missing.'
     }));`,
@@ -136,8 +137,9 @@ test('Saisonbewertung nutzt die Partie und nur die Demo desselben Images, ohne f
   const job = {
     url,
     profile: { ...parent.profile, provider: 'codex' },
+    need: { mode: 'confirmed', text: 'Can both clients see the same practice standings?' },
     followup: followupPlan(original),
-    trial: { state: 'bestanden', imageId: 'first', season: { outcome: 'match' } },
+    trial: { state: 'bestanden', imageId: 'first', season: { outcome: 'match' }, log: 'Both clients saw the same standings.' },
   };
   const result = await assessSeason(job, original);
   assert.equal(result.rating.reliability, 2);

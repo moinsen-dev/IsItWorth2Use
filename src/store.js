@@ -9,6 +9,7 @@ import { followupPlan } from './followup.js';
 import { profileSchema } from './profile.js';
 
 import { repoUrl } from './repository-url.js';
+import { preparePreference } from './need.js';
 
 export { repoUrl };
 
@@ -102,7 +103,7 @@ export function openStore(home) {
         throw e;
       }
     },
-    start(raw, locale, decisionId, projectIds = [], origin = null, initialProfile) {
+    start(raw, locale, decisionId, projectIds = [], origin = null, initialProfile, options = {}) {
       const url = repoUrl(raw);
       const existing = origin ? structuredClone(origin.profile) : profile();
       const firstProfile =
@@ -176,10 +177,23 @@ export function openStore(home) {
             );
           }
           const detail = library.repository(repo.id);
-          if (decisionId !== undefined && detail.archived?.id !== decisionId)
+          if (detail.archived?.id !== decisionId)
             throw Object.assign(new Error('Diese Archiventscheidung ist nicht mehr aktuell.'), {
               status: 409,
             });
+          if (['watch', 'pass'].includes(detail.need.mode) && options.reviewed !== detail.need.since)
+            throw Object.assign(new Error('Review your saved decision before starting a new trial.'), {
+              status: 409,
+            });
+          if (options.needText && !detail.archived) {
+            detail.need = preparePreference({ mode: 'confirmed', text: options.needText }, []);
+            db.prepare('INSERT OR REPLACE INTO repository_needs(repo_id,data) VALUES(?,?)').run(
+              repo.id,
+              JSON.stringify(detail.need),
+            );
+          }
+          const { mode, text, project, reason } = detail.need;
+          job.need = { mode, text, project, reason };
           const prior = detail.decisions.find((event) => event.kind === 'archive');
           if (prior) {
             const row = db.prepare('SELECT data FROM runs WHERE id=?').get(prior.runId);

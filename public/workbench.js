@@ -5,6 +5,7 @@ import { leagueVerdict, practiceVerdict } from './followup.js';
 import { projectHints, repositoryBrief } from './repository-brief.js';
 import { currentAssessment, decisionLabel, paused } from './need-options.js';
 import { bindNeeds, needActions, needNote, signalText } from './needs.js';
+import { reviewBadge, reviewHistory } from './reevaluation.js';
 
 const key = (text) => text.trim().toLocaleLowerCase(locale);
 const filters = { term: '', tag: '' };
@@ -48,7 +49,9 @@ function row(repo, tags, changeSummary) {
   const source = history.find((run) => run.id === insight?.runId);
   const score = scoreInfo(insight, source || latest);
   const personal = currentAssessment(repo);
-  const verdict = personal && latest?.id === source?.id ? finding(latest) : decisionLabel(repo);
+  const reviewed = repo.reviews.some((review) => review.runId === source?.id);
+  const verdict = personal && reviewed ? localStatus(insight.verdict)
+    : personal && latest?.id === source?.id ? finding(latest) : decisionLabel(repo);
   const context = latest?.officialOutcome
     ? 'Neon Coil · City League'
     : latest?.seasonOutcome
@@ -78,7 +81,7 @@ function row(repo, tags, changeSummary) {
     <small data-kind>${esc([tr(insight?.category), snapshot?.language].filter(Boolean).join(' · '))}</small><div class="bench-tags">${tagButtons(tags)}</div></div>
     <div class="bench-result"><small>${latest?.example ? 'Example profile' : personal ? 'Latest finding' : 'Your decision'}${context ? ' · ' + esc(context) : ''}</small>
     <strong>${esc(verdict)}</strong><span class="need-description">${needNote(repo)}</span><span class="bench-delta"><span data-repo="${id}">${esc(changeSummary(repo))}</span>${since ? ` <small>Compared with ${esc(since)}</small>` : ''}</span></div>
-    <div class="bench-rating"><small>${scoreHeading}</small><button type="button" data-open="score" aria-expanded="false" aria-controls="score-${id}" aria-label="${esc('Explain score for' + ' ' + name + ' · ' + scoreLabel)}">${esc(scoreLabel)} <span class="bench-chevron" aria-hidden="true">⌄</span></button>${latest ? `<a class="finding-link" href="#probe/${esc(latest.id)}">Latest report ↗</a>` : '<small>No trial yet</small>'}<small>${count}</small></div>
+    <div class="bench-rating"><small>${scoreHeading}</small><button type="button" data-open="score" aria-expanded="false" aria-controls="score-${id}" aria-label="${esc('Explain score for' + ' ' + name + ' · ' + scoreLabel)}">${esc(scoreLabel)} <span class="bench-chevron" aria-hidden="true">⌄</span></button>${reviewBadge(repo)}${latest ? `<a class="finding-link" href="#probe/${esc(latest.id)}">Latest report ↗</a>` : '<small>No trial yet</small>'}<small>${count}</small></div>
     </div>
     ${needActions(repo, true)}
     <section class="bench-panel" id="info-${id}" hidden><div data-brief></div>
@@ -91,7 +94,7 @@ function row(repo, tags, changeSummary) {
     <div class="brief-links">${latest ? reportLink(latest, 'Read latest report') : ''}<a href="#repo/${id}">Open tool details →</a></div></section>
     <section class="bench-panel" id="score-${id}" hidden><h3>${scoreHeading} · ${esc(name)}</h3>
     ${!personal && insight?.rating ? '<p class="need-caption">This score describes the task tested in the original report. It does not establish a current need.</p>' : ''}${score.body}
-    <p>${bibliography || `<a href="#repo/${id}">Go to tool →</a>`}</p></section></article>`;
+    <p>${bibliography || `<a href="#repo/${id}">Go to tool →</a>`}</p>${reviewHistory(repo)}</section></article>`;
 }
 
 export function mountWorkbench(

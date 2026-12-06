@@ -57,6 +57,8 @@ const assets = new Map([
   ['/shell.css', ['public/shell.css', 'text/css']],
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
   ['/workbench.js', ['public/workbench.js', 'text/javascript']],
+  ['/scoring.js', ['public/scoring.js', 'text/javascript']],
+  ['/reevaluation.js', ['public/reevaluation.js', 'text/javascript']],
   ['/need-options.js', ['public/need-options.js', 'text/javascript']],
   ['/needs.js', ['public/needs.js', 'text/javascript']],
   ['/repository-brief.js', ['public/repository-brief.js', 'text/javascript']],
@@ -67,14 +69,14 @@ const assets = new Map([
   ['/mimvox.json', ['examples/mimvox.json', 'application/json']],
 ]);
 let installed, kajutoSync;
-async function body(req) {
+async function body(req, limit = 64_000) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json')
     throw Object.assign(new Error('Expected JSON.'), { status: 415 });
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 64_000) throw Object.assign(new Error('Request is too large.'), { status: 413 });
+    if (size > limit) throw Object.assign(new Error('Request is too large.'), { status: 413 });
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -149,6 +151,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && path === '/api/workspace')
       return json({ ...store.library.workspace(), stars: starStatus() });
+    if (req.method === 'POST' && path === '/api/reevaluations/preview')
+      return json(store.library.previewReevaluation(await body(req)));
+    if (req.method === 'POST' && path === '/api/reevaluations/apply')
+      return json(store.library.applyReevaluation(await body(req, 2_000_000)));
     if (req.method === 'GET' && path === '/api/stars')
       return json({ ...starStatus(), ...matcher.read() });
     if (req.method === 'GET' && path === '/api/stars/status') return json(starStatus());

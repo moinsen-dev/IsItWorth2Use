@@ -566,6 +566,70 @@ try {
   await page.getByRole('link',{name:'Workbench',exact:true}).click();
   await complete.getByRole('button',{name:/Explain score/}).click();
   await complete.getByText('Two independent reads matched.').waitFor();
+  // Preview and apply through the server. Only this isolated lab receives an adoption.
+  const previousViewport = page.viewportSize();
+  await page.setViewportSize({ width: 1280, height: 850 });
+  const originalReport = async () => (await page.request.get(origin + '/api/runs/' + rated.id)).json();
+  const savedReport = await originalReport();
+  const modal = page.getByRole('dialog');
+  await complete.getByRole('button', { name: 'Re-evaluate', exact: true }).click();
+  await modal.getByText('65/100', { exact: true }).waitFor();
+  await modal.getByText(/A personal score now requires a confirmed need/).waitFor();
+  await modal.getByText(/did not assess your current need/).waitFor();
+  await modal.getByText(/Reliability 3\/5 · Ease of setup 2\/5/).waitFor();
+  if (process.env.LAB_SCREENSHOTS)
+    await page.screenshot({ path: join(process.env.LAB_SCREENSHOTS, 'reevaluation.png') });
+  await modal.getByRole('button', { name: 'Cancel' }).click();
+  assert.match(await complete.locator('[data-open=score]').innerText(), /65\/100/);
+  await page.getByRole('searchbox').fill('score-complete');
+  await page.getByRole('button', { name: 'Re-evaluate all' }).click();
+  const all = modal.getByRole('checkbox', { name: /Select all eligible/ });
+  await all.waitFor();
+  assert.ok((await modal.locator('.review-card').count()) >= 2);
+  await modal.getByText('example/score-missing', { exact: true }).waitFor();
+  await all.uncheck();
+  assert.ok(await modal.getByRole('button', { name: 'Apply selected (0)' }).isDisabled());
+  await modal.getByRole('checkbox', { name: 'example/score-complete' }).check();
+  await page.setViewportSize({ width: 375, height: 740 });
+  if (process.env.LAB_SCREENSHOTS)
+    await page.screenshot({ path: join(process.env.LAB_SCREENSHOTS, 'reevaluation-mobile.png') });
+  assert.ok(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth &&
+    el.querySelector('.review-list').scrollWidth <= el.querySelector('.review-list').clientWidth));
+  await modal.getByRole('button', { name: 'Apply selected (1)' }).click();
+  await complete.getByText('Rules v2 · Current').waitFor();
+  await page.setViewportSize(previousViewport);
+  await page.reload();
+  await complete.getByRole('button', { name: /Technical findings/ }).click();
+  await complete.getByText('Re-evaluation history (1)').click();
+  await complete.locator('.review-history').getByText('65/100', { exact: true }).waitFor();
+  assert.deepEqual(await originalReport(), savedReport);
+  assert.equal(await trialCount(), beforeDecision);
+  const reviewed = (await (await page.request.get(origin + '/api/workspace')).json()).repositories;
+  assert.equal(reviewed.filter(r => r.reviews.length).length, 1);
+  assert.equal(reviewed.find(r => r.reviews.length).reviews[0].runId, rated.id);
+  await complete.getByRole('button', { name: 'Re-evaluate', exact: true }).click();
+  await modal.getByText(/Already up to date/).waitFor();
+  await modal.getByRole('button', { name: 'Close' }).click();
+  await complete.getByRole('button', { name: 'Not for me' }).click();
+  await complete.getByLabel('Poor workflow fit').check();
+  await complete.getByRole('button', { name: 'Save without archiving' }).click();
+  await complete.getByText('Decision changed').waitFor();
+  await complete.getByRole('button', { name: 'Re-evaluate', exact: true }).click();
+  await modal.getByText('Poor workflow fit', { exact: true }).waitFor();
+  await modal.getByRole('button', { name: 'Apply', exact: true }).click();
+  await complete.getByText('Rules v2 · Current').waitFor();
+  await complete.getByRole('button', { name: /Technical findings/ }).click();
+  await complete.getByText('Re-evaluation history (2)').waitFor();
+  await complete.getByRole('link', { name: 'Open assessment report' }).click();
+  await page.getByText('Score 65/100', { exact: true }).waitFor();
+  await page.getByRole('link', { name: 'View current assessment in Workbench' }).click();
+  await complete.getByText('Re-evaluation history (2)').waitFor();
+  await complete.getByRole('button', { name: 'score-complete', exact: true }).click();
+  await complete.getByRole('link', { name: /Open tool details/ }).click();
+  await page.getByText('Re-evaluation history (2)').click();
+  await page.locator('.review-history').getByText('65/100', {exact:true}).waitFor();
+  await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  assert.deepEqual(await originalReport(), savedReport);
   // Seed a local inbox through the real importer without making any GitHub changes.
   const inbox = openStore(home);
   let game;
@@ -765,6 +829,16 @@ try {
   assert.deepEqual((await trialRequest).postDataJSON().projectIds, [game.id]);
   await page.waitForURL('**/#probe/*');
   await page.getByRole('heading', { name: 'game-engine' }).waitFor();
+  await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  await page.getByRole('button', { name: 'Re-evaluate all' }).click();
+  await all.waitFor();
+  const remaining = await modal.locator('.review-card').count();
+  assert.ok(remaining > 0);
+  await modal.getByRole('button', { name: `Apply selected (${remaining})` }).click();
+  await page.locator('#notice').getByText(/Original reports kept/).waitFor();
+  assert.equal((await (await page.request.post(origin + '/api/reevaluations/preview', {data:{}})).json())
+    .filter(item => item.token).length, 0);
+  assert.deepEqual(await originalReport(), savedReport);
   assert.deepEqual(errors, []);
   console.log(
     'Werkbank mit Zeilenklick, Tagfilter, Score und Quellbericht, Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Englisch geprüft. Direkteingabe, Berichtssuche, Sterne, Projektfilter, Ausblenden, Speichern und Probestart mit isoliertem Checkout geprüft.',

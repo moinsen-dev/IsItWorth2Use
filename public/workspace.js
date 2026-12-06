@@ -1,4 +1,5 @@
 import { finding, mountWorkbench } from './workbench.js';
+import { bindReevaluation } from './reevaluation.js';
 import { needActions,bindNeeds,signalText } from './needs.js';
 import { paused } from './need-options.js';
 import { projectMatches } from './project-matches.js';
@@ -244,13 +245,16 @@ function changeSummary(repo) {
   if (c.ahead === 0 && s.releaseCount === 0 && !s.releasesPartial) return 'No changes since the trial';
   return count(c.ahead, 'new commit', 'new commits') + ' · ' + releases;
 }
-export function repositoriesView(space, current, hasProfile, targetId, panel, render) {
+export function repositoriesView(space, current, hasProfile, targetId, panel, render, say) {
   const list = space.repositories.filter((r) => !r.archived);
   const archived = space.repositories.some((repo) => repo.archived);
   const runs = list.reduce((count, repo) => count + repo.history.length, 0);
-  main.innerHTML = `<section class="workbench" aria-labelledby="bench-title"><div class="bench-heading"><div><h2 id="bench-title">Repository library</h2><p class="library-meta">${list.length} ${list.length === 1 ? 'repository' : 'repositories'} · ${runs} ${runs === 1 ? 'trial' : 'trials'}</p></div><a class="quiet-link" href="#trials">View trial history →</a></div>
+  main.innerHTML = `<section class="workbench" aria-labelledby="bench-title"><div class="bench-heading"><div><h2 id="bench-title">Repository library</h2><p class="library-meta">${list.length} ${list.length === 1 ? 'repository' : 'repositories'} · ${runs} ${runs === 1 ? 'trial' : 'trials'}</p></div>
+    <div class="bench-actions"><a class="quiet-link" href="#trials">View trial history →</a>
+    ${list.length ? '<button type="button" data-reevaluate="" aria-haspopup="dialog">Re-evaluate all</button>' : ''}</div></div>
     <div id="bench-list"></div>${!list.some((repo) => repo.history.some((run) => run.example)) ? '<p class="example-link"><a href="#beispiel">Explore the MimVox example report →</a></p>' : ''}</section>${archived ? '<section id="revisits" class="card section"></section>' : ''}`;
   if (archived) archiveDashboard(space.repositories, hasProfile, current);
+  bindReevaluation(main.querySelector('.workbench'), render, say);
   mountWorkbench(
     document.getElementById('bench-list'),
     list,

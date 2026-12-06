@@ -10,6 +10,7 @@ import { profileSchema } from './profile.js';
 
 import { repoUrl } from './repository-url.js';
 import { preparePreference } from './need.js';
+import { scoringNeed } from './reevaluation.js';
 
 export { repoUrl };
 
@@ -192,8 +193,7 @@ export function openStore(home) {
               JSON.stringify(detail.need),
             );
           }
-          const { mode, text, project, reason } = detail.need;
-          job.need = { mode, text, project, reason };
+          job.need = scoringNeed(detail.need);
           const prior = detail.decisions.find((event) => event.kind === 'archive');
           if (prior) {
             const row = db.prepare('SELECT data FROM runs WHERE id=?').get(prior.runId);

@@ -129,12 +129,14 @@ function report(job, example, repo) {
   const a = job.assessment,
     t = job.trial,
     inProgress = active(job.status);
-  const historical=repo && !example && !job.example && (!currentAssessment(repo)||repo.insight?.runId!==job.id);
+  const reviewed = repo?.reviews?.some((review) => review.runId === job.id);
+  const historical = repo && !example && !job.example &&
+    (reviewed || !currentAssessment(repo) || repo.insight?.runId !== job.id);
   const decision=repo&&!example&&!job.example&&!inProgress ? (repo.archived ?
     `<div class="need-summary"><b>Archived</b> · ${esc(repo.archived.reason)} · <a href="#repo/${repo.id}">Review decision</a></div>` : needActions(repo)) : '';
   const scoreLink =
-    repo?.insight?.rating && !repo.archived && repo.insight.runId === job.id
-      ? `<p><a href="#repos/${repo.id}/score">View score in Workbench →</a></p>`
+    (repo?.insight?.rating || reviewed) && !repo.archived && repo.insight?.runId === job.id
+      ? `<p><a href="#repos/${repo.id}/score">${reviewed ? 'View current assessment in Workbench' : 'View score in Workbench'} →</a></p>`
       : '';
   if (['neon-season', 'neon-official'].includes(job.followup?.kind)) {
     const review = a
@@ -255,6 +257,7 @@ async function render() {
         ['score', 'brief'].includes(question) ? id : undefined,
         question,
         render,
+        say,
       );
     if (route === 'repo') {
       const repo = await api('/api/repositories/' + encodeURIComponent(id));

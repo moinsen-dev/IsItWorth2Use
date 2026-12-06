@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { projectSchema } from './profile.js';
 import { createPortfolio } from './portfolio.js';
 import { needFor, preparePreference } from './need.js';
+import { previewItem, reviewStatus } from './reevaluation.js';
 
 const questionText = z.string().trim().min(1).max(600);
 const assignment = z.object({ projectId: z.uuid(), questionId: z.uuid().optional() });
@@ -68,6 +69,9 @@ export function createLibrary(db, normalizeUrl) {
       CREATE TABLE IF NOT EXISTS questions(id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), text TEXT NOT NULL, answer TEXT);
       CREATE TABLE IF NOT EXISTS repositories(id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, snapshot TEXT, refresh_error TEXT);
       CREATE TABLE IF NOT EXISTS repository_needs(repo_id TEXT PRIMARY KEY REFERENCES repositories(id), data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS reevaluations(id INTEGER PRIMARY KEY, repo_id TEXT NOT NULL REFERENCES repositories(id),
+        run_id TEXT NOT NULL REFERENCES runs(id), created TEXT NOT NULL, data TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS reevaluations_repo ON reevaluations(repo_id,id DESC);
       CREATE TABLE IF NOT EXISTS archive_cache(id TEXT PRIMARY KEY, snapshot TEXT, error TEXT);
       CREATE TABLE IF NOT EXISTS assignments(repo_id TEXT REFERENCES repositories(id), project_id TEXT REFERENCES projects(id), question_id TEXT NOT NULL DEFAULT '', PRIMARY KEY(repo_id,project_id,question_id));`);
     if (
@@ -121,6 +125,11 @@ export function createLibrary(db, normalizeUrl) {
     );
     for (const run of runs) run.assessedProjects = JSON.parse(run.assessedProjects);
     const byRepo = Map.groupBy(runs, (run) => run.repositoryId);
+    const reviews = Map.groupBy(
+      q(`SELECT id,repo_id,run_id,created,data FROM reevaluations ${id ? 'WHERE repo_id=?' : ''} ORDER BY id DESC`)
+        .all(...(id ? [id] : [])),
+      (row) => row.repo_id,
+    );
     const links = q(
       'SELECT a.repo_id AS repoId,p.id AS projectId,p.name,a.question_id AS questionId,s.text AS question,s.answer FROM assignments a JOIN projects p ON p.id=a.project_id LEFT JOIN questions s ON a.question_id=s.id WHERE p.active=1',
     ).all();
@@ -147,7 +156,12 @@ export function createLibrary(db, normalizeUrl) {
       const latestReport = history.find((r) => r.verdict);
       const insights = latestReport
         ? q(
-            `SELECT data -> 'maturity' AS maturity,data -> 'assessment' ->> 'summary' AS summary, data -> 'assessment' ->> 'next' AS next, data -> 'assessment' -> 'rating' AS rating, data -> 'assessment' -> 'technicalRating' AS technicalRating, data -> 'assessment' ->> 'ratingGap' AS ratingGap, data -> 'assessment' ->> 'category' AS category, data -> 'assessment' -> 'tags' AS tags FROM runs WHERE id=?`,
+            `SELECT data -> 'maturity' AS maturity, data -> 'assessment' ->> 'summary' AS summary,
+              data -> 'assessment' ->> 'next' AS next, data -> 'assessment' -> 'rating' AS rating,
+              data -> 'assessment' -> 'technicalRating' AS technicalRating,
+              data -> 'assessment' ->> 'ratingGap' AS ratingGap, data -> 'assessment' ->> 'category' AS category,
+              data -> 'assessment' -> 'tags' AS tags, data -> 'assessment' -> 'scoring' AS scoring
+             FROM runs WHERE id=?`,
           ).get(latestReport.id)
         : null;
       const snapshot = JSON.parse(row.snapshot);
@@ -162,11 +176,19 @@ export function createLibrary(db, normalizeUrl) {
           ? { snapshot: JSON.parse(cached.snapshot), error: JSON.parse(cached.error) }
           : null,
         decisions: events,
+        reviews: (reviews.get(row.id) || []).map((r) => ({
+          id: r.id,
+          runId: r.run_id,
+          created: r.created,
+          ...JSON.parse(r.data),
+        })),
         history,
         baseline,
         insight: insights
           ? {
               ...insights,
+              verdict: latestReport.verdict,
+              scoring: JSON.parse(insights.scoring),
               maturity: JSON.parse(insights.maturity),
               rating: JSON.parse(insights.rating),
               technicalRating: JSON.parse(insights.technicalRating),
@@ -182,6 +204,9 @@ export function createLibrary(db, normalizeUrl) {
         error: error?.baselineId === (baseline?.id || null) ? error : null,
       };
       repo.need = needFor(repo, preferences.get(row.id), open);
+      const applied = repo.reviews.find((review) => review.runId === latestReport?.id);
+      if (applied) Object.assign(repo.insight, applied.after, { needText: applied.after.scoring.need.text });
+      repo.reviewStatus = reviewStatus(repo);
       return repo;
     });
   }
@@ -189,6 +214,9 @@ export function createLibrary(db, normalizeUrl) {
     const result = entries(id)[0];
     if (!result) throw missing('Repository');
     return result;
+  }
+  function preview(repo) {
+    return previewItem(repo, (id) => JSON.parse(q('SELECT data FROM runs WHERE id=?').get(id).data));
   }
   return {
     activeProjects,
@@ -200,6 +228,37 @@ export function createLibrary(db, normalizeUrl) {
     putProject,
     entries,
     repository,
+    previewReevaluation(input) {
+      const { repositoryId } = z.object({ repositoryId: z.uuid().optional() }).strict().parse(input);
+      const repos = repositoryId ? [repository(repositoryId)] : entries(null, []).filter((r) => !r.archived);
+      return repos.map(preview);
+    },
+    applyReevaluation(input) {
+      const selection = z.object({ id: z.uuid(), token: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+      const { selections } = z.object({ selections: z.array(selection).min(1) }).strict().parse(input);
+      return atomic(db, () => {
+        const single = selections.length === 1 ? selections[0].id : null;
+        const repos = new Map(entries(single, []).map((r) => [r.id, r]));
+        const created = new Date().toISOString();
+        const insert = q('INSERT INTO reevaluations(repo_id,run_id,created,data) VALUES(?,?,?,?)');
+        for (const { id, token } of selections) {
+          const repo = repos.get(id);
+          const item = repo && preview(repo);
+          if (item?.token !== token)
+            throw Object.assign(
+              new Error('The preview is out of date. Refresh it to review the latest changes. Nothing was applied.'),
+              { status: 409 },
+            );
+          repos.delete(id);
+          const { before, after, reason, scope, sourceDate, previousReview } = item;
+          insert.run(
+            id, item.runId, created,
+            JSON.stringify({ before, after, reason, scope, sourceDate, previousReview }),
+          );
+        }
+        return { applied: selections.length };
+      });
+    },
     replaceProjects(projects) {
       for (const p of projects) {
         if (

@@ -2,6 +2,8 @@ import { api, esc, when } from './common.js';
 import { currentAssessment, watches } from './need-options.js';
 import { signalText } from './needs.js';
 import { number, bytes, localStatus } from './language.js';
+import { breakdown, rulesLabel } from './scoring.js';
+import { reviewHistory } from './reevaluation.js';
 const main = document.querySelector('#main');
 const name = (r) => r.url.replace('https://github.com/', '');
 const link = (r) => `<a href="#repo/${r.id}">${esc(name(r))}</a>`;
@@ -14,20 +16,13 @@ const tested = (run) =>
     .filter(Boolean)
     .join(' · ');
 const url = (id, action) => '/api/repositories/' + id + '/' + action;
-const criteria = [
-  { key: 'task', label: 'Task fit', weight: 50 },
-  { key: 'reliability', label: 'Reliability', weight: 25 },
-  { key: 'setup', label: 'Ease of setup', weight: 25 },
-];
 export function scoreInfo(assessment, run) {
   const rating = assessment?.rating;
-  const complete = criteria.every(
-    ({ key }) => Number.isInteger(rating?.[key]) && rating[key] >= 0 && rating[key] <= 5,
-  );
+  const { criteria, total } = breakdown(assessment);
+  const complete = total !== null;
   const example = run?.example || assessment?.example;
   let label, reason;
   if (complete) {
-    const total = criteria.reduce((sum, { key, weight }) => sum + (rating[key] * weight) / 5, 0);
     label = (example ? 'Example score' : 'Score') + ' ' + total + '/100';
     reason = rating.evidence;
   } else if (example) {
@@ -53,7 +48,7 @@ export function scoreInfo(assessment, run) {
     : `<p class="score-weights"><b>Weights</b> · ${criteria.map(({ label, weight }) => label + ' ' + weight + ' %').join(' · ')}</p>`;
   return {
     label,
-    body: `<p>${esc(reason)}</p>`+(assessment?.technicalRating ?
+    body: (assessment ? `<small>${esc(rulesLabel(assessment.scoring))}</small>` : '') + `<p>${esc(reason)}</p>`+(assessment?.technicalRating ?
       `<p>Reliability · ${esc(assessment.technicalRating.reliability)}/5 · Ease of setup · ${esc(assessment.technicalRating.setup)}/5</p><p>${esc(assessment.technicalRating.evidence)}</p>` :
       `${parts}<small>Each criterion is rated from 0 to 5. The weighted total is worth up to 100 points.</small>`),
   };
@@ -84,6 +79,7 @@ export function decisionPanel(repo) {
  ${repo.archived?.result?.rule ? `<p>Reconsider · ${esc(watches[repo.need.condition])}</p>${signalText(repo)}` : ''}
  ${repo.insight?.rating && !currentAssessment(repo) ? '<small>Original trial score · Historical evidence only</small>' : ''}
  ${ratingDetails(repo.insight, repo.history.find((r) => r.id === repo.insight?.runId) || repo.history[0])}
+ ${reviewHistory(repo)}
  <div class="decision-actions">${e ? `<button id="restore" class="subtle">Restore to collection</button>` : kept ? `<strong>Decision: keep</strong>` : `<button id="keep">Keep in collection</button>`}
  ${active ? 'A trial is running. File preview will be available when it finishes.' : `<a href="#${e ? 'aufraeumen' : 'verwerfen'}/${repo.id}">${e ? 'Review remaining trial files' : 'Preview files before discarding …'}</a>`}</div><p id="decision-error" role="alert" class="error"></p>
  ${events.length ? `<details><summary>Decision history</summary><ul>${events.map((v) => `<li><strong>${esc(when(v.created))}</strong> · ${v.kind === 'archive' ? esc(v.reason) : v.kind === 'keep' ? 'Kept' : v.kind === 'stay' ? 'Kept archived' : v.kind === 'restore' ? 'Restored to collection' : v.kind === 'trial-cleanup' ? 'Files from this trial' : 'Storage cleanup'}${receipt(v) ? ' · ' + esc(receipt(v)) : ''}${v.result?.volumeDelta != null ? ' · ' + 'Change in free space on the volume during cleanup' + ' ' + (v.result.volumeDelta < 0 ? '−' : '+') + bytes(Math.abs(v.result.volumeDelta)) : ''}${v.runId ? ` · <a href="#probe/${v.runId}">Trial report</a>` : ''}${v.restored ? ' · ' + 'Restored to collection' + ' ' + esc(when(v.restored)) : ''}</li>`).join('')}</ul></details>` : ''}</section>`;

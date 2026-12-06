@@ -33,5 +33,13 @@ export function decisionLabel(repo) {
 }
 
 export function currentAssessment(repo) {
-  return !repo.archived && repo.need?.mode === 'confirmed' && repo.need.text === repo.insight?.needText;
+  const assessed = repo.insight?.scoring?.need;
+  return (
+    !repo.archived &&
+    repo.need?.mode === 'confirmed' &&
+    repo.need.text === repo.insight?.needText &&
+    (!assessed ||
+      (assessed.questionId === (repo.need.questionId ?? null) &&
+        assessed.project === (repo.need.project ?? null)))
+  );
 }

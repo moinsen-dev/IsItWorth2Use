@@ -40,6 +40,7 @@ export function needActions(repo, inline = false) {
     ${control('watch', waiting ? 'Edit watch' : 'Watch for…')}
     ${waiting ? control('clear', 'Stop watching') : ''}
     ${inline ? control('updates', 'Check for updates') : ''}
+    ${inline ? `<button type="button" class="subtle" data-reevaluate="${repo.id}" aria-haspopup="dialog">Re-evaluate</button>` : ''}
     </div><div data-need-content hidden></div><p class="error" role="alert"></p></div>`;
 }
 

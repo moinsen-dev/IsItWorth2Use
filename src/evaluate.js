@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { checkout } from './checkout.js';
 import { automatedTrial } from './automation.js';
-import { applyNeed } from './need.js';
+import { scoreAssessment } from './reevaluation.js';
 import { projectMaturity } from './github.js';
 import { dependencyAudit } from './engineering.js';
 import { seasonTrial } from './followup.js';
@@ -11,7 +11,7 @@ async function review(store, job, getAssessment) {
   job.status = 'auswertung';
   store.save(job);
   try {
-    job.assessment = applyNeed(await getAssessment(), job.need);
+    job.assessment = scoreAssessment(await getAssessment(), job.need);
     job.status = 'fertig';
   } catch (e) {
     job.status = 'teilweise';

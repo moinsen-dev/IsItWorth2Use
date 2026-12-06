@@ -216,7 +216,13 @@ async function render() {
       );
     if (route === 'projekt') return projectView(space, id, question, render);
     if (route === 'repos' || route === 'labor')
-      return repositoriesView(space, current, !!profile, question === 'score' ? id : undefined);
+      return repositoriesView(
+        space,
+        current,
+        !!profile,
+        ['score', 'brief'].includes(question) ? id : undefined,
+        question,
+      );
     if (route === 'repo') {
       const repo = await api('/api/repositories/' + encodeURIComponent(id));
       if (!current()) return;

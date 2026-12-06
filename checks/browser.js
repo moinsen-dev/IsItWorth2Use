@@ -78,6 +78,20 @@ try {
         ],
         releasesPartial: false,
       };
+    if (!repo.baseline && repo.url.endsWith('/first-trial'))
+      repo.snapshot = {
+        head: 'a'.repeat(40),
+        checkedAt: new Date().toISOString(),
+        description: 'A small voice recorder.',
+        license: 'MIT',
+        stars: 42,
+        readme: {
+          path: 'docs/README.md',
+          purpose: 'Capture short ideas on the go.',
+          audience: 'Designed for people who record interviews.',
+          usage: 'Record audio from your microphone.',
+        },
+      };
     await route.fulfill({ json: repo });
   });
   const origin = 'http://127.0.0.1:' + port;
@@ -95,6 +109,37 @@ try {
   assert.equal(await (await page.request.get(origin + '/api/profile')).json(), null);
   assert.equal((await (await page.request.get(origin + '/api/runs')).json()).length, 0);
   await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  const firstTool = page.locator('.bench-row').filter({ hasText: 'first-trial' });
+  const disclosure = firstTool.getByRole('button', { name: 'first-trial', exact: true });
+  await disclosure.press('Enter');
+  const brief = firstTool.locator('[data-brief]');
+  await brief.getByText(/Capture short ideas/).waitFor();
+  assert.equal(await brief.locator('dt').count(), 9);
+  assert.equal(await brief.locator('[data-evidence=tested]').count(), 0);
+  await brief.locator('[data-evidence=open]').filter({ hasText: 'No trial yet' }).waitFor();
+  assert.equal(
+    await brief
+      .getByRole('link', { name: /README/ })
+      .first()
+      .getAttribute('href'),
+    'https://github.com/example/first-trial/blob/' + 'a'.repeat(40) + '/docs/README.md',
+  );
+  assert.equal((await (await page.request.get(origin + '/api/runs')).json()).length, 0);
+  if (process.env.LAB_SCREENSHOTS)
+    await firstTool.screenshot({ path: join(process.env.LAB_SCREENSHOTS, 'before-trial.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  assert.ok(
+    await brief.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  if (process.env.LAB_SCREENSHOTS)
+    await firstTool.screenshot({ path: join(process.env.LAB_SCREENSHOTS, 'before-trial-mobile.png') });
+  await disclosure.press('Space');
+  assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize({ width: 1280, height: 850 });
   await page.getByLabel('Trial focus').fill('Ease of setup and project fit');
   await input.fill('example/first-trial');
   const firstResult = page.waitForResponse(

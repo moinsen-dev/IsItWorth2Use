@@ -1,4 +1,5 @@
 import { archiveEvidence } from './relevance.js';
+import { readmeAt } from './readme.js';
 const freshMs = 15 * 60_000;
 const retryMs = 60_000;
 const apiRoot = 'https://api.github.com';
@@ -65,6 +66,8 @@ export async function inspectGithub(repo, get = github) {
   ]);
   const head = headResult.data[0]?.sha;
   if (!/^[a-f0-9]{40}$/i.test(head)) throw new Error('GitHub lieferte keinen gültigen Commit.');
+  const readme =
+    repo.snapshot?.head === head && repo.snapshot.readme ? repo.snapshot.readme : readmeAt(get, path, head);
   const releaseInfo = await releasesSince(first, releasePage, since, repo.url);
   let comparison = null;
   if (baseline) {
@@ -113,6 +116,9 @@ export async function inspectGithub(repo, get = github) {
     description: meta.description || '',
     topics: Array.isArray(meta.topics) ? meta.topics : [],
     language: meta.language || null,
+    license: meta.license?.spdx_id || null,
+    archived: meta.archived,
+    readme: await readme,
     branch: meta.default_branch,
     head,
     comparison,
@@ -168,7 +174,10 @@ export function githubUpdates(library, inspect = inspectGithub, archive = false)
     if (
       !force &&
       ((cached.error && Date.now() - Date.parse(cached.error.at) < retryMs) ||
-        (!cached.error && cached.snapshot && Date.now() - Date.parse(cached.snapshot.checkedAt) < freshMs))
+        (!cached.error &&
+          cached.snapshot &&
+          (archive || 'readme' in cached.snapshot) &&
+          Date.now() - Date.parse(cached.snapshot.checkedAt) < freshMs))
     )
       return repo;
     if (pending.has(key)) return pending.get(key);

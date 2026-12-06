@@ -2,6 +2,7 @@ import { api, esc, when } from './common.js';
 import { locale, localStatus, tr } from './language.js';
 import { scoreInfo } from './lifecycle.js';
 import { leagueVerdict, practiceVerdict } from './followup.js';
+import { projectHints, repositoryBrief } from './repository-brief.js';
 
 const key = (text) => text.trim().toLocaleLowerCase(locale);
 const filters = { term: '', tag: '' };
@@ -66,24 +67,21 @@ function row(repo, tags, changeSummary) {
     repo.baseline && new Date(repo.baseline.created).toLocaleDateString(locale, { dateStyle: 'medium' });
   const summary = insight?.summary?.replace(/^[^·\n]{1,90} · (?:Fertig|Läuft|Braucht dich|Blockiert) · /, '');
   return `<article class="bench-row" data-pick="${esc(id)}"><div class="bench-face">
-    <div class="bench-tool"><small>${esc(owner)}</small><h2><button class="bench-open" type="button" data-open="info" aria-expanded="false" aria-controls="info-${id}">${esc(name)} <span class="bench-chevron" aria-hidden="true">⌄</span></button></h2>
+    <div class="bench-tool"><small>${esc(owner)}</small><h2><button class="bench-open" type="button" data-open="info" aria-expanded="false" aria-controls="info-${id}" aria-label="${esc(name)}" aria-describedby="brief-label-${id}">${esc(name)} <span class="brief-label" id="brief-label-${id}">Key questions</span> <span class="bench-chevron" aria-hidden="true">⌄</span></button></h2>
     <small data-kind>${esc([tr(insight?.category), snapshot?.language].filter(Boolean).join(' · '))}</small><div class="bench-tags">${tagButtons(tags)}</div></div>
     <div class="bench-result"><small>${latest?.example ? 'Example profile' : 'Latest finding'}${context ? ' · ' + esc(context) : ''}</small>
     <strong>${latest ? `<a class="finding-link" href="#probe/${esc(latest.id)}">${esc(verdict)} <span aria-hidden="true">↗</span></a>` : esc(verdict)}</strong><span class="bench-delta"><span data-repo="${id}">${esc(changeSummary(repo))}</span>${since ? ` <small>Compared with ${esc(since)}</small>` : ''}</span></div>
     <div class="bench-rating"><small>${scoreHeading}</small><button type="button" data-open="score" aria-expanded="false" aria-controls="score-${id}" aria-label="${esc('Explain score for' + ' ' + name + ' · ' + score.label)}">${esc(score.label)} <span class="bench-chevron" aria-hidden="true">⌄</span></button><small>${count}</small></div>
     </div>
-    <section class="bench-panel" id="info-${id}" hidden><h3>Evidence · ${esc(name)}</h3>
-    ${latest?.followupQuestion || snapshot?.description ? `<p>${esc(tr(latest?.followupQuestion) || snapshot.description)}</p>` : ''}
-    ${latest ? `<p><b>${esc(verdict)}</b> · ${esc(when(latest.created))}</p><p>${reportLink(latest, 'Read latest report')}</p>` : ''}
-    ${summary ? `<p><b>${source?.example ? 'Example profile assessment' : 'Recorded assessment'}${source ? ' · ' + esc(when(source.created)) : ''}</b><br>${esc(summary)}</p>` : ''}
-    ${source && source.id !== latest?.id ? `<p>${reportLink(source, 'Open assessment report')}</p>` : ''}
-    ${repo.baseline ? `<p class="metadata">GitHub changes since the trial on ${esc(when(repo.baseline.created))}</p>` : ''}
-    <p><a href="#repo/${id}">Open tool details →</a></p></section>
+    <section class="bench-panel" id="info-${id}" hidden><div data-brief></div>
+    ${summary ? `<details class="brief-assessment"><summary>${source?.example ? 'Example profile assessment' : 'Recorded assessment'}${source ? ' · ' + esc(when(source.created)) : ''}</summary><p>${esc(summary)}</p>
+    ${source && source.id !== latest?.id ? reportLink(source, 'Open assessment report') : ''}</details>` : ''}
+    <div class="brief-links">${latest ? reportLink(latest, 'Read latest report') : ''}<a href="#repo/${id}">Open tool details →</a></div></section>
     <section class="bench-panel" id="score-${id}" hidden><h3>${scoreHeading} · ${esc(name)}</h3>${score.body}
     <p>${bibliography || `<a href="#repo/${id}">Go to tool →</a>`}</p></section></article>`;
 }
 
-export function mountWorkbench(root, list, current, changeSummary, scoreId) {
+export function mountWorkbench(root, list, current, changeSummary, projects, targetId, panel) {
   if (!list.length) {
     filters.tag = '';
     filters.term = '';
@@ -91,6 +89,17 @@ export function mountWorkbench(root, list, current, changeSummary, scoreId) {
     return;
   }
   const entries = new Map(list.map((repo) => [repo.id, { repo, tags: tagsFor(repo) }]));
+  const hint = projectHints(projects);
+  function showBrief(item) {
+    const brief = item.querySelector('[data-brief]');
+    if (brief.parentElement.hidden) return;
+    const entry = entries.get(item.dataset.pick);
+    const html = repositoryBrief(entry.repo, hint);
+    if (entry.brief !== html) {
+      brief.innerHTML = html;
+      entry.brief = html;
+    }
+  }
   root.innerHTML = `<div class="bench-toolbar"><label>Search tools<input type="search" id="filter-tools" value="${esc(filters.term)}" placeholder="Name or tag"></label>
     <label>Filter by tag<select id="bench-filter"></select></label>
     <span role="status" id="bench-count"></span></div><div class="bench-rows">${list.map((repo) => row(repo, entries.get(repo.id).tags, changeSummary)).join('')}</div>
@@ -170,19 +179,20 @@ export function mountWorkbench(root, list, current, changeSummary, scoreId) {
         control.setAttribute('aria-expanded', String(expanded));
         document.getElementById(control.getAttribute('aria-controls')).hidden = !expanded;
       }
+      showBrief(item);
     }
   });
 
-  const target = rows.find((row) => row.dataset.pick === scoreId);
+  const target = rows.find((row) => row.dataset.pick === targetId);
   if (target) {
     if (target.hidden) {
       filters.tag = filters.term = select.value = search.value = '';
       filter();
     }
-    const button = target.querySelector('[data-open="score"]');
+    const button = target.querySelector(panel === 'brief' ? '[data-open="info"]' : '[data-open="score"]');
     button.click();
     button.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'center' });
+    target.scrollIntoView({ block: panel === 'brief' ? 'start' : 'center' });
   }
 
   // Refresh only visible tools. Keep their expanded panels and the active search intact.
@@ -200,6 +210,7 @@ export function mountWorkbench(root, list, current, changeSummary, scoreId) {
           el.textContent =
             changeSummary(latest) + (latest.error && latest.snapshot ? ' · Last refresh failed' : '');
           entry.repo = latest;
+          showBrief(el.closest('[data-pick]'));
           const tags = tagsFor(latest);
           const face = el.closest('.bench-face');
           face.querySelector('[data-kind]').textContent = [
@@ -215,7 +226,11 @@ export function mountWorkbench(root, list, current, changeSummary, scoreId) {
           }
           filter();
         } catch (error) {
-          if (current()) el.textContent = error.message;
+          if (current()) {
+            el.textContent = error.message;
+            entry.repo.error = true;
+            showBrief(el.closest('[data-pick]'));
+          }
         }
       }
     } finally {

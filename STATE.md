@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+6. Dezember 2026 · Ein Klick auf eine Zeile der [Werkbank](http://127.0.0.1:4382/#repos) öffnet neun W-Fragen, auch direkt nach dem Speichern. Die lokale App läuft mit vier Repositories und den unveränderten 15 Berichten.
+
+1. **Quellen geprüft.** Die Werkbank verlinkt Angaben von GitHub und Auszüge aus der README am untersuchten Commit. Die automatische Auswahl kann Inhalte übersehen. Nicht erkennbare Angaben bleiben offen. Die Lizenz allein belegt keine Betriebskosten.
+2. **Steckbrief umgesetzt.** Eigene Prüfungen führen zum jeweiligen Bericht. Auch Fehlschläge sind sichtbar. Beispiele, übersprungene Prüfungen und Projektvorschläge gelten nicht als eigene Tests. Aufklappen startet keine Probe und ändert keinen Score.
+3. **Verhalten geprüft.** 67 Tests und der Browserdurchlauf bestanden, einschließlich Speichern ohne Profil und Aufklappen per Tastatur im mobilen Dunkelmodus. Alle vier echten Einträge und die verlinkten Prüfberichte wurden im Browser geprüft. Bei [Nakama für Neon Coil](http://127.0.0.1:4382/#repos/e0c7884a-97fb-45dc-9f1a-49ec12a9d9f0/brief) sind die übereinstimmenden Übungsranglisten belegt. Ob die offizielle Rangliste nach einer gewerteten Partie ohne Bots übereinstimmt, bleibt offen.
+
+## Vorheriger Stand zur Inhaltsanalyse der Sterne
+
 6. Dezember 2026 · Die [53 zusätzlichen Treffer](http://127.0.0.1:4382/#stars/content) verteilen sich auf 48 Projekte. 841 von 1.868 Sternen haben jetzt Vorschläge. Für [1.027 Sterne](http://127.0.0.1:4382/#stars/unmatched) reicht die Evidenz weiterhin nicht aus.
 
 1. **Ausgangslage geprüft.** Alle 1.080 Sterne ohne Vorschlag wurden lokal erneut abgeglichen. Der Vergleich vor und nach der Analyse bestätigte unveränderte Projektlisten für alle 788 bisherigen Treffer. Die drei Werkzeuge und 13 Berichte blieben erhalten.

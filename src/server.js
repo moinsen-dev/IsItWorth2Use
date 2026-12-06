@@ -57,6 +57,7 @@ const assets = new Map([
   ['/shell.css', ['public/shell.css', 'text/css']],
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
   ['/workbench.js', ['public/workbench.js', 'text/javascript']],
+  ['/repository-brief.js', ['public/repository-brief.js', 'text/javascript']],
   ['/stars.js', ['public/stars.js', 'text/javascript']],
   ['/github-settings.js', ['public/github-settings.js', 'text/javascript']],
   ['/stars.css', ['public/stars.css', 'text/css']],

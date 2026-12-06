@@ -96,6 +96,8 @@ export function createLibrary(db, normalizeUrl) {
     json_extract(data,'$.followup.projectName') AS followupProject, json_extract(data,'$.followup.question') AS followupQuestion,
     json_extract(data,'$.trial.official.outcome') AS officialOutcome, json_extract(data,'$.trial.season.outcome') AS seasonOutcome,
     json_extract(data,'$.assessment.followupCheck.explanation') AS followupFinding,
+    json_extract(data,'$.trial.command') AS command,
+    json_extract(data,'$.trial.scenario.scope') AS scenarioScope,
     (SELECT json_group_array(p.value ->> 'name') FROM json_each(runs.data,'$.assessment.projects') p
       WHERE p.type='object' AND json_type(p.value,'$.name')='text') AS assessedProjects,
     json_extract(data,'$.trial.state') AS test, json_extract(data,'$.trial.scenario.state') AS scenario,

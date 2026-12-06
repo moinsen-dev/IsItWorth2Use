@@ -242,14 +242,22 @@ function changeSummary(repo) {
   if (c.ahead === 0 && s.releaseCount === 0 && !s.releasesPartial) return 'No changes since the trial';
   return count(c.ahead, 'new commit', 'new commits') + ' · ' + releases;
 }
-export function repositoriesView(space, current, hasProfile, scoreId) {
+export function repositoriesView(space, current, hasProfile, targetId, panel) {
   const list = space.repositories.filter((r) => !r.archived);
   const archived = space.repositories.some((repo) => repo.archived);
   const runs = list.reduce((count, repo) => count + repo.history.length, 0);
   main.innerHTML = `<section class="workbench" aria-labelledby="bench-title"><div class="bench-heading"><div><h2 id="bench-title">Repository library</h2><p class="library-meta">${list.length} ${list.length === 1 ? 'repository' : 'repositories'} · ${runs} ${runs === 1 ? 'trial' : 'trials'}</p></div><a class="quiet-link" href="#trials">View trial history →</a></div>
     <div id="bench-list"></div>${!list.some((repo) => repo.history.some((run) => run.example)) ? '<p class="example-link"><a href="#beispiel">Explore the MimVox example report →</a></p>' : ''}</section>${archived ? '<section id="revisits" class="card section"></section>' : ''}`;
   if (archived) archiveDashboard(space.repositories, hasProfile, current);
-  mountWorkbench(document.getElementById('bench-list'), list, current, changeSummary, scoreId);
+  mountWorkbench(
+    document.getElementById('bench-list'),
+    list,
+    current,
+    changeSummary,
+    space.projects,
+    targetId,
+    panel,
+  );
 }
 
 function archiveComparison(repo) {

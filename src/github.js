@@ -5,7 +5,7 @@ const retryMs = 60_000;
 const apiRoot = 'https://api.github.com';
 async function github(path) {
   const response = await fetch(apiRoot + path, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ItIsWorth2Use' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'IsItWorth2Use' },
     signal: AbortSignal.timeout(8500),
   });
   if (!response.ok) {

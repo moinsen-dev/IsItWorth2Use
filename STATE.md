@@ -1,6 +1,14 @@
-# ItIsWorth2Use
+# IsItWorth2Use
 
 ## Übergabe
+
+6. Dezember 2026 · Udi hat den Namen des Prüflabors zu **IsItWorth2Use** korrigiert. Die [Werkbank](http://127.0.0.1:4382/#repos) behält ihre Adresse.
+
+1. **Name geändert.** Oberfläche, Seitentitel, npm-Paket, MCP, GitHub-Anfragen und Startmeldung verwenden den neuen Namen. Das [private Repository](https://github.com/moinsen-dev/IsItWorth2Use) hat nach der Umbenennung dieselbe GitHub-ID.
+2. **Bestand erhalten.** Der aktive Projektordner und `LAB_HOME` bleiben an ihren bisherigen Orten. Der neue Docker-Tag verweist auf dasselbe geprüfte Image. Historische Berichte einschließlich der MimVox-Probe behalten den damaligen Tag.
+3. **Geprüft.** 67 Tests und der Browserdurchlauf bestanden. Die Namensanzeige passt auf Desktop und Smartphone auch bei großer Schrift im Dunkelmodus. Der Runner startete auf dem M1 unter dem neuen Namen.
+
+## Vorheriger Stand zum Steckbrief
 
 6. Dezember 2026 · Ein Klick auf eine Zeile der [Werkbank](http://127.0.0.1:4382/#repos) öffnet neun W-Fragen, auch direkt nach dem Speichern. Die lokale App läuft mit vier Repositories und den unveränderten 15 Berichten.
 

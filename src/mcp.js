@@ -38,8 +38,8 @@ async function request(path, method = 'GET', payload) {
 }
 serveStdio(() => {
   const server = new McpServer({
-    name: 'itisworth2use',
-    title: 'ItIsWorth2Use · Repository lab',
+    name: 'isitworth2use',
+    title: 'IsItWorth2Use · Repository lab',
     version: '0.1.0',
   });
   function tool(name, description, inputSchema, readOnlyHint, handler) {

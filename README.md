@@ -1,4 +1,4 @@
-# ItIsWorth2Use
+# IsItWorth2Use
 
 A local workbench for trying public GitHub repositories and deciding which ones fit your projects. A trial records the revision, commands, results, assessment and project context. The interface and new assessments use English. Imported descriptions, quoted evidence and historical reports retain their original wording.
 
@@ -105,9 +105,9 @@ The bundled stdio server uses the official TypeScript SDK v2. While the lab is r
 ```json
 {
   "mcpServers": {
-    "itisworth2use": {
+    "isitworth2use": {
       "command": "node",
-      "args": ["/absolute/path/ItIsWorth2Use/src/mcp.js"]
+      "args": ["/absolute/path/IsItWorth2Use/src/mcp.js"]
     }
   }
 }

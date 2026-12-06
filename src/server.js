@@ -276,4 +276,4 @@ const server = http.createServer(async (req, res) => {
     json({ error: tr(message) }, e.status || 400);
   }
 });
-server.listen(port, '127.0.0.1', () => console.log('ItIsWorth2Use is running at http://127.0.0.1:' + port));
+server.listen(port, '127.0.0.1', () => console.log('IsItWorth2Use is running at http://127.0.0.1:' + port));

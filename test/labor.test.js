@@ -103,6 +103,8 @@ test('Echter MCP-Client entdeckt die elf Werkzeuge und ruft sie mit Revision 202
       }),
     );
     assert.equal(client.getNegotiatedProtocolVersion(), '2026-07-28');
+    assert.equal(client.getServerVersion().name, 'isitworth2use');
+    assert.equal(client.getServerVersion().title, 'IsItWorth2Use · Repository lab');
     assert.equal((await client.listTools()).tools.length, 11);
     const id = '00000000-0000-4000-8000-000000000001';
     for (const [name, args] of [

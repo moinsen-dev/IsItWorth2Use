@@ -2,13 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { run } from './process.js';
+import { runnerImage as client } from '../runner/image.js';
 
 export function nakamaImage(tag) {
   const version = /^v?(\d+\.\d+\.\d+)$/.exec(tag || '')?.[1];
   return version ? 'registry.heroiclabs.com/heroiclabs/nakama:' + version : null;
 }
-const postgres = 'postgres:17-alpine',
-  client = 'itisworth2use-runner:1';
+const postgres = 'postgres:17-alpine';
 export async function nakamaDemo(id, tag, season) {
   const image = nakamaImage(tag);
   if (!image)

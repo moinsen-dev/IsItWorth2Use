@@ -6,6 +6,7 @@ import { run } from './process.js';
 import { runTrial } from './trial.js';
 import { isDeepStrictEqual } from 'node:util';
 import { nakamaDemo } from './nakama.js';
+import { runnerImage } from '../runner/image.js';
 
 const legacySeasonQuestion =
   'Mit zwei Neon-Coil-Clients prüfen, ob beide nach einer abgeschlossenen Partie dieselbe Rangfolge in der Saisonrangliste sehen.';
@@ -104,7 +105,7 @@ export async function seasonTrial(home, job, projectPath, onProgress) {
         job.id,
         {
           title: scope,
-          image: 'itisworth2use-runner:1',
+          image: runnerImage,
           command: ['node', harness],
           onStdout(log) {
             if (log.includes('\nLEAGUE_PHASE match-ended\n')) onProgress?.('match-ended');

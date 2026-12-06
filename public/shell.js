@@ -115,7 +115,7 @@ export function updateShell(route, section, workspace, settings, system, id) {
       pruefdateien: 'Trial files',
     }[route] || title;
   document.getElementById('route-name').textContent = page;
-  document.title = page + ' · ItIsWorth2Use';
+  document.title = page + ' · IsItWorth2Use';
   const counts = {
     stars: (space.stars?.total || 0).toLocaleString('en'),
     repos: space.repositories.filter((r) => !r.archived).length,

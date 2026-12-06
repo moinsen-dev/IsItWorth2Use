@@ -1,5 +1,5 @@
 ---
-name: ItIsWorth2Use
+name: IsItWorth2Use
 description: Englischsprachige Werkbank für praktische GitHub-Proben.
 colors:
   primary: "#172A27"

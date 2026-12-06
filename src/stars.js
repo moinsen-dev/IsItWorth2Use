@@ -43,7 +43,7 @@ async function fetchPublicStars(login, since, get) {
     const response = await get(
       'https://api.github.com' + path + '?sort=created&direction=desc&per_page=100&page=' + page,
       {
-        headers: { Accept: 'application/vnd.github.star+json', 'User-Agent': 'ItIsWorth2Use' },
+        headers: { Accept: 'application/vnd.github.star+json', 'User-Agent': 'IsItWorth2Use' },
         signal: AbortSignal.timeout(30000),
         redirect: 'error',
       },

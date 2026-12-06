@@ -99,6 +99,8 @@ try {
   await page.goto(origin);
   const input = page.locator('#quick-url');
   await page.getByRole('heading', { name: 'Repository library' }).waitFor();
+  await page.getByRole('link', { name: 'IsItWorth2Use', exact: true }).waitFor();
+  assert.equal(await page.title(), 'Workbench · IsItWorth2Use');
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   await input.fill('not-a-repository');
   await input.press('Enter');
@@ -220,6 +222,7 @@ try {
   assert.equal(fit.ok(), true);
   await page.goto(origin + '/#projekte');
   await page.getByLabel('Search projects').fill('Filmwerk');
+  assert.equal(await page.title(), 'Projects · IsItWorth2Use');
   await page.locator('#project-results a').click();
   await page.getByRole('heading', { name: 'Suggested uses' }).waitFor();
   await page.getByRole('link', { name: 'tarpetos/mimvox', exact: true }).click();

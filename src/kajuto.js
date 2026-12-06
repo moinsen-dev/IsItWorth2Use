@@ -44,7 +44,7 @@ async function projectVision(path) {
 }
 
 export async function readKajuto() {
-  const client = new Client({ name: 'itisworth2use', version: '0.1.0' });
+  const client = new Client({ name: 'isitworth2use', version: '0.1.0' });
   let result;
   try {
     await client.connect(

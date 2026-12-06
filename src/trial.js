@@ -2,6 +2,7 @@ import { nakamaDemo } from './nakama.js';
 import { nodeBundle } from './npm-packages.js';
 import { readFile } from 'node:fs/promises';
 import { run } from './process.js';
+import { runnerImage } from '../runner/image.js';
 
 function goImage(docs) {
   const version = /^go\s+(\d+\.\d+)(?:\.\d+)?\s*$/m.exec(docs['go.mod'] || '')?.[1] || '1.26';
@@ -17,7 +18,7 @@ export function recipe(files, docs) {
     return {
       title: 'Python tests',
       command: ['python', '-m', 'pytest', '-q', '--disable-warnings', '--maxfail=8'],
-      image: 'itisworth2use-runner:1',
+      image: runnerImage,
     };
   }
   if (files.has('package.json')) {
@@ -26,9 +27,9 @@ export function recipe(files, docs) {
       manifest = JSON.parse(docs['package.json']);
     } catch {}
     if (manifest?.scripts?.test)
-      return { title: 'Project test script', command: ['npm', 'test'], image: 'itisworth2use-runner:1' };
+      return { title: 'Project test script', command: ['npm', 'test'], image: runnerImage };
     if ([...files.keys()].some((p) => /(?:^test\/.*|\.(test|spec))\.[cm]?js$/.test(p))) {
-      return { title: 'Node tests', command: ['node', '--test'], image: 'itisworth2use-runner:1' };
+      return { title: 'Node tests', command: ['node', '--test'], image: runnerImage };
     }
   }
   if (files.has('go.mod')) {
@@ -66,7 +67,7 @@ export function documentedDemo(files, docs) {
     return {
       title: 'Documented demo · ' + path,
       command: [program, path],
-      image: 'itisworth2use-runner:1',
+      image: runnerImage,
     };
   }
   const npm = /^\s*(?:\$ )?npm run (demo|example)\s*$/m.exec(readme);
@@ -77,7 +78,7 @@ export function documentedDemo(files, docs) {
         return {
           title: 'Documented demo · npm run ' + script,
           command: ['npm', 'run', script],
-          image: 'itisworth2use-runner:1',
+          image: runnerImage,
         };
     } catch {}
   }
@@ -111,13 +112,13 @@ export function requestedTrial(files, question) {
       return {
         title: 'Targeted test · ' + path,
         command: python ? ['python', '-m', 'pytest', '-q', '--', path] : ['node', '--test', path],
-        image: 'itisworth2use-runner:1',
+        image: runnerImage,
       };
     if (/^(?:examples?|demos?|samples?)\//.test(path))
       return {
         title: 'Targeted functional trial · ' + path,
         command: [python ? 'python' : 'node', path],
-        image: 'itisworth2use-runner:1',
+        image: runnerImage,
       };
   }
   return null;

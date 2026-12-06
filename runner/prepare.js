@@ -2,10 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { projectMaturity } from '../src/github.js';
 import { nakamaImage } from '../src/nakama.js';
+import { runnerImage } from './image.js';
 const context = process.env.LAB_DOCKER_CONTEXT;
 const args = context ? ['--context', context] : [];
 const directory = fileURLToPath(new URL('.', import.meta.url));
-const build = spawnSync('docker', [...args, 'build', '-t', 'itisworth2use-runner:1', directory], {
+const build = spawnSync('docker', [...args, 'build', '-t', runnerImage, directory], {
   stdio: 'inherit',
 });
 if (build.status !== 0) process.exit(build.status ?? 1);

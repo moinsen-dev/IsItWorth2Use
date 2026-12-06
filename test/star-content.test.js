@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { setImmediate } from 'node:timers/promises';
 import { createStars } from '../src/stars.js';
-import { createContentAnalysis, fetchContents, scanContent } from '../src/star-content.js';
+import { createContentAnalysis, fetchContents, readStarBrief, scanContent } from '../src/star-content.js';
+import { inboxBrief } from '../public/repository-brief.js';
 import { contentHints, rank } from '../src/star-matches.js';
 import { projectIndex } from '../public/project-matches.js';
 
@@ -51,6 +52,126 @@ const response = (data, errors) => ({
   stderr: '',
 });
 const repository = { databaseId: 1, isPrivate: true };
+
+test('Opening a private star reads only its README with the right account and changes no stored rows', async (t) => {
+  const { stars, sync } = fixture(t);
+  await sync();
+  const before = stars.list();
+  const seen = [];
+  const command = async (_, { input }) => {
+    seen.push(JSON.parse(input).query);
+    return response({
+      r0: {
+        ...repository,
+        createdAt: '2022-05-01',
+        defaultBranchRef: { target: { oid: sha } },
+        latestRelease: { tagName: 'v1.8', isPrerelease: false },
+        doc0: {
+          text: '# A tool\n## Purpose\nAPI_KEY=never_store_this\nKeep game scores in sync across two devices.',
+        },
+      },
+    });
+  };
+  const read = (r, session) => readStarBrief(r, session, { command });
+  await assert.rejects(stars.brief('other', 1, read), /Star not found/);
+  await assert.rejects(stars.brief('sample', 9, read), /Star not found/);
+  const info = await stars.brief('sample', 1, read);
+  assert.equal(seen.length, 1);
+  assert.match(seen[0], /HEAD:README.md/);
+  assert.doesNotMatch(seen[0], /tree\{|project|checkout/);
+  assert.equal(info.head, sha);
+  assert.equal(info.readme.purpose, 'Keep game scores in sync across two devices.');
+  assert.equal(info.latestRelease.tag, 'v1.8');
+  assert.doesNotMatch(JSON.stringify(info), /never_store_this/);
+  assert.deepEqual(stars.list(), before);
+  await assert.rejects(readStarBrief(row, null), /connected account/);
+  await assert.rejects(
+    readStarBrief(row, auth, {
+      command: async () => response({ viewer: { databaseId: 999, login: 'other' } }),
+    }),
+    /account changed/,
+  );
+  await assert.rejects(
+    readStarBrief(row, auth, { command: async () => response({ r0: { ...repository, isPrivate: false } }) }),
+    /unavailable/,
+  );
+  await assert.rejects(
+    stars.brief('sample', 1, async () => {
+      stars.disconnect();
+      return info;
+    }),
+    /account changed/,
+  );
+});
+
+test('A public star can read a pinned README without an account or a portfolio', async (t) => {
+  const { stars } = fixture(t);
+  await stars.sync('sample', {
+    get: async () =>
+      Response.json([{ starred_at: '2026-12-03', repo: { id: 7, full_name: 'demo/kit', private: false } }]),
+  });
+  const get = async (path) => {
+    if (path.endsWith('/kit')) return { data: { default_branch: 'main', created_at: '2019-01-01' } };
+    if (path.includes('/commits?')) return { data: [{ sha }] };
+    if (path.includes('/releases?')) return { data: [] };
+    assert.equal(path, '/repos/demo/kit/readme?ref=' + sha);
+    return {
+      data: {
+        path: 'docs/README.md',
+        encoding: 'base64',
+        content: Buffer.from('## Purpose\nBuild small games for desktop computers.').toString('base64'),
+      },
+    };
+  };
+  const brief = await stars.brief('sample', 7, (star, auth) => readStarBrief(star, auth, { get }));
+  const html = inboxBrief({ ...stars.list()[0], brief }, [], '2026-12-03');
+  assert.equal(html.match(/<dt>/g).length, 9);
+  assert.match(html, /Build small games/);
+  assert.ok(html.includes('/blob/' + sha + '/docs/README.md'));
+  assert.match(html, /No project match yet/);
+  assert.match(html, /No trial yet/);
+  assert.doesNotMatch(html, /Tested here|undefined|Invalid Date/);
+});
+
+test('Inbox briefs keep cached sources and every project lead separate from real trial evidence', () => {
+  const star = {
+    ...row,
+    url: 'https://github.com/owner/library',
+    briefError: true,
+    content: {
+      ...content,
+      intro: 'A local tool for seasonal leaderboards.',
+      hints: ['Browser tests <unsafe>'],
+    },
+  };
+  const html = inboxBrief(
+    star,
+    [
+      { id: 'a', name: 'My game', explanation: 'Shared topics · game, leaderboard' },
+      { id: 'b', name: 'Other & Co', explanation: 'Similar project goal' },
+    ],
+    '2026-12-03',
+  );
+  assert.match(html, /GitHub refresh failed/);
+  assert.match(html, /A local tool.*\/blob\/a{40}\/README.md/);
+  assert.match(html, /Open<\/span>.*Browser tests &lt;unsafe&gt;/);
+  assert.match(html, /Open<\/span>.*#projekt\/a.*My game.*leaderboard/);
+  assert.match(html, /#projekt\/b.*Other &amp; Co/);
+  assert.doesNotMatch(html, /Tested here|<unsafe>/);
+  const tested = inboxBrief(
+    {
+      ...star,
+      repo: { history: [{ id: 'trial', status: 'fertig', created: '2026-12-01', seasonOutcome: 'match' }] },
+    },
+    [
+      { id: 'a', name: 'neon_coil' },
+      { id: 'b', name: 'Other', explanation: 'Shared topics · games' },
+    ],
+    '2026-12-03',
+  );
+  assert.match(tested, /Tested here.*Practice leaderboard.*#probe\/trial/);
+  assert.match(tested, /Open<\/span>.*#projekt\/b/);
+});
 
 test('Analysis reads bounded source, README and manifest at a pinned revision and never executes code', async () => {
   const calls = [];

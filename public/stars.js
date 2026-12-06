@@ -1,6 +1,7 @@
 import { api, esc, when } from './common.js';
 import { number } from './language.js';
 import { scoreInfo } from './lifecycle.js';
+import { inboxBrief } from './repository-brief.js';
 
 const pageSize = 24;
 const normalize = (x) =>
@@ -49,7 +50,7 @@ function starTotal(data) {
     : number(data.total) + ' public stars';
 }
 
-export async function starsView(main, space, profile, current, projectId, say) {
+export async function starsView(main, space, profile, current, projectId, say, briefId) {
   let data = await api('/api/stars');
   if (!current()) return;
   const projects = new Map(space.projects.map((p) => [p.id, p]));
@@ -72,6 +73,11 @@ export async function starsView(main, space, profile, current, projectId, say) {
       sort: 'recent',
       page: 0,
     };
+  const target = projectId === 'brief' && data.rows.find((r) => r.id === Number(briefId));
+  if (target) {
+    filters.query = target.name;
+    if (target.dismissed) filters.view = 'dismissed';
+  }
   const root = document.createElement('section');
   root.className = 'stars';
   main.replaceChildren(root);
@@ -146,16 +152,16 @@ export async function starsView(main, space, profile, current, projectId, say) {
     draw();
   }
 
-  function showAnalysis() {
+  function showAnalysis(state = data) {
     const box = find('.star-analysis');
-    if (!data.connected || !data.rows.length) return;
-    const a = data.analysis || {};
-    const checked = data.rows.filter((r) => r.content).length;
-    const matches = data.rows.filter((r) => !r.dismissed && r.matches.some((m) => m.fromContent)).length;
-    const missing = data.rows.filter((r) => !r.matches.length);
+    if (!state.connected || !state.rows.length) return;
+    const a = state.analysis || {};
+    const checked = state.rows.filter((r) => r.content).length;
+    const matches = state.rows.filter((r) => !r.dismissed && r.matches.some((m) => m.fromContent)).length;
+    const missing = state.rows.filter((r) => !r.matches.length);
     const pending = missing.filter((r) => !r.content).length;
     const done = a.checked + a.failed;
-    const running = a.running || data.mode === 'matching';
+    const running = a.running || state.mode === 'matching';
     const message = running
       ? a.phase === 'reading'
         ? `Reading repositories · ${number(done)} of ${number(a.total)}`
@@ -167,7 +173,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
       <small>Checks README, folders and selected source files locally. No code runs.</small>
       ${a.error || a.failed ? `<small class="error">${esc(a.error || number(a.failed) + ' unavailable. Retry to check missing files.')}</small>` : ''}</div>
       <div>${matches ? `<a href="#stars/content">${number(matches)} content match${matches === 1 ? '' : 'es'} →</a>` : ''}
-      ${!running && missing.length && data.mode !== 'none' ? `<button class="subtle" data-analyze>${pending ? 'Analyze unmatched' : 'Recheck unmatched'}</button>` : ''}</div>`;
+      ${!running && missing.length && state.mode !== 'none' ? `<button class="subtle" data-analyze>${pending ? 'Analyze unmatched' : 'Recheck unmatched'}</button>` : ''}</div>`;
     const button = box.querySelector('button');
     if (button)
       button.onclick = async () => {
@@ -228,11 +234,8 @@ export async function starsView(main, space, profile, current, projectId, say) {
     const id = choices.get(r.id) ?? (filters.project || r.matches[0]?.id || '');
     return projects.has(id) ? id : '';
   }
-  function projectCell(r) {
-    const selected = selectedProject(r);
-    const project = projects.get(selected);
-    const match = r.matches.find((m) => m.id === selected);
-    const explanation =
+  function matchLabel(match, project, r) {
+    return (
       match?.source ||
       (match?.fromContent
         ? 'Content match · ' + (match.matched.length ? match.matched.join(', ') : 'Similar goal')
@@ -244,7 +247,14 @@ export async function starsView(main, space, profile, current, projectId, say) {
               ? 'Your choice'
               : r.private
                 ? 'No project suggestion'
-                : 'General trial · No project selected');
+                : 'General trial · No project selected')
+    );
+  }
+  function projectCell(r) {
+    const selected = selectedProject(r);
+    const project = projects.get(selected);
+    const match = r.matches.find((m) => m.id === selected);
+    const explanation = matchLabel(match, project, r);
     const reason =
       match?.reason ||
       project?.questions.find(
@@ -271,6 +281,47 @@ export async function starsView(main, space, profile, current, projectId, say) {
       ${reason ? `<p title="${esc(reason)}">${esc(reason)}</p>` : ''}
       ${project?.kajutoStatus?.startsWith('Parked') ? '<small>Parked project</small>' : ''}</div>`;
   }
+  function showBrief(el, r) {
+    if (!el) return;
+    const panel = el.querySelector('[data-star-brief]');
+    if (panel.hidden || !current() || !el.isConnected || rows.get(r.id) !== r) return;
+    const selected = selectedProject(r);
+    const matches = r.matches.map((m) => {
+      const project = projects.get(m.id);
+      let explanation = matchLabel(m, project, r);
+      if (!m.source && !m.matched?.length && project.description)
+        explanation += ' · ' + project.description.slice(0, 150);
+      return { ...m, name: project.name, explanation };
+    });
+    matches.sort((a, b) => Number(b.id === selected) - Number(a.id === selected));
+    if (selected && !matches.some((m) => m.id === selected))
+      matches.unshift({
+        id: selected,
+        name: projects.get(selected).name,
+        explanation: 'Your choice · No automatic match',
+      });
+    panel.innerHTML = inboxBrief(r, matches, data.synced);
+  }
+  async function toggleBrief(el, button, r) {
+    const panel = el.querySelector('[data-star-brief]');
+    panel.hidden = !panel.hidden;
+    button.setAttribute('aria-expanded', String(!panel.hidden));
+    if (panel.hidden) return;
+    if (panel.getBoundingClientRect().top > innerHeight - 160) button.scrollIntoView({ block: 'start' });
+    const saved = r.repo?.snapshot;
+    if (r.brief || r.reading || (saved?.readme && saved.pushed === r.pushed)) return showBrief(el, r);
+    r.reading = true;
+    r.briefError = false;
+    showBrief(el, r);
+    try {
+      r.brief = await api('/api/stars/' + r.id + '/brief', 'POST', { login: data.login });
+    } catch {
+      r.briefError = true;
+    } finally {
+      r.reading = false;
+      showBrief(find(`[data-star="${r.id}"]`), r);
+    }
+  }
   function line(r) {
     const [owner, name] = r.name.split('/');
     const known = r.repo;
@@ -283,10 +334,10 @@ export async function starsView(main, space, profile, current, projectId, say) {
           : '<a href="#profil">Set up trials →</a>';
     return `<article class="star-row" data-star="${r.id}" aria-label="${esc(r.name)}">
       <div class="star-info"><div class="star-facts">${r.private ? '<strong class="star-private">Private</strong> · ' : ''}<span>★ ${number(r.stars)} GitHub ${r.stars === 1 ? 'star' : 'stars'}</span>${r.language ? ' · ' + esc(r.language) : ''} · Starred ${date(r.starred)}</div>
-      <h2><a href="${esc(r.url)}" target="_blank" rel="noreferrer"><span>${esc(owner)}/</span>${esc(name)} ↗</a></h2>
+      <h2><button class="subtle star-open" aria-expanded="false" aria-controls="star-brief-${r.id}" aria-label="Key questions for ${esc(r.name)}"><span><span class="star-owner">${esc(owner)}/</span>${esc(name)}</span><span class="star-key">Key questions <span aria-hidden="true">⌄</span></span></button></h2>
       <p>${esc(r.description || r.content?.intro || 'No description on GitHub.')}</p>
       ${contentDetails(r)}
-      <div class="star-tags">${r.archived ? '<b>Archived on GitHub</b>' : ''}${known ? `<a href="#repo/${known.id}">${known.archived ? 'In archive' : 'In Workbench'}</a>` : ''}${r.topics
+      <div class="star-tags"><a href="${esc(r.url)}" target="_blank" rel="noreferrer" aria-label="Open ${esc(r.name)} on GitHub">GitHub ↗</a>${r.archived ? '<b>Archived on GitHub</b>' : ''}${known ? `<a href="#repo/${known.id}">${known.archived ? 'In archive' : 'In Workbench'}</a>` : ''}${r.topics
         .slice(0, 3)
         .map((t) => `<button class="subtle" data-topic="${esc(t)}">${esc(t)}</button>`)
         .join('')}</div>
@@ -304,7 +355,8 @@ export async function starsView(main, space, profile, current, projectId, say) {
                 : '') +
               '<button class="subtle" data-act="dismiss">Hide from inbox</button>'
       }</div>
-        <div class="error" role="alert"></div></article>`;
+        <div class="error" role="alert"></div>
+        <section data-star-brief id="star-brief-${r.id}" aria-label="Key questions for ${esc(r.name)}" hidden></section></article>`;
   }
   function draw() {
     const words = normalize(filters.query).trim().split(/\s+/);
@@ -330,12 +382,24 @@ export async function starsView(main, space, profile, current, projectId, say) {
     find('#star-count').textContent =
       number(visible.length) + (visible.length === 1 ? ' repository' : ' repositories');
     showMatchCount();
+    const open = [...root.querySelectorAll('.star-open[aria-expanded=true]')].map(
+      (button) => button.closest('[data-star]').dataset.star,
+    );
+    const focused = root.querySelector('.star-open:focus')?.closest('[data-star]').dataset.star;
     find('.star-list').innerHTML =
       visible
         .slice(start, start + pageSize)
         .map(line)
         .join('') ||
       '<div class="card"><h2>No matching stars</h2><button class="subtle" data-reset>Clear filters</button></div>';
+    for (const id of open) {
+      const el = find(`[data-star="${id}"]`);
+      if (!el) continue;
+      el.querySelector('.star-open').setAttribute('aria-expanded', 'true');
+      el.querySelector('[data-star-brief]').hidden = false;
+      showBrief(el, rows.get(Number(id)));
+    }
+    if (focused) find(`[data-star="${focused}"] .star-open`)?.focus({ preventScroll: true });
     find('.star-pages').innerHTML =
       pages <= 1
         ? ''
@@ -369,6 +433,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
     const r = rows.get(Number(el.dataset.star));
     choices.set(r.id, id);
     el.querySelector('.star-fit').outerHTML = projectCell(r);
+    showBrief(el, r);
     el.querySelector('.star-fit summary').focus({ preventScroll: true });
   }
   root.addEventListener(
@@ -408,6 +473,7 @@ export async function starsView(main, space, profile, current, projectId, say) {
     }
     const el = b.closest('[data-star]');
     if (!el) return;
+    if (b.classList.contains('star-open')) return toggleBrief(el, b, rows.get(Number(el.dataset.star)));
     if (b.dataset.choice) return selectProject(el, b.dataset.choice);
     const action = b.dataset.act;
     if (!action || el.ariaBusy === 'true') return;
@@ -465,7 +531,12 @@ export async function starsView(main, space, profile, current, projectId, say) {
             poll();
             return;
           }
-          if (root.querySelector('article details[open],article:focus-within')) {
+          const synced = next.synced !== data.synced;
+          if (
+            root.querySelector('article details[open],article:focus-within:not(:has(.star-open:focus))') ||
+            (synced && root.querySelector('.star-open[aria-expanded=true]'))
+          ) {
+            showAnalysis(next);
             find('.star-progress').innerHTML =
               '<button class="subtle" data-reset>Updated stars available · Reload inbox</button>';
             find('.star-progress button').onclick = (e) => {
@@ -474,8 +545,12 @@ export async function starsView(main, space, profile, current, projectId, say) {
               render();
               poll();
             };
+            setTimeout(check, next.mode === 'matching' || next.analysis?.running ? 1500 : 30000);
             return;
           }
+          find('.star-progress').replaceChildren();
+          // Local ranking can finish while a README is in flight. Keep the active row and its request.
+          if (!synced) next.rows = next.rows.map((r) => Object.assign(rows.get(r.id) || {}, r));
           data = next;
           joinLibrary(data.rows, space);
           rows = new Map(data.rows.map((r) => [r.id, r]));
@@ -499,5 +574,10 @@ export async function starsView(main, space, profile, current, projectId, say) {
     setTimeout(check, data.mode === 'matching' || data.analysis?.running ? 1000 : 30000);
   }
   render();
+  if (target) {
+    const button = find(`[data-star="${target.id}"] .star-open`);
+    button?.click();
+    button?.scrollIntoView({ block: 'start' });
+  }
   if (data.login) poll();
 }

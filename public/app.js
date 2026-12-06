@@ -188,7 +188,7 @@ async function render() {
               : 'repos'
             : 'projekte';
     updateShell(route, nav, space, profile, system, id);
-    if (route === 'stars') return await starsView(main, space, profile, current, id, say);
+    if (route === 'stars') return await starsView(main, space, profile, current, id, say, question);
     if (route === 'trials') return historyView(main, space);
     if (route === 'archiv') return archiveView(space.repositories);
     if (route === 'speicher') return storageView(space.repositories, current);

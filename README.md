@@ -16,6 +16,8 @@ Paste a GitHub URL or `owner/repository` and press **Enter** or **Run trial**. T
 
 ## Star inbox
 
+Select a starred repository name or **Key questions** to open its nine answers in place. The GitHub link still opens the original repository. The brief uses saved metadata, README excerpts, local project suggestions and any existing reports. Opening a star requests its README from GitHub only when needed. Reopening it reuses the result while the list stays loaded. With GitHub connected, the lab verifies the account, repository ID and visibility before showing excerpts. The brief never sends project details to GitHub, runs code, changes a score or adds the star to the Workbench.
+
 Enter a GitHub username in the [Star inbox](http://127.0.0.1:4382/#stars) to import public stars. The lab checks for new stars every 30 minutes while running, and refreshes the complete list every 24 hours to reconcile removals and older metadata. **Sync now** checks for new stars immediately. A failed request keeps the last complete local snapshot. The lab never writes to GitHub.
 
 For higher limits and private stars, open [Settings](http://127.0.0.1:4382/#profil) and choose **Connect GitHub**. The lab uses the active github.com account in [GitHub CLI](https://cli.github.com/). If the CLI needs a sign-in, follow the device link in Settings and approve the one-time code on GitHub. GitHub CLI manages credentials. On installations with Secretariat, the lab runs the CLI through the `werkzeuge` profile. The lab never asks for an access token or writes one to its database. Connecting runs a full import immediately, independent of saving the trial profile.

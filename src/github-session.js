@@ -43,7 +43,7 @@ const query = `query($endCursor: String, $size: Int!) {
       edges {
         starredAt
         node {
-          databaseId nameWithOwner isPrivate description stargazerCount isArchived pushedAt
+          databaseId nameWithOwner isPrivate description stargazerCount isArchived createdAt pushedAt
           primaryLanguage { name } licenseInfo { spdxId }
           repositoryTopics(first: 20) { nodes { topic { name } } }
         }
@@ -123,6 +123,7 @@ export async function githubSession(full, command = gh) {
           description: node.description,
           stargazers_count: node.stargazerCount,
           archived: node.isArchived,
+          created_at: node.createdAt,
           pushed_at: node.pushedAt,
           language: node.primaryLanguage?.name,
           license: { spdx_id: node.licenseInfo?.spdxId },

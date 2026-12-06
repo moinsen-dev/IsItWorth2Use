@@ -29,6 +29,9 @@ body {
 .skip-main:focus {
   top: 12px;
 }
+.skip-main:not(:focus) {
+  clip-path: inset(50%);
+}
 .app-rail {
   position: sticky;
   top: 0;

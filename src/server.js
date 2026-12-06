@@ -150,6 +150,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && path === '/api/stars')
       return json({ ...starStatus(), ...matcher.read() });
     if (req.method === 'GET' && path === '/api/stars/status') return json(starStatus());
+    if (req.method === 'POST' && /^\/api\/stars\/\d+\/brief$/.test(path)) {
+      const { login } = await body(req);
+      return json(await store.stars.brief(login, Number(path.split('/')[3])));
+    }
     if (req.method === 'POST' && path === '/api/github/connect') {
       await body(req);
       try {

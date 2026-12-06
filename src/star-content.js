@@ -1,4 +1,6 @@
 import { gh } from './github-session.js';
+import { inspectGithub } from './github.js';
+import { readmeFacts } from './readme.js';
 
 const tree = '... on Tree { entries { name type } }';
 const skip =
@@ -9,7 +11,8 @@ const ignored =
   /(?:\.min\.|\.g\.dart|\.freezed\.|\.generated\.|\.pb\.|\.d\.ts|(?:^|\/)(?:secret|credential|token[s]?\.json|env\.|password|private[-_]key)|(?:eslint|prettier|webpack|babel|vite|rollup|next|tailwind|postcss|jest|playwright)\.config\.)/i;
 const manifest =
   /(^|\/)(?:package\.json|pubspec\.yaml|pyproject\.toml|Cargo\.toml|go\.mod|Package\.swift|requirements\.txt|composer\.json|Gemfile|pom\.xml)$/i;
-const readme = /(^|\/)readme(?:\.(?:md|mdx|rst|txt|markdown|adoc|asciidoc|mediawiki|wiki|org|rdoc|textile|pod|creole))?$/i;
+const readme =
+  /(^|\/)readme(?:\.(?:md|mdx|rst|txt|markdown|adoc|asciidoc|mediawiki|wiki|org|rdoc|textile|pod|creole))?$/i;
 const testFile = /(?:^|[./_-])(?:tests?|specs?|__tests__)(?:[./_-]|$)/i;
 const depth = (path) => path.split('/').length;
 const byScore = (fn) => (a, b) => fn(b) - fn(a) || a.length - b.length || a.localeCompare(b);
@@ -174,9 +177,8 @@ export function summarize(entry, blobs) {
 const object = (alias, expr, fields) => `${alias}:object(expression:${JSON.stringify(expr)}){${fields}}`;
 const fatal = (message) => Object.assign(new Error(message), { fatal: true });
 
-export async function fetchContents(rows, auth, { command = gh, signal } = {}) {
+function repositoryReader(auth, { command = gh, signal } = {}) {
   let quota;
-  const entries = rows.map((row) => ({ row, files: new Set(), dirs: new Set(), unread: new Set() }));
   async function query(items, fields) {
     if (!items.length) return;
     signal?.throwIfAborted();
@@ -229,6 +231,59 @@ export async function fetchContents(rows, auth, { command = gh, signal } = {}) {
       else e.result = repo;
     });
   }
+  return {
+    query,
+    get quota() {
+      return quota;
+    },
+  };
+}
+
+// Only the selected star needs a README. Keep this read independent of project ranking and trials.
+export async function readStarBrief(row, auth, options = {}) {
+  if (!auth) {
+    if (row.private) throw new Error('Private stars require a connected account.');
+    const { head, readme, checkedAt, created, latestRelease } = await inspectGithub(row, options.get);
+    return { head, readme, checkedAt, created, latestRelease };
+  }
+  const entry = { row };
+  const sampled = row.content?.paths.find((path) => readme.test(path));
+  const paths = sampled ? [sampled] : ['README.md', 'readme.md', 'README.rst', 'README', 'README.txt'];
+  const blobs = paths.map((path, i) =>
+    object('doc' + i, 'HEAD:' + path, '... on Blob { text isBinary isTruncated }'),
+  );
+  await repositoryReader(auth, options).query(
+    [entry],
+    () => `createdAt defaultBranchRef{target{oid}} latestRelease{tagName isPrerelease} ${blobs.join(' ')}`,
+  );
+  const repo = entry.result;
+  if (!repo) throw new Error('Starred repository unavailable.');
+  const head = repo.defaultBranchRef?.target?.oid;
+  const release = repo.latestRelease;
+  let facts = null;
+  if (/^[a-f0-9]{40,64}$/i.test(head)) {
+    for (const [i, path] of paths.entries()) {
+      const blob = repo['doc' + i];
+      if (!blob?.text || blob.isBinary || blob.isTruncated) continue;
+      const text = blob.text.replace(/^.*(?:api[ _-]?key|password|secret|token[:=]|private key).*$/gim, '');
+      facts = { path, ...readmeFacts(text) };
+      break;
+    }
+  }
+  return {
+    checkedAt: new Date().toISOString(),
+    head,
+    readme: facts,
+    created: repo.createdAt,
+    latestRelease: release && { tag: release.tagName, preview: release.isPrerelease },
+  };
+}
+
+export async function fetchContents(rows, auth, options) {
+  const reader = repositoryReader(auth, options);
+  const { query } = reader;
+  const { command = gh, signal } = options || {};
+  const entries = rows.map((row) => ({ row, files: new Set(), dirs: new Set(), unread: new Set() }));
   await query(entries, () => `defaultBranchRef{target{oid ... on Commit{tree{${tree}}}}}`);
   for (const e of entries) {
     const commit = e.result?.defaultBranchRef?.target;
@@ -354,7 +409,7 @@ export async function fetchContents(rows, auth, { command = gh, signal } = {}) {
   }
   return {
     entries: ready.filter((e) => !e.failed).map((e) => ({ row: e.row, content: summarize(e, e.result) })),
-    quota,
+    quota: reader.quota,
   };
 }
 

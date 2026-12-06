@@ -573,6 +573,21 @@ try {
   } finally {
     inbox.close();
   }
+  let briefRequests = 0;
+  await page.route('**/api/stars/2/brief', async (route) => {
+    briefRequests++;
+    await route.fulfill({
+      json: {
+        head: 'b'.repeat(40),
+        created: '2019-10-21T12:00:00Z',
+        readme: {
+          path: 'README.md',
+          purpose: 'Synchronize game state across devices.',
+          usage: 'Run a game server with Docker Compose.',
+        },
+      },
+    });
+  });
   await page.getByRole('link', { name: 'Star inbox', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search stars' });
   await search.waitFor();
@@ -592,6 +607,29 @@ try {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize({ width: 1350, height: 970 });
   await screenshot('inbox-desktop');
+  const beforeBrief = await (await page.request.get(origin + '/api/workspace')).json();
+  assert.equal(briefRequests, 0);
+  const questions = candidate.getByRole('button', { name: /Key questions/ });
+  const answers = candidate.locator('[data-star-brief]');
+  await questions.press('Enter');
+  await answers.getByText(/Synchronize game state/).waitFor();
+  assert.equal(await answers.locator('dt').count(), 9);
+  assert.equal(await answers.locator('[data-evidence=tested]').count(), 0);
+  await answers.getByRole('link', { name: 'Neon Coil' }).waitFor();
+  await answers.getByText(/No trial yet/).waitFor();
+  await screenshot('star-brief');
+  await questions.press('Space');
+  await questions.click();
+  assert.equal(briefRequests, 1);
+  await page.locator('#star-project').selectOption(game.id);
+  await answers.getByRole('link', { name: 'Neon Coil' }).waitFor();
+  assert.equal(briefRequests, 1);
+  await page.locator('#star-project').selectOption('');
+  assert.deepEqual(
+    (await (await page.request.get(origin + '/api/workspace')).json()).repositories,
+    beforeBrief.repositories,
+  );
+  await questions.click();
   const settings = page.getByRole('link', { name: 'Settings', exact: true });
   const gh = page.getByRole('region', { name: 'GitHub connection' });
   await settings.click();
@@ -630,11 +668,19 @@ try {
   await privateRow.getByRole('link', { name: 'Neon Coil' }).waitFor();
   await page.getByText(/1 with project suggestions/).waitFor();
   await screenshot('private-mobile-dark');
+  await privateRow.getByRole('button', { name: /Key questions/ }).click();
+  const privateBrief = privateRow.locator('[data-star-brief]');
+  await privateBrief.getByText(/Compare season standings/).waitFor();
+  assert.equal(await privateBrief.locator('dt').count(), 9);
+  await privateBrief.getByRole('link', { name: 'Neon Coil' }).waitFor();
+  assert.equal(await privateRow.locator('[data-act=save],[data-act=run]').count(), 0);
+  await screenshot('star-brief-private-mobile');
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.setViewportSize({ width: 1350, height: 970 });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.evaluate(() => (document.documentElement.style.fontSize = ''));
   await screenshot('private-desktop');
+  await privateRow.getByRole('button', { name: /Key questions/ }).click();
   await page.getByRole('link', { name: /1 content match/ }).waitFor({ timeout: 30000 });
   await page.getByRole('link', { name: /1 content match/ }).click();
   const analyzed = page.getByRole('article', { name: 'example/camera' });

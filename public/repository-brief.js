@@ -31,7 +31,7 @@ export function projectHints(projects) {
   };
 }
 
-function projectFit(repo, hint, { practice, official }) {
+function seasonFit({ practice, official }) {
   if (official?.officialOutcome === 'match')
     return answer(
       'tested',
@@ -44,6 +44,28 @@ function projectFit(repo, hint, { practice, official }) {
       answer('tested', 'Neon Coil · Practice leaderboard', '#probe/' + practice.id, 'Practice report') +
       open('Matching official standings after a bot-free ranked match remain unverified.')
     );
+  return '';
+}
+
+function projectFit(repo, hint, checks) {
+  const season = seasonFit(checks);
+  if (repo.inboxMatches) {
+    const matches = repo.inboxMatches.filter((m) => !(season && /^neon[ _-]?coil$/i.test(m.name)));
+    return (
+      season +
+        matches
+          .map((m) => {
+            const kind = m.source === 'Linked project' ? 'documented' : 'open';
+            const reason =
+              m.reason?.length > 180 ? m.reason.slice(0, 180).replace(/\s+\S*$/, '') + '…' : m.reason;
+            const why = m.run ? reason || 'Suggested in a report' : m.explanation;
+            const report = m.run ? ` <a href="#probe/${esc(m.run)}">Read report</a>` : '';
+            return `<p data-evidence="${kind}"><span>${labels[kind]}</span> <a href="#projekt/${esc(m.id)}">${esc(m.name)}</a> · ${esc(why)}${report}</p>`;
+          })
+          .join('') || open('No project match yet.')
+    );
+  }
+  if (season) return season;
   const linked = repo.links?.[0];
   if (linked)
     return answer(
@@ -121,6 +143,37 @@ function tests(repo, { runs, official, practice, software, scenario }) {
   return lines.join('');
 }
 
+export function inboxBrief(row, matches, synced) {
+  const sample = row.content;
+  const path = sample?.paths.find((p) => /(^|\/)readme(?:\.|$)/i.test(p));
+  const snapshot = row.brief || row.repo?.snapshot;
+  const fromSample = path && sample.intro && !snapshot?.readme;
+  let readme = fromSample ? { path, intro: sample.intro } : snapshot?.readme;
+  if (readme && !readme.intro && sample?.sha === snapshot?.head && sample?.intro)
+    readme = { ...readme, intro: sample.intro };
+  return repositoryBrief({
+    ...row.repo,
+    url: row.url,
+    history: row.repo?.history || [],
+    inboxMatches: matches,
+    sample,
+    loading: !!row.reading,
+    error: row.briefError,
+    snapshot: {
+      description: row.description || snapshot?.description,
+      archived: row.archived,
+      stars: row.stars,
+      pushed: row.pushed,
+      created: snapshot?.created || row.created,
+      license: row.license || snapshot?.license,
+      latestRelease: snapshot?.latestRelease,
+      checkedAt: synced,
+      head: fromSample ? sample.sha : snapshot?.head,
+      readme,
+    },
+  });
+}
+
 export function repositoryBrief(repo, hint) {
   const checks = completedChecks(repo);
   const previous = !repo.insight?.example && repo.insight?.maturity;
@@ -153,18 +206,39 @@ export function repositoryBrief(repo, hint) {
     excerpt(readme?.cost, (license ? '' : 'License unknown. ') + 'Pricing and operating costs unverified.');
   const status = [
     repo.error && 'GitHub refresh failed',
-    s.checkedAt && (repo.snapshot ? 'GitHub data from ' : 'Report data from ') + when(s.checkedAt),
+    s.checkedAt &&
+      (repo.inboxMatches ? 'Stars synced ' : repo.snapshot ? 'GitHub data from ' : 'Report data from ') +
+        when(s.checkedAt),
+    repo.loading && 'Reading README…',
     !repo.snapshot && !repo.error && 'Checking GitHub…',
     repo.snapshot && s.readme === null && 'README unavailable',
   ]
     .filter(Boolean)
     .join(' · ');
-  return `<div class="brief-heading"><h3>Key questions</h3><small>${esc(status)}</small></div>
+  const possibleUse =
+    repo.sample?.hints?.length && repo.sample.sha
+      ? answer(
+          'open',
+          'Possible use · ' + repo.sample.hints.join(', '),
+          repo.url + '/tree/' + repo.sample.sha,
+          'Sampled revision ↗',
+        )
+      : '';
+  const description = s.description
+    ? github(s.description)
+    : readme?.intro
+      ? excerpt(readme.intro, 'No description available.')
+      : possibleUse || open('No description available.');
+  const audience = s.description?.match(
+    /\b(?:built|designed|intended|made) for (?:[\w-]+ ){0,4}(?:developers|engineers|agents|teams|designers|artists|creators|students|researchers|companies|studios|professionals|users)\b/i,
+  )?.[0];
+  const purpose = readme?.purpose || (s.description && readme?.intro !== s.description ? readme?.intro : '');
+  return `<div class="brief-heading"><h3>Key questions</h3><small role="status">${esc(status)}</small></div>
     <dl class="brief-questions">
-      ${question('What is it?', s.description ? github(s.description) : excerpt(readme?.intro, 'No description available.'))}
+      ${question('What is it?', description)}
       ${question('Who’s behind it?', answer('documented', 'Repository owner · ' + owner, 'https://github.com/' + owner, 'GitHub ↗'))}
-      ${question('What problem does it solve?', excerpt(readme?.purpose, 'No clear use case found in the README.'))}
-      ${question('Who is it for?', excerpt(readme?.audience, 'Intended users still need to be confirmed.'))}
+      ${question('What problem does it solve?', !purpose && possibleUse && description !== possibleUse ? possibleUse : excerpt(purpose, 'No clear use case found in the README.'))}
+      ${question('Who is it for?', !readme?.audience && audience ? github(audience.trim()) : excerpt(readme?.audience, 'Intended users still need to be confirmed.'))}
       ${question('How does it work?', excerpt(readme?.usage, 'Setup and usage still need to be checked.'))}
       ${question('What does it cost?', cost)}
       ${question('How mature is it?', stats.length ? github(stats.join(' · ')) : open('Project history and activity unavailable.'))}

@@ -1,6 +1,7 @@
 import { githubError, githubSession } from './github-session.js';
 import { atomic } from './library.js';
 import { repoUrl } from './repository-url.js';
+import { readStarBrief } from './star-content.js';
 
 const accountPattern = /^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i;
 const day = 86_400_000;
@@ -29,6 +30,7 @@ function normalize(batch, signedIn) {
       language: repo.language,
       stars: repo.stargazers_count,
       archived: !!repo.archived,
+      created: repo.created_at,
       pushed: repo.pushed_at,
       license: repo.license?.spdx_id,
     });
@@ -110,6 +112,20 @@ export function createStars(db) {
         dismissed: !!row.dismissed,
         ...(row.content && { content: JSON.parse(row.content) }),
       }));
+  }
+  async function brief(login, id, read = readStarBrief) {
+    const select = q(`SELECT data,content FROM github_stars JOIN star_sync USING(login)
+      LEFT JOIN star_content USING(login,github_id)
+      WHERE active=1 AND login=? AND github_id=? AND present=1`);
+    const stored = select.get(login, id);
+    if (!stored) throw new Error('Star not found. Reload the inbox.');
+    const auth = connection();
+    const row = JSON.parse(stored.data);
+    if (stored.content) row.content = JSON.parse(stored.content);
+    const result = await read(row, auth);
+    if (connection()?.github_id !== auth?.github_id || select.get(login, id)?.data !== stored.data)
+      throw new Error('Star or account changed. Reload the inbox.');
+    return result;
   }
   function saveContent(auth, entries, quota) {
     const current = connection();
@@ -240,5 +256,5 @@ export function createStars(db) {
       throw new Error('Star not found.');
     return { dismissed: value };
   }
-  return { sync, list, status, dismiss, disconnect, connection, saveContent };
+  return { sync, list, status, dismiss, disconnect, connection, saveContent, brief };
 }

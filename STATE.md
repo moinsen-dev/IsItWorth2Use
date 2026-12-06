@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+6. Dezember 2026 · Im [Ideenpool](http://127.0.0.1:4382/#stars) öffnen der Repositoryname und „Key questions“ den Steckbrief direkt am Stern. Der GitHub-Link führt weiterhin zum Original.
+
+1. **Quellen und Zuordnungen geprüft.** Die neun Fragen verwenden die importierten Angaben, vorhandene Inhaltsanalysen und Berichte. Die App lädt bei Bedarf nur die README des geöffneten Sterns und verlinkt den Commit. Nicht erkannte Angaben bleiben offen. Private Sterne behalten ihre bisherigen Einschränkungen.
+2. **Werkbank und Ideenpool verbunden.** Die Vorschläge entsprechen dem lokalen Projektabgleich. Der gewählte Projektfilter hat Vorrang. Ein offener Steckbrief behält beim Abschluss des Abgleichs die endgültigen Treffer. [Forma](http://127.0.0.1:4382/#stars/brief/1481116531) zeigt GameFactory-3A und mcp_ai_server als mögliche Einsätze. [Nakama](http://127.0.0.1:4382/#stars/brief/78869430) zeigt zusätzlich die vorhandene Übungsprobe und die offene Frage zur offiziellen Rangliste.
+3. **Geprüft.** 70 Tests und der Browserdurchlauf mit Projektfilter, Tastatur und großer Schrift im mobilen Dunkelmodus bestanden. Live wurden Forma, Nakama, Deskflow und beide privaten Sterne geöffnet. Das Labor enthält weiterhin 1.868 Sterne, vier Werkzeuge und 15 Berichte. Beim Öffnen lief keine neue Probe.
+
+## Vorheriger Stand zur Umbenennung
+
 6. Dezember 2026 · Udi hat den Namen des Prüflabors zu **IsItWorth2Use** korrigiert. Die [Werkbank](http://127.0.0.1:4382/#repos) behält ihre Adresse.
 
 1. **Name geändert.** Oberfläche, Seitentitel, npm-Paket, MCP, GitHub-Anfragen und Startmeldung verwenden den neuen Namen. Das [private Repository](https://github.com/moinsen-dev/IsItWorth2Use) hat nach der Umbenennung dieselbe GitHub-ID.

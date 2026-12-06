@@ -14,8 +14,15 @@ if (args[4] === 'auth' && args[5] === 'login') {
 } else if (args.includes('--input')) {
   const { query } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
   const repo = { databaseId: 3, isPrivate: false };
-  if (!query.includes('name:"camera"')) process.exit(2);
-  if (query.includes('defaultBranchRef')) {
+  if (query.includes('doc0:object')) {
+    if (!query.includes('name:"season-service"')) process.exit(2);
+    repo.databaseId = 4;
+    repo.isPrivate = true;
+    repo.createdAt = '2020-05-12T12:00:00Z';
+    repo.defaultBranchRef = { target: { oid: 'c'.repeat(40) } };
+    repo.doc0 = { text: '## Purpose\nCompare season standings across private game servers.' };
+  } else if (!query.includes('name:"camera"')) process.exit(2);
+  else if (query.includes('defaultBranchRef')) {
     repo.defaultBranchRef = {
       target: {
         oid: 'a'.repeat(40),

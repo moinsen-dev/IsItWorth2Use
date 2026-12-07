@@ -84,6 +84,11 @@ test('Skills and fallback serve the same three trusted instructions without the 
   const discovery = (await rpc('server/discover')).result;
   assert.deepEqual(discovery.capabilities.extensions[tasks], {});
   assert.equal(discovery.capabilities.extensions[skills].directoryRead, true);
+  const plain = (await rpc('server/discover', {}, {})).result;
+  assert.match(plain.instructions, /get_workflow/);
+  assert.match(plain.instructions, /get_evaluation/);
+  const tools = (await rpc('tools/list', {}, {})).result.tools;
+  const workflow = tools.find((item) => item.name === 'get_workflow');
   const list = (await rpc('skills/list')).result.skills;
   assert.deepEqual(
     list.map((s) => s.frontmatter.name),
@@ -94,6 +99,8 @@ test('Skills and fallback serve the same three trusted instructions without the 
     list.map((s) => s.frontmatter),
   );
   for (const { uri, frontmatter } of list) {
+    assert.ok(plain.instructions.includes(frontmatter.name));
+    assert.ok(workflow.description.includes(frontmatter.description));
     assert.equal((await rpc('skills/get', { uri })).result.skill.uri, uri);
     const text = (await rpc('resources/read', { uri })).result.contents[0].text;
     assert.equal(parse(await tool('get_workflow', { name: frontmatter.name }, {})).text, text);
@@ -224,6 +231,7 @@ test('A 2025 SDK client reads the skill and follows a trial with ordinary tools'
     }),
   );
   assert.equal(client.getNegotiatedProtocolVersion(), '2025-11-25');
+  assert.match(client.getInstructions(), /get_workflow/);
   const call = async (name, args) => parse(await client.callTool({ name, arguments: args }));
   const workflow = await call('get_workflow', { name: 'find-project-tools' });
   assert.match(workflow.text, /search_stars/);

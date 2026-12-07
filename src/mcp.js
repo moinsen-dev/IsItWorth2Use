@@ -21,6 +21,9 @@ for (const { frontmatter } of catalog.entries) {
   const text = await readFile(new URL(frontmatter.name + '/SKILL.md', root), 'utf8');
   workflows.set(frontmatter.name, { ...frontmatter, text });
 }
+const workflowGuide = catalog.entries
+  .map(({ frontmatter }) => frontmatter.name + ' — ' + frontmatter.description)
+  .join('\n');
 
 async function lab(path, method = 'GET', payload) {
   try {
@@ -47,11 +50,16 @@ async function request(...args) {
   return toolResult(data, !ok);
 }
 serveStdio(() => {
-  const server = new McpServer({
-    name: 'isitworth2use',
-    title: 'IsItWorth2Use · Repository lab',
-    version: '0.1.0',
-  });
+  const server = new McpServer(
+    { name: 'isitworth2use', title: 'IsItWorth2Use · Repository lab', version: '0.1.0' },
+    {
+      instructions: [
+        'Use the relevant lab skill. If your client does not load skills, call get_workflow with its name.',
+        workflowGuide,
+        'Start trials only on request and one at a time. When start_evaluation returns a run ID, use get_evaluation to follow it. Keep cancellation keys private.',
+      ].join('\n'),
+    },
+  );
   function tool(name, description, inputSchema, readOnlyHint, handler) {
     server.registerTool(
       name,
@@ -63,7 +71,7 @@ serveStdio(() => {
   const start = registerTasks(server, lab, base);
   tool(
     'get_workflow',
-    'List the lab workflows or read a complete skill by name. Use when native Skills are unavailable.',
+    'List workflows or pass a name to read that skill. Use when native Skills are unavailable.\n' + workflowGuide,
     z.object({ name: z.enum([...workflows.keys()]).optional() }),
     true,
     ({ name }) => toolResult(name ? workflows.get(name) : catalog.entries.map((s) => s.frontmatter)),

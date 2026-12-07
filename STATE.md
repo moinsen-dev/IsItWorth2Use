@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+7. Dezember 2026 · **Variante A mit den installierten MCP-Clients geprüft.** Das [Labor](http://127.0.0.1:4382/#profil) läuft wieder. Bei der Verbindung und in der Beschreibung von `get_workflow` stehen jetzt die Namen und Aufgaben aller drei Skills aus dem gemeinsamen Katalog.
+
+1. **Codex 0.174.0 und Claude Code 2.1.334.** Mit lokalen, vorgegebenen Modellantworten und getrennten Testlaboren haben beide CLIs den Skill abgerufen, eine Probe gestartet und den absichtlich ausgelösten Checkout-Fehler aus dem Bericht gelesen. Codex übernahm die Serverhinweise in die Modellanfrage. Claude Code im getesteten Modus `-p --bare` erhielt den Leitfaden über die Werkzeugbeschreibung. Der unbeaufsichtigte Codex-Aufruf benötigte eine auf den Testprozess und `start_evaluation` begrenzte Freigabe.
+2. **Antigravity 1.5.25.** Über ACP verbunden und alle 15 Werkzeuge abgerufen. Ausführung einer Probe in Antigravity und autonome Modellauswahl der Skills bleiben offen. Die drei Clients nutzten in diesen Aufrufen das normale Werkzeugprotokoll. Die nativen Erweiterungen sind im separaten Protokolltest abgedeckt.
+3. **Prüfung.** 106 Tests bestanden einschließlich der Hinweise mit und ohne Erweiterungen. Über MCP im persönlichen Labor die 18 Proben sowie Nakama als ersten Treffer für Neon Coil und die getrennten Berichte für Übungsrangliste und City League bestätigt.
+
+## Vorheriger Stand zur MCP-Integration
+
 7. Dezember 2026 · **MCP mit Skills und Tasks umgesetzt.** Das laufende [Labor](http://127.0.0.1:4382/#profil) bietet unter „Connect an AI client“ kopierbare Konfigurationen für Codex, Claude Code und Antigravity. Die [Anleitung](README.md#mcp-integration) erklärt die drei Workflows, 15 Werkzeuge und den Zugriff ohne Erweiterungen.
 
 1. **Umgesetzt.** Die Skills durchsuchen öffentliche sichtbare Sterne mit Projektbezug, starten auf Wunsch Proben und erklären vorhandene Belege. Mehrere gewählte Proben laufen clientgesteuert nacheinander. Der Laborprozess trägt die laufende Probe unabhängig von der stdio-Verbindung. Für das Abbrechen ist der separate, in SQLite gespeicherte Schlüssel nötig. Laufende Container können ihre Phase abschließen. Ein Laborneustart markiert unterbrochene Proben. Archiv, Beobachten und Ablehnen bleiben wirksam.

@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+7. Dezember 2026 · **[Bedienung der gesamten Web-App geprüft](docs/bedienung-2026-12-07.md).** Die kompakte Werkbank ist die Empfehlung. Die alternative Projektansicht und die Werkbank sind interaktive Entwürfe im Chat. Die Entscheidung zur Umsetzung steht aus. Kein Anwendungscode geändert.
+
+1. **Einstieg und Wiederaufnahme geprüft.** In einer leeren Instanz führte der Weg vom gespeicherten Repo ohne Prüfprofil erst nach drei Klicks zum eigentlichen Startknopf. Das Einfügen eines neuen Links und das Speichern aus dem Ideenpool funktionieren jeweils direkt.
+2. **Sieben Prüfwege dokumentiert.** Im eingebauten Browser mit einer isolierten Kopie auf Desktop und bei 390 px Breite geprüft. Wichtigster Befund ist die Vermischung von älterer Bewertungsgrundlage und jüngstem Ergebnis. „Save only“ führt bei archivierten Repos ebenfalls zur alten Entscheidung. Die Testkopie ließ sich archivieren und wiederherstellen, die Dateivorschau enthielt ausschließlich Testdateien.
+3. **Übergabe geprüft.** Der lokale Bildbericht im Chat enthält 41 geprüfte Ansichten. Die Aufnahmen mit Kontodaten sind außerhalb des Git-Repos abgelegt. Bei Freigabe zuerst den Bezug zwischen Score, Projekt und Probe klären, dann den direkten Start in der Zeile und die Rückkehr zur geöffneten Stelle umsetzen. Englische Bedienung beibehalten.
+
+## Vorheriger Stand zum gewerteten Duell
+
 6. Dezember 2026 · **[Gewertetes Neon-Coil-Duell bestanden](http://127.0.0.1:4382/#probe/0533c892-24b6-47d9-96ef-7c3ececd702b).** Beide Clients lasen nach der Partie dieselbe offizielle Saisonrangliste. Die 90/100 in der [Werkbank](http://127.0.0.1:4382/#repos/e0c7884a-97fb-45dc-9f1a-49ec12a9d9f0/score) gelten weiterhin für Nakamas Übungsrangliste.
 
 1. **In Neon Coil umgesetzt.** Lokaler Commit `fbedd18` mit eigenem Raum für zwei Personen, einmaligen signierten Tickets und automatischer Ergebnisübermittlung an die City League. Die Liga speichert Ergebnis, Quittung und Glicko-2-Wertung in SQLite. Der normale Übungsraum behält zwei Bots. Keine Veröffentlichung.

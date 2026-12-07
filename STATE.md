@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+7. Dezember 2026 · **Codex ist mit dem persönlichen Labor verbunden.** Der [Vergleich der drei Multiplayer-Backends für Neon Coil](docs/neon-coil-backends-2026-12-07.md) verlinkt die fünf neuen Prüfberichte und nennt den Speicherort der zusätzlichen Messwerte.
+
+1. **Einrichtung geprüft.** Der lokale stdio-Server `isitworth2use` ist in Codex aktiviert und verwendet das Labor auf Port 4382. Ein angemeldeter Codex-Aufruf mit echter Modellantwort hat über MCP die Sterne durchsucht und eine Nakama-Probe gestartet. Die Startfreigabe galt nur für diesen Aufruf.
+2. **Drei Partien geprüft.** Nakama erreicht 90/100 für die Übungsrangliste. Bei SpacetimeDB und Supabase blieben die regulären Proben wegen fehlendem `pnpm` bzw. der Größenbegrenzung ohne Score. Separate Tests mit eigenen Adaptern bestanden mit je zwei Clients. Die Zusatzbelege liegen außerhalb der Werkbank.
+3. **Kontrollprobe bestanden.** Die lokale City League wertete ein eigenes Duell ohne Bots genau einmal. Beide Clients sahen denselben Stand. Für die bestehende Rangliste empfiehlt sich der Weiterbetrieb ohne Backendwechsel. Spiel und Anwendungscode blieben unverändert.
+
+## Vorheriger Stand zur MCP-Clientprüfung
+
 7. Dezember 2026 · **Variante A mit den installierten MCP-Clients geprüft.** Das [Labor](http://127.0.0.1:4382/#profil) läuft wieder. Bei der Verbindung und in der Beschreibung von `get_workflow` stehen jetzt die Namen und Aufgaben aller drei Skills aus dem gemeinsamen Katalog.
 
 1. **Codex 0.174.0 und Claude Code 2.1.334.** Mit lokalen, vorgegebenen Modellantworten und getrennten Testlaboren haben beide CLIs den Skill abgerufen, eine Probe gestartet und den absichtlich ausgelösten Checkout-Fehler aus dem Bericht gelesen. Codex übernahm die Serverhinweise in die Modellanfrage. Claude Code im getesteten Modus `-p --bare` erhielt den Leitfaden über die Werkzeugbeschreibung. Der unbeaufsichtigte Codex-Aufruf benötigte eine auf den Testprozess und `start_evaluation` begrenzte Freigabe.

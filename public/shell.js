@@ -2,7 +2,7 @@ import { repoUrl } from './repository-url.js';
 import { api, esc, when } from './common.js';
 import { paused, decisionLabel, watches } from './need-options.js';
 import { localStatus, tr } from './language.js';
-import { finding } from './workbench.js';
+import { finding } from './followup.js';
 
 const paths = {
   stars: '<path d="m12 2 3 6.3 7 1-5 4.9 1.1 7-6.1-3.3-6.1 3.3 1.1-7-5-4.9 7-1Z"/>',
@@ -35,11 +35,12 @@ const sections = [
   ],
 ];
 const names = new Map(sections.flatMap(([, items]) => items.map(([route, name]) => [route, name])));
-const active = (run) => ['checkout', 'test', 'auswertung'].includes(run.status);
+export const active = (run) => ['checkout', 'test', 'auswertung'].includes(run.status);
 const nav = document.getElementById('app-navigation'),
   menu = document.querySelector('.mobile-menu');
 const intake = document.getElementById('intake'),
   form = document.getElementById('quick-repo');
+const projectPicker = document.getElementById('quick-project');
 const firstProfile = document.getElementById('first-profile'),
   input = document.getElementById('quick-url');
 const error = document.getElementById('entry-error'),
@@ -98,12 +99,18 @@ export function updateShell(route, section, workspace, settings, system, id) {
     previousRoute = locationKey;
   }
   intake.classList.toggle('compact', !home);
+  intake.classList.toggle('populated', home && space.repositories.some((r) => !r.archived));
+  projectPicker.hidden = !!project || !!profile || !space.projects.length;
+  if (!projectPicker.hidden) {
+    const previous = form.elements.projectId.value;
+    form.elements.projectId.innerHTML = '<option value="">Linked projects or automatic selection</option>' +
+      space.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === previous ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  }
   newTrial.hidden = home;
   for (const button of form.querySelectorAll('button')) button.disabled = busy;
-  showPreviousDecision();
   menu.textContent = ['archiv', 'speicher', 'profil'].includes(section)
-    ? 'More · ' + names.get(section)
-    : 'More';
+    ? 'Menu · ' + names.get(section)
+    : 'Menu';
   const title = names.get(section) || 'Workbench';
   const page =
     {
@@ -137,12 +144,12 @@ export function updateShell(route, section, workspace, settings, system, id) {
     live.href = '#probe/' + running.id;
     live.textContent = 'View active trial →';
   }
-  if (!profile && firstProfile.hidden) {
+  if (!profile && !form.elements.provider) {
     const providers = Object.entries(system.providers);
     const chosen = providers.find(([, p]) => p.installed)?.[0] || 'codex';
     firstProfile.innerHTML = `<label>Trial focus<input name="interests" maxlength="2000" value="Practical use, setup effort and project fit"></label><label>Assessment provider<select name="provider">${providers.map(([id, p]) => `<option value="${esc(id)}" ${id === chosen ? 'selected' : ''}>${esc(p.label)}${p.installed ? '' : ' · CLI unavailable'}</option>`).join('')}</select></label>`;
   }
-  firstProfile.hidden = !!profile;
+  showPreviousDecision();
   context.textContent =
     (project ? 'For ' + project.name + ' · ' : '') +
     (profile
@@ -153,6 +160,22 @@ export function updateShell(route, section, workspace, settings, system, id) {
           : ' · Saves the repository and its report.')
       : 'Your first trial saves these preferences. Save only adds the repository to your library.');
 }
+export function prepareTrial(repo) {
+  if (busy) return;
+  if (input.value !== repo.url) {
+    form.elements.needText.value = '';
+    form.elements.projectId.value = '';
+  }
+  input.value = repo.url;
+  error.hidden = true;
+  intake.hidden = false;
+  newTrial.setAttribute('aria-expanded', 'true');
+  showPreviousDecision();
+  document.getElementById('quick-need').open = !profile && !paused(repo);
+  intake.scrollIntoView({ block: 'start' });
+  (!firstProfile.hidden ? form.elements.provider : document.getElementById('quick-run')).focus({ preventScroll: true });
+}
+
 function showPreviousDecision() {
   const match = document.getElementById('entry-match');
   let known;
@@ -163,14 +186,17 @@ function showPreviousDecision() {
     /* A partial URL is normal while typing. */
   }
   const review = paused(known);
-  const run=document.getElementById('quick-run');
-  run.textContent=review ? 'Review decision →' : 'Run trial →';
-  document.getElementById('quick-need').hidden=review;
+  const running = known?.history.find(active);
+  document.getElementById('quick-run').textContent = review ? 'Review decision →'
+    : running ? 'View trial →' : 'Run trial →';
+  document.getElementById('quick-need').hidden = review;
+  form.querySelector('.save-only').hidden = review;
+  firstProfile.hidden = !!profile || review;
+  projectPicker.hidden = review || !!project || !!profile || !space?.projects.length;
   match.hidden = !review;
   match.innerHTML = review
     ? `<strong>${esc(decisionLabel(known))}</strong> · ${esc(known.archived?.reason || known.need.note || watches[known.need.condition])}
-      · ${esc(when(known.archived?.created || known.need.since))} · No automatic retest.
-      <a href="#repo/${esc(known.id)}">View decision →</a>` : '';
+      · ${esc(when(known.archived?.created || known.need.since))} · No automatic retest.` : '';
 }
 export function bindIntake(say) {
   form.onsubmit = async (event) => {
@@ -183,10 +209,13 @@ export function bindIntake(say) {
       const known = space.repositories.find((r) => r.url.toLowerCase() === url.toLowerCase());
       if (paused(known)) {
         location.hash='repo/'+known.id;
-        intake.hidden=true;
-        newTrial.setAttribute('aria-expanded','false');
+        if (!newTrial.hidden) {
+          intake.hidden = true;
+          newTrial.setAttribute('aria-expanded', 'false');
+        }
         input.value='';
-        form.elements.needText.value='';
+        form.elements.needText.value = '';
+        form.elements.projectId.value = '';
         showPreviousDecision();
         return;
       }
@@ -218,12 +247,13 @@ export function bindIntake(say) {
           url,
           initialProfile,
           needText: form.elements.needText.value.trim(),
-          projectIds: project ? [project.id] : [],
+          projectIds: project ? [project.id] : !profile && form.elements.projectId.value ? [form.elements.projectId.value] : [],
         });
         location.hash = 'probe/' + run.id;
       }
       input.value = '';
-      form.elements.needText.value='';
+      form.elements.needText.value = '';
+      form.elements.projectId.value = '';
       document.getElementById('quick-need').open=false;
       showPreviousDecision();
     } catch (e) {

@@ -48,11 +48,39 @@ export function scoreInfo(assessment, run) {
     : `<p class="score-weights"><b>Weights</b> · ${criteria.map(({ label, weight }) => label + ' ' + weight + ' %').join(' · ')}</p>`;
   return {
     label,
+    complete,
     body: (assessment ? `<small>${esc(rulesLabel(assessment.scoring))}</small>` : '') + `<p>${esc(reason)}</p>`+(assessment?.technicalRating ?
       `<p>Reliability · ${esc(assessment.technicalRating.reliability)}/5 · Ease of setup · ${esc(assessment.technicalRating.setup)}/5</p><p>${esc(assessment.technicalRating.evidence)}</p>` :
       `${parts}<small>Each criterion is rated from 0 to 5. The weighted total is worth up to 100 points.</small>`),
   };
 }
+// A later follow-up can verify a different question without replacing the scored trial.
+export function assessmentFor(repo) {
+  const source = repo.history.find((run) => run.id === repo.insight?.runId);
+  const personal = currentAssessment(repo);
+  const score = scoreInfo(repo.insight, source || repo.history[0]);
+  const scope = source?.seasonOutcome || source?.followupKind === 'neon-season'
+    ? 'Neon Coil · Practice'
+    : source?.example ? 'Example profile'
+      : personal ? repo.need.project || 'Personal score' : 'Trial evidence';
+  const heading = !personal && score.complete && !source?.example
+    ? (scope === 'Trial evidence' ? 'Past trial' : 'Past trial · ' + scope)
+    : scope;
+  const league = repo.leagueFinding;
+  const leagueLink = league
+    ? `<a href="#probe/${esc(league.runId)}">City League · ${league.outcome === 'match' ? 'Verified' : 'Unverified'}</a>`
+    : '';
+  return { source, personal, score, scope, heading, leagueLink };
+}
+
+export function assessmentLinks(repo) {
+  const { score, heading, leagueLink } = assessmentFor(repo);
+  const rating = score.complete && !repo.archived
+    ? `<a href="#repos/${repo.id}/score">${esc(heading)} · ${esc(score.label)} →</a>`
+    : '';
+  return [rating, leagueLink].filter(Boolean).join('<br>');
+}
+
 export function ratingDetails(assessment, run) {
   const score = scoreInfo(assessment, run);
   return `<details class="score-details"><summary>${score.label}</summary>${score.body}</details>`;
@@ -74,11 +102,14 @@ export function decisionPanel(repo) {
     events.find((v) => ['keep', 'archive', 'restore'].includes(v.kind))?.kind,
   );
   const run = e && repo.history.find((r) => r.id === e.runId);
+  const { source, scope, leagueLink } = assessmentFor(repo);
   return `<section class="card decision section"><h2>${e ? 'Previously discarded' : 'Decision'}</h2>
  ${e ? `<small>Archived on ${esc(when(e.created))}</small><p class="archive-reason"><b>Reason · </b>${esc(e.reason)}</p><p>${run ? `<a href="#probe/${run.id}">Trial report · ${esc(tested(run) || localStatus(run.status))}</a>` : 'Archived before a trial was run.'}</p><small>${esc(receipt(e))}</small>` : ''}
  ${repo.archived?.result?.rule ? `<p>Reconsider · ${esc(watches[repo.need.condition])}</p>${signalText(repo)}` : ''}
  ${repo.insight?.rating && !currentAssessment(repo) ? '<small>Original trial score · Historical evidence only</small>' : ''}
- ${ratingDetails(repo.insight, repo.history.find((r) => r.id === repo.insight?.runId) || repo.history[0])}
+ ${source ? `<small><a href="#probe/${source.id}">${esc(scope)} · Assessment report</a></small>` : ''}
+ ${ratingDetails(repo.insight, source || repo.history[0])}
+ ${leagueLink}
  ${reviewHistory(repo)}
  <div class="decision-actions">${e ? `<button id="restore" class="subtle">Restore to collection</button>` : kept ? `<strong>Decision: keep</strong>` : `<button id="keep">Keep in collection</button>`}
  ${active ? 'A trial is running. File preview will be available when it finishes.' : `<a href="#${e ? 'aufraeumen' : 'verwerfen'}/${repo.id}">${e ? 'Review remaining trial files' : 'Preview files before discarding …'}</a>`}</div><p id="decision-error" role="alert" class="error"></p>

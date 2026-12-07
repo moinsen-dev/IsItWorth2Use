@@ -1,9 +1,10 @@
 import { api, esc, when } from './common.js';
 import { locale, localStatus, tr } from './language.js';
-import { scoreInfo } from './lifecycle.js';
-import { leagueVerdict, practiceVerdict } from './followup.js';
+import { assessmentFor } from './lifecycle.js';
+import { finding } from './followup.js';
+import { active, prepareTrial } from './shell.js';
 import { projectHints, repositoryBrief } from './repository-brief.js';
-import { currentAssessment, decisionLabel, paused } from './need-options.js';
+import { decisionLabel, paused } from './need-options.js';
 import { bindNeeds, needActions, needNote, signalText } from './needs.js';
 import { leagueContext, reviewBadge, reviewHistory } from './reevaluation.js';
 
@@ -22,52 +23,52 @@ function tagsFor(repo) {
 function tagButtons(tags) {
   const buttons = [...tags].map(
     ([value, name]) =>
-      `<button type="button" class="bench-tag" data-tag="${esc(value)}" aria-pressed="false" aria-label="${esc('Filter by tag' + ' · ' + name)}">${esc(name)}</button>`,
+      `<button type="button" class="bench-tag" title="${esc(name)}" data-tag="${esc(value)}" aria-pressed="false" aria-label="${esc('Filter by tag' + ' · ' + name)}">${esc(name)}</button>`,
   );
-  if (buttons.length <= 3) return buttons.join('');
+  if (buttons.length <= 2) return buttons.join('');
   return (
-    buttons.slice(0, 3).join('') +
-    `<details class="other-tags"><summary aria-label="More tags · ${buttons.length - 3}">+${buttons.length - 3} Tags</summary><div>${buttons.slice(3).join('')}</div></details>`
+    buttons.slice(0, 2).join('') +
+    `<details class="other-tags"><summary aria-label="More tags · ${buttons.length - 2}">+${buttons.length - 2}</summary><div>${buttons.slice(2).join('')}</div></details>`
   );
-}
-export function finding(run) {
-  if (!run) return 'No trial yet';
-  if (run.officialOutcome) return leagueVerdict(run.officialOutcome);
-  if (run.seasonOutcome) return practiceVerdict(run.seasonOutcome);
-  if (run.followupFinding) return run.followupFinding;
-  if (run.verdict) return localStatus(run.verdict);
-  if (run.test) return 'Software test' + ' · ' + localStatus(run.test);
-  return 'Trial' + ' · ' + localStatus(run.status);
 }
 function reportLink(run, text) {
   return `<a href="#probe/${esc(run.id)}">${text}</a>`;
 }
-function row(repo, tags, changeSummary) {
+function row(repo, tags, changeSummary, hasProfile) {
   const { id, insight, history, snapshot } = repo;
   const [owner, name] = repo.url.replace('https://github.com/', '').split('/');
   const latest = history[0];
-  const source = history.find((run) => run.id === insight?.runId);
-  const score = scoreInfo(insight, source || latest);
-  const personal = currentAssessment(repo);
-  const reviewed = repo.reviews.some((review) => review.runId === source?.id);
-  const verdict = personal && latest?.id === source?.id
-    ? reviewed ? localStatus(insight.verdict) : finding(latest)
-    : personal && latest?.officialOutcome ? finding(latest) : decisionLabel(repo);
-  const context = latest?.officialOutcome
-    ? 'Neon Coil · City League'
-    : latest?.seasonOutcome
-      ? 'Neon Coil'
-      : latest?.followupProject;
-  const count = history.length + ' ' + (history.length === 1 ? 'report' : 'reports');
-  const scoreHeading = source?.example
-    ? 'Example assessment'
-    : source?.seasonOutcome
-      ? 'Neon Coil · Practice'
-      : personal
-        ? 'Personal score'
-        : 'Trial evidence';
-  const scoreLabel =
-    paused(repo) && insight?.rating ? 'Past score · ' + score.label.replace('Score ', '') : score.label;
+  const { source, score, scope, personal, heading: scoreHeading, leagueLink } = assessmentFor(repo);
+  const running = history.find(active);
+  const waiting = paused(repo);
+  const first = !history.some((run) => !run.example);
+  const rated = score.complete;
+  const blocked = !first && !rated && !insight?.technicalRating;
+  const finished = [source?.test ?? latest?.test, source?.scenario ?? latest?.scenario]
+    .some((state) => ['bestanden', 'fehlgeschlagen'].includes(state));
+  const scoreLabel = waiting && rated ? 'Past score · ' + score.label.replace('Score ', '') : score.label;
+  const trial = `<button type="button" data-trial>${hasProfile ? (first ? 'Run trial' : 'Run again') : 'Set up trial'}</button>`;
+  const scoreAction = (text, label = 'Explain score') =>
+    `<button type="button" data-open="score" aria-expanded="false" aria-controls="score-${id}" aria-label="${esc(label + ' for ' + name + ' · ' + scoreLabel)}">${esc(text)} <span class="bench-chevron" aria-hidden="true">⌄</span></button>`;
+  const action = running ? reportLink(running, 'View trial →')
+    : waiting ? scoreAction('Review reason', 'Review reason')
+    : first ? trial
+    : scoreAction(rated ? score.label.replace(/^Score /, '') : blocked ? 'Review blocker' : score.label);
+  const title = waiting ? decisionLabel(repo)
+    : running ? localStatus(running.status)
+    : first ? (latest ? 'Example only' : 'No trial yet')
+    : blocked ? (finished ? 'Incomplete assessment' : 'No completed trial')
+    : personal && rated ? scope
+    : decisionLabel(repo);
+  const findingText = personal && source?.id === latest?.id && repo.reviews.some(r => r.runId === source?.id)
+    ? localStatus(insight.verdict) : finding(latest);
+  const subtitle = waiting || (!personal && repo.need.mode === 'confirmed') ? needNote(repo)
+    : first ? esc(repo.links[0]?.name || (latest ? 'No personal trial yet' : 'Ready for a first trial'))
+    : blocked ? 'Needs evidence to score'
+    : leagueLink || (repo.testedNeed && repo.need.mode === 'unknown' ? needNote(repo)
+      : !personal && latest?.verdict ? 'Previous verdict · ' + esc(findingText) : esc(findingText));
+  const reportTitle = latest?.example ? 'Example report' : blocked ? 'Trial attempt' : 'Latest report';
+  const purpose = [tr(insight?.category), snapshot?.language].filter(Boolean).join(' · ') || snapshot?.description || owner;
   const bibliography = source
     ? reportLink(source, 'Open assessment report') +
       ' <small class="bench-date">' +
@@ -78,13 +79,27 @@ function row(repo, tags, changeSummary) {
     repo.baseline && new Date(repo.baseline.created).toLocaleDateString(locale, { dateStyle: 'medium' });
   const summary = insight?.summary?.replace(/^[^·\n]{1,90} · (?:Fertig|Läuft|Braucht dich|Blockiert) · /, '');
   return `<article class="bench-row" data-pick="${esc(id)}"><div class="bench-face">
-    <div class="bench-tool"><small>${esc(owner)}</small><h2><button class="bench-open" type="button" data-open="info" aria-expanded="false" aria-controls="info-${id}" aria-label="${esc(name)}" aria-describedby="brief-label-${id}">${esc(name)} <span class="brief-label" id="brief-label-${id}">Key questions</span> <span class="bench-chevron" aria-hidden="true">⌄</span></button></h2>
-    <small data-kind>${esc([tr(insight?.category), snapshot?.language].filter(Boolean).join(' · '))}</small><div class="bench-tags">${tagButtons(tags)}</div></div>
-    <div class="bench-result"><small>${latest?.example ? 'Example profile' : personal ? 'Latest finding' : 'Your decision'}${context ? ' · ' + esc(context) : ''}</small>
-    <strong>${esc(verdict)}</strong><span class="need-description">${needNote(repo)}</span><span class="bench-delta"><span data-repo="${id}">${esc(changeSummary(repo))}</span>${since ? ` <small>Compared with ${esc(since)}</small>` : ''}</span></div>
-    <div class="bench-rating"><small>${scoreHeading}</small><button type="button" data-open="score" aria-expanded="false" aria-controls="score-${id}" aria-label="${esc('Explain score for' + ' ' + name + ' · ' + scoreLabel)}">${esc(scoreLabel)} <span class="bench-chevron" aria-hidden="true">⌄</span></button>${reviewBadge(repo)}${latest ? `<a class="finding-link" href="#probe/${esc(latest.id)}">Latest report ↗</a>` : '<small>No trial yet</small>'}<small>${count}</small></div>
+    <div class="bench-tool"><h2><button class="bench-open" type="button" data-open="info" aria-expanded="false" aria-controls="info-${id}" aria-label="${esc(name)}" aria-describedby="brief-label-${id}" title="${esc(owner + '/' + name)}"><span>${esc(name)}</span><span class="brief-label" id="brief-label-${id}">Key questions <span class="bench-chevron" aria-hidden="true">⌄</span></span></button></h2>
+    <small data-kind>${esc(purpose)}</small><div class="bench-tags">${tagButtons(tags)}</div></div>
+    <div class="bench-result"><strong>${esc(title)}</strong>
+      <span class="need-description">${subtitle}</span><div data-need-signal>${signalText(repo)}</div>
+      <span class="bench-delta" title="${since ? 'Compared with ' + esc(since) : ''}"><span data-repo="${id}">${esc(changeSummary(repo))}</span></span>
     </div>
-    ${needActions(repo, true)}
+    <div class="bench-rating${rated && personal && repo.reviewStatus === 'current' ? ' rated' : ''}">
+      ${rated && !personal && !waiting ? `<small>${esc(scoreHeading)}</small>` : ''}
+      ${action}${reviewBadge(repo)}
+      ${running || (first && !waiting) ? `<div class="score-help">${scoreAction(rated ? score.label : 'Why no score?')}</div>` : ''}
+      ${latest && !running && !(leagueLink && subtitle === leagueLink && latest.id === repo.leagueFinding.runId) ? `<a class="finding-link" href="#probe/${esc(latest.id)}">${reportTitle} →</a>` : ''}
+    </div>
+    <div class="bench-tools"><a href="#repo/${id}">Details</a>
+      <button type="button" class="subtle" data-more data-open="actions" aria-expanded="false" aria-controls="actions-${id}" aria-label="Actions for ${esc(name)}">More <span class="bench-chevron" aria-hidden="true">⌄</span></button></div>
+    </div>
+    <p role="alert" class="error" data-trial-error hidden></p>
+    <div class="bench-panel" id="actions-${id}" hidden>
+      <div class="bench-extra"><a href="${esc(repo.url)}" target="_blank" rel="noreferrer">${esc(owner + '/' + name)} ↗</a>
+      ${!first && !waiting && !running ? trial : ''}</div>
+      ${needActions(repo, true)}
+    </div>
     <section class="bench-panel" id="info-${id}" hidden><div data-brief></div>
     ${
       summary
@@ -93,12 +108,15 @@ function row(repo, tags, changeSummary) {
         : ''
     }
     <div class="brief-links">${latest ? reportLink(latest, 'Read latest report') : ''}<a href="#repo/${id}">Open tool details →</a></div></section>
-    <section class="bench-panel" id="score-${id}" hidden><h3>${scoreHeading} · ${esc(name)}</h3>
+    <section class="bench-panel" id="score-${id}" hidden><h3>${esc(scoreHeading)} · ${esc(name)}</h3>
+    ${waiting ? `<p><strong>${esc(decisionLabel(repo))}</strong> · ${needNote(repo)} No automatic retest.</p>` : ''}
+    ${repo.need.mode === 'confirmed' ? `<p>${needNote(repo)}</p>` : ''}
     ${!personal && insight?.rating ? `<p class="need-caption">${repo.need.testedRunId === source?.id
       ? 'You confirmed the tested project need. Re-evaluate to compare it with the original score.'
       : 'This score describes the task tested in the original report. It does not establish a current need.'}</p>` : ''}${score.body}
     ${leagueContext(repo.leagueFinding)}
-    <p>${bibliography || `<a href="#repo/${id}">Go to tool →</a>`}</p>${reviewHistory(repo)}</section></article>`;
+    <p>${bibliography || (latest ? reportLink(latest, 'Open trial report') : `<a href="#repo/${id}">Go to tool →</a>`)}</p>
+    ${blocked && !waiting && !running ? trial : ''}${reviewHistory(repo)}</section></article>`;
 }
 
 export function mountWorkbench(
@@ -111,12 +129,19 @@ export function mountWorkbench(
   panel,
   render,
   changes,
+  hasProfile,
 ) {
   if (!list.length) {
     filters.tag = '';
     filters.term = '';
     root.innerHTML = `<p>Your collection is empty.</p>`;
     return;
+  }
+  const back = history.state?.workbench;
+  if (back) {
+    filters.term = back.term;
+    filters.tag = back.tag;
+    history.replaceState({ ...history.state, workbench: null }, '');
   }
   const entries = new Map(list.map((repo) => [repo.id, { repo, tags: tagsFor(repo) }]));
   const hint = projectHints(projects);
@@ -130,9 +155,9 @@ export function mountWorkbench(
       entry.brief = html;
     }
   }
-  root.innerHTML = `<div class="bench-toolbar"><label>Search tools<input type="search" id="filter-tools" value="${esc(filters.term)}" placeholder="Name or tag"></label>
-    <label>Filter by tag<select id="bench-filter"></select></label>
-    <span role="status" id="bench-count"></span></div><div class="bench-rows">${list.map((repo) => row(repo, entries.get(repo.id).tags, changeSummary)).join('')}</div>
+  root.innerHTML = `<div class="bench-toolbar"><input type="search" aria-label="Search tools" id="filter-tools" value="${esc(filters.term)}" placeholder="Search tools">
+    <select id="bench-filter" aria-label="Filter by tag"></select>
+    <span role="status" id="bench-count"></span></div><div class="bench-rows">${list.map((repo) => row(repo, entries.get(repo.id).tags, changeSummary, hasProfile)).join('')}</div>
     <div class="bench-empty" hidden><p>No matching tools.</p><button class="subtle" type="button" data-reset>Reset filters</button></div>`;
   const search = root.querySelector('#filter-tools'),
     select = root.querySelector('#bench-filter');
@@ -170,6 +195,9 @@ export function mountWorkbench(
         repo.url,
         tr(repo.insight?.category),
         repo.insight?.summary,
+        repo.need?.project,
+        repo.testedNeed?.project,
+        ...repo.links.map((link) => link.name),
         repo.need?.text,
         repo.need?.note,
         repo.need?.keyword,
@@ -202,10 +230,54 @@ export function mountWorkbench(
     filters.tag = select.value;
     filter();
   };
-  root.addEventListener('click', (event) => {
+  function remember(item, link) {
+    const panels = rows.flatMap((row) => {
+      const open = row.querySelector('[data-open][aria-expanded="true"]');
+      const details = [...row.querySelectorAll('details')].flatMap((el, i) => el.open ? [i] : []);
+      return open || details.length ? [{ id: row.dataset.pick, panel: open?.dataset.open, details }] : [];
+    });
+    const workbench = {
+      ...filters, id: item.dataset.pick, panels, top: scrollY,
+      href: link?.getAttribute('href'), text: link?.textContent,
+    };
+    history.replaceState({ ...history.state, workbench }, '');
+  }
+  root.addEventListener('keydown', (event) => {
+    const item = event.target.closest('[data-pick]');
+    if (event.key !== 'Escape' || !item) return;
+    const open = item.querySelector('[data-open][aria-expanded="true"]');
+    if (!open) return;
+    open.click();
+    open.focus();
+  });
+  root.addEventListener('click', async (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey && !link.target)
+      remember(link.closest('[data-pick]'), link);
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.hasAttribute('data-tag')) {
+    if (button.hasAttribute('data-trial')) {
+      const item = button.closest('[data-pick]');
+      const { repo } = entries.get(item.dataset.pick);
+      if (paused(repo)) return;
+      if (!hasProfile) return prepareTrial(repo);
+      const error = item.querySelector('[data-trial-error]');
+      const triggers = item.querySelectorAll('[data-trial]');
+      for (const trigger of triggers) trigger.disabled = true;
+      error.hidden = true;
+      try {
+        const run = await api('/api/runs', 'POST', { url: repo.url, projectIds: [] });
+        if (current()) {
+          remember(item);
+          location.hash = 'probe/' + run.id;
+        }
+      } catch (e) {
+        error.textContent = e.message;
+        error.hidden = false;
+      } finally {
+        for (const trigger of triggers) trigger.disabled = false;
+      }
+    } else if (button.hasAttribute('data-tag')) {
       filters.tag = filters.tag === button.dataset.tag ? '' : button.dataset.tag;
       select.value = filters.tag;
       filter();
@@ -226,8 +298,20 @@ export function mountWorkbench(
     }
   });
 
+  const previous = rows.find((row) => row.dataset.pick === back?.id && !row.hidden);
   const target = rows.find((row) => row.dataset.pick === targetId);
-  if (target) {
+  if (previous) {
+    for (const { id, panel, details } of back.panels) {
+      const row = rows.find((item) => item.dataset.pick === id);
+      if (!row) continue;
+      if (panel) row.querySelector(`[data-open="${panel}"]`)?.click();
+      row.querySelectorAll('details').forEach((el, i) => { el.open = details.includes(i); });
+    }
+    const link = [...previous.querySelectorAll('a')].find((a) =>
+      a.getAttribute('href') === back.href && a.textContent === back.text && a.checkVisibility());
+    (link || previous.querySelector('.bench-open')).focus({ preventScroll: true });
+    scrollTo(0, back.top);
+  } else if (target) {
     if (target.hidden) {
       filters.tag = filters.term = select.value = search.value = '';
       filter();
@@ -251,7 +335,7 @@ export function mountWorkbench(
     const face = el.closest('.bench-face');
     face.querySelector('[data-kind]').textContent = [tr(latest.insight?.category), latest.snapshot?.language]
       .filter(Boolean)
-      .join(' · ');
+      .join(' · ') || latest.snapshot?.description || latest.url.split('/').at(-2);
     if (JSON.stringify([...tags]) !== JSON.stringify([...entry.tags])) {
       entry.tags = tags;
       face.querySelector('.bench-tags').innerHTML = tagButtons(tags);

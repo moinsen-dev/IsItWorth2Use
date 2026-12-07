@@ -1,4 +1,6 @@
-import { finding, mountWorkbench } from './workbench.js';
+import { mountWorkbench } from './workbench.js';
+import { finding } from './followup.js';
+import { prepareTrial } from './shell.js';
 import { bindReevaluation } from './reevaluation.js';
 import { needActions,bindNeeds,signalText } from './needs.js';
 import { paused } from './need-options.js';
@@ -6,7 +8,7 @@ import { projectMatches } from './project-matches.js';
 import { maintenance } from './engineering.js';
 import { api, esc, when } from './common.js';
 import { archiveDashboard } from './revisit.js';
-import { decisionPanel, bindRestore } from './lifecycle.js';
+import { decisionPanel, bindRestore, assessmentLinks } from './lifecycle.js';
 import { locale, tr, localStatus } from './language.js';
 const main = document.querySelector('#main');
 const repoName = (url) => url.replace('https://github.com/', '');
@@ -200,7 +202,7 @@ export function projectView(space, id, selected, render) {
     <div class="grid"><section class="card"><h2>Open questions</h2>${open.map(question).join('') || `<p>No open questions for this project.</p>`}
     <form class="section" id="new-question"><label>New question<input name="text" required maxlength="600"></label><button>Add question</button>${formError}</form>
     ${closed.length ? `<details class="section"><summary>Answered questions (${closed.length})</summary>${closed.map(question).join('')}</details>` : ''}</section>
-    <aside class="card aside"><h2>Tools for this project</h2>${space.stars?.total ? `<p><a href="#stars/${p.id}">Find matching GitHub stars →</a></p>` : ''}${assigned.length ? `<ul>${assigned.map((r) => `<li>${repoLink(r)}<small>${r.history[0] ? esc(reportText(r.history[0])) : 'No trial yet'}</small></li>`).join('')}</ul>` : `<p>Save a find for this project or for a specific question.</p>`}
+    <aside class="card aside"><h2>Tools for this project</h2>${space.stars?.total ? `<p><a href="#stars/${p.id}">Find matching GitHub stars →</a></p>` : ''}${assigned.length ? `<ul>${assigned.map((r) => `<li>${repoLink(r)}<small>${esc(finding(r.history[0]))}</small><small>${assessmentLinks(r)}</small></li>`).join('')}</ul>` : `<p>Save a find for this project or for a specific question.</p>`}
     <div class="divider"></div>${bookmarkForm(p, space.repositories)}</aside></div>
     ${
       suggestions.length
@@ -242,19 +244,20 @@ function changeSummary(repo) {
     s.releasesPartial && !s.releaseCount
       ? 'no releases in retrieved results'
       : (s.releasesPartial ? 'at least ' : '') + count(s.releaseCount, 'release', 'releases');
-  if (c.ahead === 0 && s.releaseCount === 0 && !s.releasesPartial) return 'No changes since the trial';
+  if (c.ahead === 0 && s.releaseCount === 0)
+    return s.releasesPartial ? 'No new commits · Release check incomplete' : 'No changes since the trial';
   return count(c.ahead, 'new commit', 'new commits') + ' · ' + releases;
 }
 export function repositoriesView(space, current, hasProfile, targetId, panel, render, say) {
   const list = space.repositories.filter((r) => !r.archived);
   const archived = space.repositories.some((repo) => repo.archived);
   const runs = list.reduce((count, repo) => count + repo.history.length, 0);
-  main.innerHTML = `<section class="workbench" aria-labelledby="bench-title"><div class="bench-heading"><div><h2 id="bench-title">Repository library</h2><p class="library-meta">${list.length} ${list.length === 1 ? 'repository' : 'repositories'} · ${runs} ${runs === 1 ? 'trial' : 'trials'}</p></div>
-    <div class="bench-actions"><a class="quiet-link" href="#trials">View trial history →</a>
-    ${list.length ? '<button type="button" data-reevaluate="" aria-haspopup="dialog">Re-evaluate all</button>' : ''}</div></div>
+  main.innerHTML = `<section class="workbench" aria-labelledby="bench-title"><div class="bench-heading"><div><h1 id="bench-title">Workbench</h1><p class="library-meta">${list.length} ${list.length === 1 ? 'repository' : 'repositories'} · ${runs} ${runs === 1 ? 'trial' : 'trials'}</p></div>
+    <div class="bench-actions">
+    ${list.some(r => r.reviewStatus !== 'unavailable') ? '<button type="button" class="subtle" data-reevaluate="" aria-haspopup="dialog">Re-evaluate all</button>' : ''}</div></div>
     <div id="bench-list"></div>${!list.some((repo) => repo.history.some((run) => run.example)) ? '<p class="example-link"><a href="#beispiel">Explore the MimVox example report →</a></p>' : ''}</section>${archived ? '<section id="revisits" class="card section"></section>' : ''}`;
   if (archived) archiveDashboard(space.repositories, hasProfile, current);
-  bindReevaluation(main.querySelector('.workbench'), render, say);
+  bindReevaluation(main.querySelector('.workbench'), render, say, new Map(list.map((r) => [r.id, r])));
   mountWorkbench(
     document.getElementById('bench-list'),
     list,
@@ -265,6 +268,7 @@ export function repositoriesView(space, current, hasProfile, targetId, panel, re
     panel,
     render,
     changes,
+    hasProfile,
   );
 }
 
@@ -325,7 +329,7 @@ export function repositoryView(space, repo, profile, current, render) {
   <p id="repo-description">${esc(repo.snapshot?.description)}</p><a href="${esc(repo.url)}" rel="noreferrer" target="_blank">Repository on GitHub ↗</a></div>
   ${needActions(repo)}
   ${decisionPanel(repo)}
-  <div class="repo-actions">${activeRun ? `<a href="#probe/${activeRun.id}">View active trial →</a>` : profile ? `<form id="start"><button class="${paused(repo)?'subtle':''}">${repo.archived ? 'Retest archived repository' : paused(repo) ? 'Run trial anyway' : repo.history.length ? 'Run another trial' : 'Run trial'}</button>${trialProjectPicker(space, repo, profile)}${formError}</form>` : '<button type="button" id="prepare-trial">Run trial</button>'}
+  <div class="repo-actions">${activeRun ? `<a href="#probe/${activeRun.id}">View active trial →</a>` : profile ? `<form id="start"><button class="${paused(repo)?'subtle':''}">${repo.archived ? 'Retest archived repository' : paused(repo) ? 'Run trial anyway' : repo.history.length ? 'Run another trial' : 'Run trial'}</button>${trialProjectPicker(space, repo, profile)}${formError}</form>` : '<button type="button" id="prepare-trial">Set up trial</button>'}
   ${repo.history.length ? `<a href="#probe/${repo.history[0].id}">Latest report · ${esc(finding(repo.history[0]))} →</a>` : ''}</div>
   ${maintenance(repo.insight?.maturity, repo.url)}
   ${
@@ -362,13 +366,7 @@ export function repositoryView(space, repo, profile, current, render) {
       : `<p><a href="#projekte">Create your first project →</a></p>`
   }</aside></div>`;
   const prepare = document.querySelector('#prepare-trial');
-  if (prepare)
-    prepare.onclick = () => {
-      const form = document.getElementById('intake');
-      if (form.hidden) document.querySelector('.new-trial').click();
-      document.getElementById('quick-url').value = repo.url;
-      document.getElementById('quick-run').focus();
-    };
+  if (prepare) prepare.onclick = () => prepareTrial(repo);
   bindRestore(repo, render);
   bindNeeds(main.querySelector('[data-needs]'),repo,render);
   repo.suggestions.forEach((s, i) =>

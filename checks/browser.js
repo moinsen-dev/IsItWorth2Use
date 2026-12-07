@@ -97,8 +97,12 @@ try {
   const origin = 'http://127.0.0.1:' + port;
   await page.addInitScript(() => localStorage.setItem('lab-language', 'de'));
   await page.goto(origin);
+  async function revealActions(row) {
+    const more = row.locator('[data-more]');
+    if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
+  }
   const input = page.locator('#quick-url');
-  await page.getByRole('heading', { name: 'Repository library' }).waitFor();
+  await page.getByRole('heading', { name: 'Workbench' }).waitFor();
   await page.getByRole('link', { name: 'IsItWorth2Use', exact: true }).waitFor();
   assert.equal(await page.title(), 'Workbench · IsItWorth2Use');
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
@@ -143,7 +147,12 @@ try {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.setViewportSize({ width: 1280, height: 850 });
   await page.getByLabel('Trial focus').fill('Ease of setup and project fit');
-  await input.fill('example/first-trial');
+  assert.equal(await page.locator('[data-reevaluate]').count(), 0);
+  await firstTool.getByRole('button', { name: 'Set up trial' }).click();
+  assert.deepEqual(errors, []);
+  assert.equal(await input.inputValue(), 'https://github.com/example/first-trial');
+  assert.ok(await page.getByLabel('Assessment provider').isVisible());
+  assert.ok(await page.getByLabel('My current need').isVisible());
   const firstResult = page.waitForResponse(
     (r) => r.url().endsWith('/api/runs') && r.request().method() === 'POST',
   );
@@ -161,7 +170,7 @@ try {
   await page.getByRole('searchbox', { name: 'Find a report' }).fill('first-trial');
   assert.equal(await page.locator('.history-list a:visible').getAttribute('href'), '#probe/' + first.id);
   await page.getByRole('link', { name: 'Workbench', exact: true }).click();
-  await page.getByRole('heading', { name: 'Repository library', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Workbench', exact: true }).waitFor();
   await page.getByRole('link', { name: 'Projects', exact: true }).click();
   await page.getByRole('heading', { name: 'My projects', exact: true }).waitFor();
   await page.getByLabel('Project name').fill('Hörprobe');
@@ -267,18 +276,19 @@ try {
   await page.getByRole('button', { name: 'Archive and delete trial files' }).click();
   await page.getByRole('heading', { name: 'Previously discarded' }).waitFor();
   await assert.rejects(readFile(join(trialRepo, 'Beispiel.txt')), { code: 'ENOENT' });
-  await page.getByRole('button', { name: /^More/ }).click();
+  await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'Archive', exact: true }).click();
   await page.locator('.archive-reason').filter({ hasText: reason }).waitFor();
   await page.getByRole('link', { name: /Trial report · Software test passed/i }).click();
   await page.getByText('Show trial log excerpt', { exact: true }).click();
   await page.getByText('Prüfprotokoll bleibt erhalten.', { exact: true }).waitFor();
   await page.getByRole('link', { name: 'Workbench', exact: true }).click();
-  await page.getByRole('heading', { name: 'Repository library', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Workbench', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'archive-check', exact: true }).count(), 0);
   await page.locator('#quick-url').fill('https://github.com/EXAMPLE/archive-check.git');
   await page.locator('#entry-match').getByText(reason, { exact: false }).waitFor();
-  await page.getByRole('button', { name: 'Save only' }).click();
+  assert.ok(await page.locator('.save-only').isHidden());
+  await page.getByRole('button', { name: /Review decision/ }).click();
   await page.getByRole('heading', { name: 'Previously discarded' }).waitFor();
   const savedArchive = openStore(home);
   let decision;
@@ -455,6 +465,7 @@ try {
     '#probe/' + practice.id,
   );
   await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  await revealActions(page.locator('.bench-row').filter({ has: page.getByRole('button', {name:'nakama', exact:true}) }));
   await page.getByRole('button', { name: 'Use tested need' }).click();
   const projectPreview = page.getByRole('dialog');
   await projectPreview.getByText(/Confirmed for Neon Coil/).waitFor();
@@ -509,6 +520,31 @@ try {
   const complete = page
     .locator('.bench-row')
     .filter({ has: page.getByRole('button', { name: 'score-complete', exact: true }) });
+  const layout = async (width, height, expectedRows) => {
+    await page.setViewportSize({ width, height });
+    const stats = await page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      count: [...document.querySelectorAll('.bench-row')].filter((row) => {
+        const box = row.getBoundingClientRect();
+        return box.height && box.top >= 0 && box.bottom <= innerHeight;
+      }).length,
+    }));
+    if (process.env.LAB_SCREENSHOTS)
+      await page.screenshot({ path: join(process.env.LAB_SCREENSHOTS, `workbench-${width}.png`) });
+    assert.ok(stats.width <= width, `${width}px layout overflows to ${stats.width}px`);
+    assert.ok(stats.count >= expectedRows, `Only ${stats.count} complete rows at ${width}px`);
+  };
+  await complete.waitFor();
+  const screenSize = page.viewportSize();
+  await layout(1280, 720, 3);
+  await layout(390, 844, 1);
+  await layout(320, 680, 1);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '19px'; });
+  await layout(412, 915, 1);
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize(screenSize);
   await complete.getByRole('button', { name: /Explain score for/ }).click();
   await complete.getByText('Two independent reads matched.').waitFor();
   assert.equal(
@@ -537,6 +573,20 @@ try {
     await complete.getByRole('link', { name: 'Read latest report' }).getAttribute('href'),
     '#probe/' + rated.id,
   );
+  await selectTag.selectOption('multiplayer');
+  const details = complete.getByRole('link', { name: /Open tool details/ });
+  await details.scrollIntoViewIfNeeded();
+  const previousPosition = await page.evaluate(() => scrollY);
+  await details.click();
+  await page.getByRole('heading', { name: 'Trial history' }).waitFor();
+  await page.goBack();
+  await details.waitFor();
+  assert.equal(await selectTag.inputValue(), 'multiplayer');
+  assert.equal(await complete.locator('[data-open=info]').getAttribute('aria-expanded'), 'true');
+  assert.ok(await details.evaluate(el => el === document.activeElement));
+  const restoredPosition = await page.evaluate(() => scrollY);
+  assert.ok(Math.abs(restoredPosition - previousPosition) < 5, `Scroll ${previousPosition} → ${restoredPosition}`);
+  await selectTag.selectOption('');
   // A hover filter on the title used to shrink the stretched hit target to the text.
   const face = complete.locator('.bench-face');
   await face.scrollIntoViewIfNeeded();
@@ -547,19 +597,29 @@ try {
   const trialCount = async () => (await (await page.request.get(origin + '/api/runs')).json()).length;
   const beforeDecision = await trialCount();
   await complete.getByText('Need unconfirmed', { exact: true }).waitFor();
+  await revealActions(complete);
+  await page.keyboard.press('Escape');
+  assert.equal(await complete.locator('[data-more]').getAttribute('aria-expanded'), 'false');
+  await revealActions(complete);
   await complete.getByRole('button', {name:'Check for updates'}).click();
   await complete.getByRole('heading', {name:'Since the last trial'}).waitFor();
   await complete.getByRole('button', {name:'Watch for…'}).click();
   await complete.locator('[name=condition]').selectOption('integration');
   await complete.locator('[name=keyword]').fill('Discord');
   await complete.getByRole('button',{name:'Watch this condition'}).click();
-  await complete.getByText('A new integration · Discord').waitFor();
+  await complete.locator('.bench-face').getByText('A new integration · Discord').waitFor();
+  assert.equal(await complete.locator('[data-trial]').count(), 0);
+  await complete.getByRole('button', { name: /Review reason/ }).click();
+  await complete.locator('.bench-panel:visible').getByText(/No automatic retest/).waitFor();
+  await revealActions(complete);
   await complete.getByRole('button',{name:'Stop watching'}).click();
   await complete.getByText('Need unconfirmed', { exact: true }).waitFor();
+  await revealActions(complete);
   await complete.getByRole('button',{name:'Set need',exact:true}).click();
   await complete.locator('textarea').fill('Compare season standings for both players');
   await complete.getByRole('button',{name:'Confirm need'}).click();
   await complete.getByText('Need confirmed',{exact:true}).waitFor();
+  await revealActions(complete);
   await complete.getByRole('button',{name:'Not for me'}).click();
   await complete.getByLabel('No current need').check();
   await complete.getByLabel('Note (optional)').fill('My existing workflow already covers it.');
@@ -582,6 +642,7 @@ try {
   const originalReport = async () => (await page.request.get(origin + '/api/runs/' + rated.id)).json();
   const savedReport = await originalReport();
   const modal = page.getByRole('dialog');
+  await revealActions(complete);
   await complete.getByRole('button', { name: 'Re-evaluate', exact: true }).click();
   await modal.getByText('65/100', { exact: true }).waitFor();
   await modal.getByText(/A personal score now requires a confirmed need/).waitFor();
@@ -597,6 +658,8 @@ try {
   await all.waitFor();
   assert.ok((await modal.locator('.review-card').count()) >= 2);
   await modal.getByText('example/score-missing', { exact: true }).waitFor();
+  await modal.getByText(/^Needs evidence \(/).waitFor();
+  await modal.getByText(/^Example reports \(/).waitFor();
   await all.uncheck();
   assert.ok(await modal.getByRole('button', { name: 'Apply selected (0)' }).isDisabled());
   await modal.getByRole('checkbox', { name: 'example/score-complete' }).check();
@@ -617,13 +680,16 @@ try {
   const reviewed = (await (await page.request.get(origin + '/api/workspace')).json()).repositories;
   assert.equal(reviewed.filter(r => r.reviews.length).length, 1);
   assert.equal(reviewed.find(r => r.reviews.length).reviews[0].runId, rated.id);
+  await revealActions(complete);
   await complete.getByRole('button', { name: 'Re-evaluate', exact: true }).click();
   await modal.getByText(/Already up to date/).waitFor();
   await modal.getByRole('button', { name: 'Close' }).click();
+  await revealActions(complete);
   await complete.getByRole('button', { name: 'Not for me' }).click();
   await complete.getByLabel('Poor workflow fit').check();
   await complete.getByRole('button', { name: 'Save without archiving' }).click();
   await complete.getByText('Decision changed').waitFor();
+  await revealActions(complete);
   await complete.getByRole('button', { name: 'Re-evaluate', exact: true }).click();
   await modal.getByText('Poor workflow fit', { exact: true }).waitFor();
   await modal.getByRole('button', { name: 'Apply', exact: true }).click();
@@ -700,6 +766,8 @@ try {
   await search.waitFor();
   await page.waitForFunction(
     () => !document.querySelector('#star-model')?.textContent.includes('Matching projects locally'),
+    undefined,
+    { timeout: 30000 },
   );
   const candidate = page.getByRole('article', { name: 'example/game-engine' });
   await candidate.getByText('Neon Coil', { exact: false }).first().waitFor();
@@ -820,7 +888,10 @@ try {
   });
   await screenshot('inbox-dark');
   await search.fill('heroiclabs/nakama');
-  await page.getByRole('link', { name: /Score 70/ }).waitFor();
+  const inboxScore = page.getByRole('link', { name: /Neon Coil · Practice · Score 70/ });
+  await inboxScore.waitFor();
+  assert.match(await inboxScore.getAttribute('href'), /^#repos\/.+\/score$/);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await page.locator('article.star-row').count(), 1);
   await search.fill('game-engine');
   await candidate.locator('summary').click();
@@ -834,6 +905,7 @@ try {
   await page.locator('#star-project').selectOption(game.id);
   await candidate.getByRole('button', { name: 'Save to Workbench' }).click();
   await candidate.getByRole('link', { name: 'In Workbench' }).waitFor();
+  assert.ok(await candidate.getByRole('link', { name: 'In Workbench' }).evaluate(el => el === document.activeElement));
   const trialRequest = page.waitForRequest((r) => r.url().endsWith('/api/runs') && r.method() === 'POST');
   await candidate.getByRole('button', { name: 'Run trial' }).click();
   assert.deepEqual((await trialRequest).postDataJSON().projectIds, [game.id]);
@@ -849,6 +921,16 @@ try {
   assert.equal((await (await page.request.post(origin + '/api/reevaluations/preview', {data:{}})).json())
     .filter(item => item.token).length, 0);
   assert.deepEqual(await originalReport(), savedReport);
+  const single = 'https://github.com/example/one-click';
+  const savedSingle = await page.request.post(origin + '/api/repositories', { data: { url: single } });
+  assert.ok(savedSingle.ok());
+  await page.reload();
+  await page.getByRole('searchbox').fill('one-click');
+  const start = page.waitForRequest((r) => r.url().endsWith('/api/runs') && r.method() === 'POST');
+  await page.locator('.bench-row:visible').getByRole('button', { name: 'Run trial' }).click();
+  assert.deepEqual((await start).postDataJSON(), {url: single, projectIds: []});
+  await page.waitForURL('**/#probe/*');
+  await page.getByRole('heading', { name: 'one-click' }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
     'Werkbank mit Zeilenklick, Tagfilter, Score und Quellbericht, Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Englisch geprüft. Direkteingabe, Berichtssuche, Sterne, Projektfilter, Ausblenden, Speichern und Probestart mit isoliertem Checkout geprüft.',

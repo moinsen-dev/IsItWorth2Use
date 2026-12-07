@@ -5,7 +5,7 @@ import { nextStep, bindFollowup, followupHeading, seasonReport } from './followu
 import { maintenance, engineeringReport, reviewHighlights, technicalText } from './engineering.js';
 import { revisitReport, bindReportDecision } from './revisit.js';
 import { api, esc, when } from './common.js';
-import { archiveView, storageView, cleanupView, ratingDetails } from './lifecycle.js';
+import { archiveView, storageView, cleanupView, ratingDetails, assessmentFor } from './lifecycle.js';
 import { locale, tr, localStatus } from './language.js';
 import { projectsView, projectView, repositoriesView, repositoryView } from './workspace.js';
 import { starsView } from './stars.js';
@@ -148,7 +148,12 @@ function report(job, example, repo) {
         : job.trial?.season && job.error
           ? `<p role="alert">Practice assessment unavailable. ${esc(job.error)}</p>`
           : '';
-    main.innerHTML = decision + seasonReport(job) + review + nextStep(job, repo, example) + revisitReport(job, inProgress, repo);
+    const leagueLink = repo?.insight?.runId === job.id ? assessmentFor(repo).leagueLink : '';
+    const practiceLink = repo?.leagueFinding?.runId === job.id && repo.insight?.rating
+      ? `<p class="hint">This follow-up has no separate score. <a href="#repos/${repo.id}/score">See the practice leaderboard score →</a></p>`
+      : '';
+    main.innerHTML = seasonReport(job, leagueLink) + practiceLink + review + decision +
+      nextStep(job, repo, example) + revisitReport(job, inProgress, repo);
     return;
   }
   const phases = ['checkout', 'test', 'auswertung'];

@@ -7,7 +7,10 @@ export function nextStep(job, repo, example) {
   if (paused(repo)) return '';
   const next = job.nextQuestions?.[locale] || job.assessment?.next;
   if (!next) return '';
-  const heading = `<h3>${repo?.need?.mode === 'unknown' ? 'Optional exploration' : 'Next useful trial'}</h3><p>${esc(next)}</p>`;
+  const latest = repo?.history.find((r) => r.parentId === job.id);
+  const title = latest ? (running(latest.status) ? 'Follow-up in progress' : 'Follow-up result')
+    : repo?.need?.mode === 'unknown' ? 'Optional exploration' : 'Next useful trial';
+  const heading = `<h3>${title}</h3><p>${esc(next)}</p>`;
   if (example || job.example || !repo || !job.nextTrialKind) return heading;
   const scope =
     job.trial?.official?.outcome === 'bots' && job.nextTrialKind === 'neon-official'
@@ -17,8 +20,6 @@ export function nextStep(job, repo, example) {
         : job.nextTrialKind === 'neon-season'
           ? 'Two game clients from your local Git revision play in the Docker lab. The trial compares their Nakama practice standings and checks whether the match counts for the official league.'
           : 'Tests the question in the lab using the project context from this report.';
-  const children = repo.history.filter((r) => r.parentId === job.id);
-  const latest = children[0];
   const saved = latest
     ? `<p><a href="#probe/${latest.id}">${running(latest.status) ? 'Open running follow-up' : 'Open follow-up report'}</a> · ${esc(when(latest.created))}</p>`
     : '';
@@ -77,7 +78,7 @@ export function leagueVerdict(outcome) {
   };
   return titles[outcome];
 }
-export function seasonReport(job) {
+export function seasonReport(job, leagueLink = '') {
   const trial = job.trial,
     result = trial?.season;
   const isOfficial = job.followup.kind === 'neon-official';
@@ -112,7 +113,9 @@ export function seasonReport(job) {
   const tie = agree === 'match' && a.length === 2 && a[0].score === a[1].score;
   return (
     header +
-    `<section class="card section ${agree === 'match' ? 'verdict' : ''}"><h2>${verdict}</h2><p>${official}</p>
+    `<section class="card section ${agree === 'match' ? 'verdict' : ''}"><h2>${verdict}</h2>
+  ${leagueLink ? `<p><strong>Later trial</strong> · ${leagueLink}. The score below covers the practice leaderboard.</p>` : ''}
+  <p>${official}</p>
   <table class="season-table"><caption>Nakama practice season · ${esc(result.season)}</caption><thead><tr>${result.clients.map((name) => `<th scope="col">Client ${esc(name)}</th>`).join('')}</tr></thead><tbody>
   ${Array.from({ length: Math.max(a.length, b.length) }, (_, i) => `<tr><td>${cell(a[i])}</td><td>${cell(b[i])}</td></tr>`).join('')}</tbody></table>
   <small>${tie ? 'Tied on points. The ranks show the order returned by Nakama.' + ' ' : ''}Each account earns one participation point plus its round points.</small></section>
@@ -178,4 +181,14 @@ function officialReport(job) {
   </section>
   <details class="card section"><summary>Trial details and evidence</summary>${evidence}<p>City League scheduled a qualifier for two accounts prequalified in the lab. Both accepted through the league API. Two automated clients received the same Dominion match-end event. Each account read the official world standings before and after the match. This checks the game's own league, separate from Nakama practice standings.</p>
   <p>Challenge status · <code>${esc({ accepted: 'Accepted', completed: 'Completed' }[res.challengeStatus] || res.challengeStatus)}</code> · Room <code>${esc(res.matchId)}</code> · Neon Coil <code>${esc(job.trial.projectRevision?.slice(0, 12))}</code></p><pre>${esc(job.trial.log)}</pre></details>`;
+}
+
+export function finding(run) {
+  if (!run) return 'No trial yet';
+  if (run.officialOutcome) return leagueVerdict(run.officialOutcome);
+  if (run.seasonOutcome) return practiceVerdict(run.seasonOutcome);
+  if (run.followupFinding) return run.followupFinding;
+  if (run.verdict) return localStatus(run.verdict);
+  if (run.test) return 'Software test' + ' · ' + localStatus(run.test);
+  return 'Trial' + ' · ' + localStatus(run.status);
 }

@@ -2,6 +2,18 @@
 
 ## Übergabe
 
+7. Dezember 2026 · **Variante A umgesetzt.** Die [kompakte Werkbank](http://127.0.0.1:4382/#repos) läuft lokal mit dem vorhandenen Labor. Grundlage sind die [Bedienungsprüfung](docs/bedienung-2026-12-07.md) und die Auswahl der Werkbank als Einstieg. Die Gestaltungsregeln stehen in [DESIGN.md](DESIGN.md).
+
+1. **Einstieg umgesetzt.** Eine gespeicherte Adresse ohne eigene Probe lässt sich mit Profil in einem Klick starten. Ohne Profil öffnet „Set up trial“ die vorbelegte Eingabe mit Anbieter, optionalem Projekt, sofern vorhanden, und Bedarf. Bei archivierten, beobachteten oder abgelehnten Adressen führt die Eingabe zur Entscheidung. Es gibt dort kein irreführendes „Save only“ mehr.
+2. **Übersicht umgesetzt.** Zeilen öffnen die W-Fragen. „Details“, Tags, die kontextabhängige Hauptaktion und „More“ sind getrennt bedienbar. Die Rückkehr aus den Details stellt auch mehrere offene Bereiche, Filter, Fokus und Scrollposition wieder her. Die Vorschau gruppiert aktuelle Bewertungen, fehlende Nachweise und Beispiele. Bei Nakama führen Werkbank, Stern und Projekt zum bewerteten Übungsbericht mit 50 + 20 + 20 Punkten und zum separaten City-League-Beleg. Beide Berichte sind verknüpft.
+3. **Abnahme.** In der laufenden App bei 1.280 × 720 px alle vier Zeilen im ersten Bild, die erste ab 193 px. Bei 390 × 844 px eine vollständige Zeile ab 375 px. Im Browser mit echten Einträgen die Berechnung, den fehlenden Test, den Ablehnungsgrund, die Zuordnung im Ideenpool und in Neon Coil sowie die Berichtskette geprüft. Die Vorschau zeigte zwei aktuelle Bewertungen, einen fehlenden Nachweis und ein Beispiel. Keine Bewertung übernommen und keine neue Probe im persönlichen Labor gestartet.
+
+`npm test` bestand mit 100 Tests. `npm run test:ui` bestand mit einem eigenen Labor und simuliertem Checkout. Die Prüfung umfasst die Startwege mit und ohne Profil, mehrere aufgeklappte Zeilen nach Browser-Zurück, Fokus, Tagfilter, Ablehnung und Archiv, Neubewertung, Sternübernahme und Breiten von 320, 390, 412 und 1.280 px. Bei 412 px wurde mit großer Schrift im dunklen Modus geprüft. Die bestehende Wartebedingung für die lokale Projektzuordnung erhält dasselbe Zeitfenster wie die Inhaltsanalyse. Ein physisches Mobilgerät wurde nicht getestet.
+
+Der nächste eigenständige Vorschlag aus dem Review ist die durchsuchbare Projektauswahl im Ideenpool. Die Projektansicht als neuer Einstieg war Variante B und ist nicht beauftragt.
+
+## Vorheriger Stand zur Bedienungsprüfung
+
 7. Dezember 2026 · **[Bedienung der gesamten Web-App geprüft](docs/bedienung-2026-12-07.md).** Die kompakte Werkbank ist die Empfehlung. Die alternative Projektansicht und die Werkbank sind interaktive Entwürfe im Chat. Die Entscheidung zur Umsetzung steht aus. Kein Anwendungscode geändert.
 
 1. **Einstieg und Wiederaufnahme geprüft.** In einer leeren Instanz führte der Weg vom gespeicherten Repo ohne Prüfprofil erst nach drei Klicks zum eigentlichen Startknopf. Das Einfügen eines neuen Links und das Speichern aus dem Ideenpool funktionieren jeweils direkt.

@@ -937,66 +937,9 @@ main:has(.workbench) {
   display: inline-block;
   color: var(--muted);
 }
-.bench-heading,
-.bench-toolbar {
-  display: flex;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 12px 20px;
-}
-.bench-heading {
-  justify-content: space-between;
-  align-items: start;
-  margin-bottom: 20px;
-}
-.bench-heading h1 {
-  font-size: clamp(2.4rem, 5vw, 4rem);
-  margin: 0;
-}
-.bench-bookmark {
-  min-width: 0;
-}
-.bench-bookmark > summary {
-  color: var(--rust);
-  font-weight: 650;
-  padding: 10px 0;
-}
-.bench-bookmark[open] {
-  width: min(100%, 28rem);
-}
-.bench-bookmark > div {
-  background: var(--surface);
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.bench-bookmark form {
-  gap: 10px;
-}
-.bench-bookmark a {
-  display: inline-block;
-  margin-top: 12px;
-}
-.bench-toolbar {
-  margin-bottom: 16px;
-}
-.bench-toolbar label {
-  min-width: 0;
-}
-.bench-toolbar label:first-child {
-  flex: 1 1 14rem;
-}
-.bench-toolbar select {
-  min-width: 9rem;
-  max-width: 100%;
-}
 #bench-count {
-  padding-block: 10px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-.bench-rows {
-  border-block: 1px solid var(--line);
 }
 .bench-row {
   background: var(--surface);
@@ -1010,9 +953,9 @@ main:has(.workbench) {
   isolation: isolate;
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(8.7rem, 0.65fr);
-  gap: 12px 18px;
-  padding: 17px clamp(14px, 2vw, 26px);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(9rem, .65fr) auto;
+  gap: 10px 18px;
+  padding: 13px 18px;
 }
 .bench-face:has(.bench-open:hover),
 .bench-face:has(.bench-open[aria-expanded='true']),
@@ -1026,7 +969,7 @@ main:has(.workbench) {
 }
 .bench-open {
   display: block;
-  min-height: 36px;
+  min-height: 32px;
   border: 0;
   padding: 0;
   background: transparent;
@@ -1058,9 +1001,6 @@ main:has(.workbench) {
   display: block;
   margin: 3px 0;
 }
-.bench-delta {
-  color: var(--green);
-}
 .bench-tags,
 .other-tags > div {
   display: flex;
@@ -1071,9 +1011,9 @@ main:has(.workbench) {
 .bench-tags:not(:empty) {
   margin-top: 6px;
 }
-.bench-tag,
-.other-tags summary,
-.bench-rating button {
+.bench-face a,
+.bench-face button:not(.bench-open),
+.other-tags summary {
   position: relative;
   z-index: 2;
   cursor: pointer;
@@ -1109,15 +1049,6 @@ main:has(.workbench) {
 .other-tags > div {
   flex-basis: 100%;
 }
-.bench-rating button {
-  min-height: 44px;
-  padding: 3px 0;
-  background: transparent;
-  color: var(--rust);
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .bench-chevron {
   display: inline-block;
   vertical-align: middle;
@@ -1127,7 +1058,7 @@ main:has(.workbench) {
     sans-serif;
   text-decoration: none;
 }
-.bench-face [aria-expanded='true'] > .bench-chevron {
+.bench-face [aria-expanded='true'] .bench-chevron {
   transform: rotate(180deg);
 }
 .bench-panel {
@@ -1159,38 +1090,6 @@ main:has(.workbench) {
 }
 .bench-empty {
   padding-block: 20px;
-}
-@media (max-width: 720px) {
-  .bench-face {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 10px;
-  }
-  .bench-tool {
-    grid-column: 1;
-  }
-  .bench-result,
-  .bench-rating {
-    grid-column: 1/-1;
-  }
-  .bench-rating {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 12px;
-  }
-  .bench-toolbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px 12px;
-  }
-  .bench-toolbar label:first-child {
-    grid-column: 1/-1;
-  }
-  .bench-toolbar select {
-    min-width: 0;
-    width: 100%;
-  }
 }
 @media (pointer: coarse) {
   .bench-tag,

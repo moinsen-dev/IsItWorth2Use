@@ -1,7 +1,7 @@
 import { api, esc, when } from './common.js';
 import { number } from './language.js';
-import { scoreInfo } from './lifecycle.js';
-import { paused, decisionLabel, currentAssessment } from './need-options.js';
+import { assessmentLinks } from './lifecycle.js';
+import { paused, decisionLabel } from './need-options.js';
 import { inboxBrief } from './repository-brief.js';
 
 const pageSize = 24;
@@ -256,8 +256,14 @@ export async function starsView(main, space, profile, current, projectId, say, b
     const project = projects.get(selected);
     const match = r.matches.find((m) => m.id === selected);
     const explanation = matchLabel(match, project, r);
-    const reason =
-      match?.reason ||
+    const league = r.repo?.leagueFinding;
+    const related = league && r.repo.history.some((run) =>
+      run.id === league.runId && (run.followupProjectId === selected || run.id === match?.run));
+    const reason = related
+      ? league.outcome === 'match'
+        ? 'Both clients saw the same official City League standings. The score covers the practice leaderboard.'
+        : 'The latest City League trial did not verify matching standings.'
+      : match?.reason ||
       project?.questions.find(
         (q) => q.answer == null && match?.matched?.some((term) => normalize(q.text).includes(term)),
       )?.text ||
@@ -331,7 +337,7 @@ export async function starsView(main, space, profile, current, projectId, say, b
       : paused(known)
         ? `<a href="#repo/${known.id}">${esc(decisionLabel(known))} · Review →</a>`
       : known?.insight?.rating
-        ? `<a class="star-score" href="#repos/${known.id}/score">${currentAssessment(known)?'':'Past trial · '}${esc(scoreInfo(known.insight, known.history[0]).label)} →</a>`
+        ? `<div class="star-score">${assessmentLinks(known)}</div>`
         : profile
           ? '<button data-act="run">Run trial</button>'
           : '<a href="#profil">Set up trials →</a>';
@@ -505,6 +511,10 @@ export async function starsView(main, space, profile, current, projectId, say, b
         showAnalysis();
         updateCounts();
         draw();
+        if (action === 'save') {
+          const link = find(`[data-star="${r.id}"] a[href^="#repo/"]`);
+          (link || find('input[type="search"]'))?.focus({ preventScroll: true });
+        }
       }
     } catch (error) {
       el.querySelector('[role=alert]').textContent = error.message;

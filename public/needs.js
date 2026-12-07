@@ -34,7 +34,7 @@ export function needActions(repo, inline = false) {
     pass = n.mode === 'pass';
   return `<div class="need-controls${inline ? ' need-inline' : ''}" data-needs="${repo.id}">
     ${inline ? '' : `<div class="need-summary"><b>${esc(decisionLabel(repo))}</b> · ${needNote(repo)}</div>`}
-    <div data-need-signal>${signalText(repo)}</div>
+    ${inline ? '' : `<div data-need-signal>${signalText(repo)}</div>`}
     <div class="need-buttons">
     ${pass ? control('pass', 'Archive with reason', true) : ''}
     ${tested ? control('tested', 'Use tested need', true) : ''}
@@ -43,7 +43,7 @@ export function needActions(repo, inline = false) {
     ${control('watch', waiting ? 'Edit watch' : 'Watch for…')}
     ${waiting ? control('clear', 'Stop watching') : ''}
     ${inline ? control('updates', 'Check for updates') : ''}
-    ${inline ? `<button type="button" class="subtle" data-reevaluate="${repo.id}" aria-haspopup="dialog">Re-evaluate</button>` : ''}
+    ${inline && repo.reviewStatus !== 'unavailable' ? `<button type="button" class="subtle" data-reevaluate="${repo.id}" aria-haspopup="dialog">Re-evaluate</button>` : ''}
     </div><div data-need-content hidden></div><p class="error" role="alert"></p></div>`;
 }
 
@@ -117,7 +117,7 @@ export function bindNeeds(container, repo, render, checkUpdates) {
         const updated = document.querySelector('[data-needs="' + repo.id + '"]');
         if (data.mode === 'tested' && updated?.querySelector('[data-reevaluate]'))
           updated.querySelector('[data-reevaluate]').click();
-        else updated?.querySelector('button')?.focus({ preventScroll: true });
+        else (updated?.closest('[data-pick]')?.querySelector('[data-more]') || updated?.querySelector('button'))?.focus({ preventScroll: true });
       }
     } catch (e) {
       error.textContent = e.message;

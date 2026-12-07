@@ -44,7 +44,7 @@
                 autocapitalize="none"
                 autocomplete="off"
                 spellcheck="false"
-                placeholder="owner/repository"
+                placeholder="GitHub URL or owner/name"
               />
             </div>
             <button type="submit" value="run" id="quick-run" disabled>
@@ -53,6 +53,9 @@
             <button type="submit" value="save" class="save-only" disabled>Save only</button>
           </div>
           <div id="first-profile" hidden></div>
+          <label id="quick-project" hidden>Project for this trial
+            <select name="projectId"></select>
+          </label>
           <details id="quick-need"><summary>What problem should this solve? <small>Optional</small></summary>
             <label>My current need<input name="needText" maxlength="600" placeholder="Which step would this replace or improve?" /></label>
             <small>Leave blank to explore. Only a confirmed need or a linked open question can lead to a personal recommendation.</small>

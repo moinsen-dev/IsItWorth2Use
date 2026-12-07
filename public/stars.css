@@ -379,22 +379,11 @@
   .stars select {
     font-size: 1rem;
   }
-  #app-navigation .rail-section:first-child {
-    justify-content: space-between;
-    gap: 0;
-  }
-  #app-navigation .rail-section:first-child a {
-    padding-inline: 5px;
-    font-size: 0.82rem;
-  }
 }
-@media (max-width: 460px) {
-  #app-navigation .rail-section:first-child .rail-icon {
-    display: none;
-  }
-}
+.star-actions .star-score br { display: none; }
 .star-actions .star-score {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding-inline: 0;
   font-size: 0.87rem;
 }

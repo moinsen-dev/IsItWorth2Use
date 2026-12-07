@@ -21,9 +21,14 @@ spacing: { xs: 4px, sm: 8px, md: 16px, lg: 24px, xl: 40px }
 
 Prüflabor mit dunkler Seitenleiste auf dem Desktop und kompakter Navigation auf dem Smartphone, cremefarbenen Arbeitsflächen und rostfarbenen Aktionen.
 Große Serifentitel, gut lesbare Formulare und Monospace für Prüfbefehle, Laufzeiten und Commit.
-Die Startseite zeigt zuerst das URL-Feld mit Run trial und Save only. Auf Unterseiten öffnet der kompakte Einstieg die Eingabe bei Bedarf. Der Verlauf führt über den letzten Befund zum Bericht. Projects beginnt mit der durchsuchbaren Projektliste. Die Sammlung zeigt Werkzeuge in vergleichbaren Zeilen mit letztem Befund und GitHub-Änderung. Die Zeilenfläche öffnet den Beleg. Tags bedienen den Filter und der Score öffnet seine Berechnung oder den dokumentierten Grund für fehlende Werte. Das Prüfprofil liegt unter Settings.
-Status und Testergebnis sind ausgeschrieben. Tastaturfokus bleibt sichtbar, lange Protokolle lassen sich aufklappen.
+Die englische Werkbank beginnt mit der GitHub-Adresse, „Run trial“ und „Save only“. Bei einer gefüllten Sammlung bleibt der Eingang kompakt. Suche, Tagfilter und „Re-evaluate all“ stehen bei der Überschrift. Die Neubewertung erscheint erst, wenn ein auswertbarer Bericht vorliegt. Unterseiten bieten den Eingang bei Bedarf an. Das Prüfprofil liegt unter „Settings“.
 
-In jeder Werkzeugzeile hat der persönliche Bedarf Vorrang. Ohne bestätigten Bedarf bleibt eine frühere Punktzahl als Prüfbeleg zugänglich. „Set need“, „Not for me“, „Watch for…“ und „Check for updates“ öffnen ihren Inhalt in der Zeile. Bei einer gespeicherten Ablehnung öffnet die Direkteingabe zuerst die Entscheidung. Archivieren und Löschen sind getrennte Aktionen.
+## Eine Zeile pro Werkzeug
+
+Die freie Zeilenfläche öffnet die W-Fragen. Name, Zweck und anklickbare Tags stehen neben der persönlichen Entscheidung oder dem geprüften Einsatz. „Details“ führt unmittelbar zur Repository-Seite. „More“ bündelt Bedarf, Beobachtung, Verwerfen, GitHub-Abgleich, erneute Probe und Neubewertung, soweit anwendbar. Escape schließt den offenen Bereich. Bei der Rückkehr über den Browser bleiben Filter, aufgeklappte Zeilen, Tastaturfokus und Leseposition erhalten.
+
+- Bei einem neuen Fund führt „Set up trial“ zur vorbereiteten ersten Probe. Mit vorhandenem Profil startet „Run trial“ direkt mit den verknüpften Projekten oder der automatischen Projektauswahl. Ein Beispiel zählt als fremdes Profil.
+- „Review blocker“ zeigt die fehlende Evidenz und den Weg zu einer neuen Probe. „Review reason“ zeigt die persönliche Entscheidung und die dazugehörigen Belege. Ein beobachtetes oder abgelehntes Werkzeug startet keine automatische Probe. Wer seine URL erneut einfügt, erhält eine einzige Aktion zur Sichtung der Entscheidung.
+- Eine Punktzahl gehört zur bewerteten Aufgabe. Beim Aufklappen erscheinen Berechnung, Begründung und Quellbericht. Frühere Werte sind gekennzeichnet. Ein abweichendes Folgeergebnis hat einen eigenen Link in Werkbank, Ideenpool, Projekt und Bericht. Beim erneuten Bewerten bleiben die ursprünglichen Berichte erhalten.
 
 Die Dateivorschau gruppiert durchsuchbare Pfade nach Prüfverzeichnis. Die Bestätigung nennt den Umfang auch bei gefilterter Liste. Im Archiv stehen der persönliche Grund und der ursprüngliche Prüfbericht zusammen.

@@ -95,7 +95,21 @@ function card(item) {
   </section>`;
 }
 
-export function bindReevaluation(workbench, render, say) {
+function groupedSkips(skipped, repositories) {
+  const groups = new Map();
+  for (const item of skipped) {
+    const repo = repositories.get(item.id);
+    const label = repo?.reviewStatus === 'current' ? 'Up to date'
+      : repo?.insight?.example ? 'Example reports' : 'Needs evidence';
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(item);
+  }
+  return [...groups].map(([label, group]) =>
+    `<div class="review-skips"><b>${label} (${group.length})</b>${group.map(card).join('')}</div>`
+  ).join('');
+}
+
+export function bindReevaluation(workbench, render, say, repositories) {
   workbench.addEventListener('click', (event) => {
     const opener = event.target.closest('[data-reevaluate]');
     if (!opener) return;
@@ -174,9 +188,7 @@ export function bindReevaluation(workbench, render, say) {
         list.innerHTML =
           selectAll +
           items.map(card).join('') +
-          (skipped.length && !repositoryId
-            ? `<div class="review-skips"><b>No changes to apply (${skipped.length})</b>${skipped.map(card).join('')}</div>`
-            : skipped.map(card).join(''));
+          (repositoryId ? skipped.map(card).join('') : groupedSkips(skipped, repositories));
         list.scrollTop = 0;
         apply.hidden = !items.length;
         if (!items.length) cancel.textContent = 'Close';
@@ -202,7 +214,8 @@ export function bindReevaluation(workbench, render, say) {
         say(
           `${applied} ${applied === 1 ? 'assessment updated' : 'assessments updated'}. Original reports kept.`,
         );
-        document.querySelector(`[data-reevaluate="${repositoryId || ''}"]`)?.focus({ preventScroll: true });
+        const trigger = document.querySelector(`[data-reevaluate="${repositoryId || ''}"]`);
+        (trigger?.closest('[data-pick]')?.querySelector('[data-more]') || trigger)?.focus({ preventScroll: true });
       } catch (e) {
         saving = cancel.disabled = false;
         failed(e);

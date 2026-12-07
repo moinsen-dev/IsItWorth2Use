@@ -59,7 +59,7 @@ export function assessmentFor(repo) {
   const source = repo.history.find((run) => run.id === repo.insight?.runId);
   const personal = currentAssessment(repo);
   const score = scoreInfo(repo.insight, source || repo.history[0]);
-  const scope = source?.seasonOutcome || source?.followupKind === 'neon-season'
+  const scope = source?.seasonOutcome || source?.followupKind === 'neon-season' || source?.practiceReference
     ? 'Neon Coil · Practice'
     : source?.example ? 'Example profile'
       : personal ? repo.need.project || 'Personal score' : 'Trial evidence';

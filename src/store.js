@@ -11,6 +11,7 @@ import { profileSchema } from './profile.js';
 import { repoUrl } from './repository-url.js';
 import { preparePreference } from './need.js';
 import { scoringNeed } from './reevaluation.js';
+import { practiceReport, readPracticeBatch } from './practice-import.js';
 
 export { repoUrl };
 
@@ -61,6 +62,71 @@ export function openStore(home) {
     archive,
     profile,
     save,
+    importPractice(directory, { apply = false } = {}) {
+      const sources = readPracticeBatch(directory);
+      return atomic(db, () =>
+        sources.map((source) => {
+          const reference = this.get(source.referenceId);
+          const attempt = this.get(source.attemptId);
+          const job = practiceReport(source, reference, attempt);
+          const repo = library.repository(attempt.repositoryId);
+          const previous = db
+            .prepare(
+              `SELECT id, data -> 'trial' -> 'practice' AS evidence FROM runs
+          WHERE repo_id=? AND data -> 'trial' -> 'practice' -> 'live' ->> 'matchId'=?`,
+            )
+            .get(repo.id, source.live.matchId);
+          if (previous) {
+            if (previous.evidence !== JSON.stringify(source))
+              throw new Error('This match already has different evidence. Original report kept.');
+            return { status: 'existing', url: job.url, id: previous.id };
+          }
+          const anchor = library.repository(reference.repositoryId);
+          const available = library
+            .activeProjects()
+            .some(
+              (p) =>
+                p.id === job.need.projectId &&
+                (!p.kajutoStatus || (p.kajutoPresent && !['Stopped', 'Frozen'].includes(p.kajutoStatus))),
+            );
+          if (
+            !available ||
+            anchor.insight?.runId !== reference.id ||
+            anchor.reviewStatus !== 'current' ||
+            !anchor.insight.rating ||
+            anchor.need.projectId !== job.need.projectId ||
+            repo.history[0]?.id !== attempt.id ||
+            repo.archived ||
+            repo.need.mode !== 'unknown'
+          )
+            throw new Error(
+              'Review the active project, current reports and saved decisions before importing.',
+            );
+          archive.idle(repo.id);
+          if (apply) {
+            library.link(repo.id, { projectId: job.need.projectId });
+            db.prepare('INSERT INTO runs(id,created,data,repo_id) VALUES(?,?,?,?)').run(
+              job.id,
+              job.created,
+              JSON.stringify(job),
+              repo.id,
+            );
+            db.prepare('INSERT INTO repository_needs(repo_id,data) VALUES(?,?)').run(
+              repo.id,
+              JSON.stringify(job.need),
+            );
+          }
+          return {
+            status: apply ? 'imported' : 'preview',
+            url: job.url,
+            id: apply ? job.id : undefined,
+            need: job.need.text,
+            score: job.assessment.scoring.total,
+            rating: job.assessment.rating,
+          };
+        }),
+      );
+    },
     setProfile(value) {
       const valid = profileSchema.parse(value?.locale === 'de' ? { ...value, locale: 'en' } : value);
       if (new Set(valid.projects.map((p) => p.name.toLowerCase())).size !== valid.projects.length)

@@ -5,7 +5,7 @@ import { nextStep, bindFollowup, followupHeading, seasonReport } from './followu
 import { maintenance, engineeringReport, reviewHighlights, technicalText } from './engineering.js';
 import { revisitReport, bindReportDecision } from './revisit.js';
 import { api, esc, when } from './common.js';
-import { archiveView, storageView, cleanupView, ratingDetails, assessmentFor } from './lifecycle.js';
+import { archiveView, storageView, cleanupView, ratingDetails, scoreInfo, assessmentFor } from './lifecycle.js';
 import { locale, tr, localStatus } from './language.js';
 import { projectsView, projectView, repositoriesView, repositoryView } from './workspace.js';
 import { starsView } from './stars.js';
@@ -164,6 +164,39 @@ function preparation(job) {
     ${a.error ? `<pre>${esc(a.error)}</pre>` : ''}`).join('')}
     </details>` : ''}</div>`;
 }
+function practiceEvidence(job, historical, scoreLink, decision) {
+  const { trial, assessment, followup } = job;
+  const { live, replay, hashes, testedAt, images, referenceId } = trial.practice;
+  const label = live.kind === 'space' ? 'SpacetimeDB' : 'Supabase';
+  const points = (view) => esc(view.map(([name, , value]) => name + ' ' + value).join(' · '));
+  return `<a class="back" href="#repo/${esc(job.repositoryId)}">← Back to repository</a>
+    <div class="report-head"><p class="metadata">Separate practice test · ${esc(when(testedAt))}</p>
+    <h1>${label} for Neon Coil</h1><p class="lede">${esc(followup.question)}</p></div>
+    <div class="grid section practice-report">
+      <section class="card verdict"><h2>${historical ? 'Original practice score' : 'Practice score'} · ${assessment.scoring.total}/100</h2>
+        <p>${esc(assessment.summary)}</p>${scoreInfo(assessment, job).body}
+        ${scoreLink}<a href="#repos/compare">Compare practice scores →</a>
+        <h3>What remains open</h3><ul>${assessment.limits.map((text) => `<li>${esc(text)}</li>`).join('')}</ul></section>
+      <aside class="card aside"><h2>Match evidence</h2><div class="keyvalue">
+        <div><b>Season · ${esc(live.season)}</b>Two clients · ${live.bots} bots · Tick ${live.tick}
+          <p>${esc(assessment.needCheck.explanation)}</p></div>
+        ${live.actual.map((view, i) => `<div><b>Client ${i + 1} · ${live.inputs[i]} inputs</b>${points(view)}</div>`).join('')}
+        <div><b>Duplicate submission</b>Points unchanged in both tests</div>
+        <div><b>Player write</b>Rejected in both tests · HTTP ${live.blocked.code}</div>
+        <div><b>Synthetic update · Beta +2</b>Both clients · ${points(live.syntheticRematch[0])}</div>
+        <div><b>Independent replay</b>${points(replay.actual[0])}
+          <p><a href="#probe/${esc(referenceId)}">View the original Nakama match →</a></p></div>
+      </div></aside>
+    </div>
+    <section class="card section"><h2>Where the score comes from</h2>
+      <p>The separate test used the released components below. The <a href="#probe/${esc(followup.parentId)}">original repository attempt</a> remains on file and did not supply a score.</p>
+      <p>Neon Coil · <code>${esc(trial.projectRevision.slice(0, 12))}</code> · Imported ${esc(when(job.created))}</p>
+      ${images.map((image) => `<p><code>${esc(image)}</code></p>`).join('')}
+      <details><summary>Inspect saved measurements and SHA-256 hashes</summary>
+      <pre>${esc(JSON.stringify({ hashes, live, replay }, null, 2))}</pre></details>
+    </section>${decision}`;
+}
+
 function report(job, example, repo) {
   const a = job.assessment,
     t = job.trial,
@@ -177,6 +210,10 @@ function report(job, example, repo) {
     (repo?.insight?.rating || reviewed) && !repo.archived && repo.insight?.runId === job.id
       ? `<p><a href="#repos/${repo.id}/score">${reviewed ? 'View current assessment in Workbench' : 'View score in Workbench'} →</a></p>`
       : '';
+  if (job.followup?.kind === 'practice-import' && t?.practice) {
+    main.innerHTML = practiceEvidence(job, historical, scoreLink, decision);
+    return;
+  }
   if (['neon-season', 'neon-official'].includes(job.followup?.kind)) {
     const review = a
       ? `<section class="card section"><h2>Practice season assessment</h2>

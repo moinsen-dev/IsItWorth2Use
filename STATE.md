@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+7. Dezember 2026 · **[Neon-Coil-Vergleich in der Werkbank](http://127.0.0.1:4382/#repos/compare) aktiv.** [Messwerte und Bewertungsmaßstab](docs/neon-coil-backends-2026-12-07.md) und [lokaler Import](README.md#compare-separate-neon-coil-practice-tests) sind dokumentiert.
+
+1. **Übernommen.** Zwei separate Übungsberichte mit jeweils frischer Partie und Wiederholung aus dem lokalen Vergleichsordner. Alle 23 vorherigen Berichte blieben laut SHA-256 unverändert. Der zweite Import erkannte beide vorhandenen Berichte. Der Spielcode blieb unverändert.
+2. **Bewertet.** Die Werkbank und der konfigurierte MCP-Server zeigen Nakama 90, SpacetimeDB 75 und Supabase 70. Die Zusatzberichte prüfen Punkte, Wiederholung und Schreibrechte. Nur Nakama belegt auch Rang und Kontozuordnung. Das offizielle Duell bleibt getrennt. Die Übernahme bestätigt den Bedarf für die zwei zusätzlichen Repos und verknüpft sie mit Neon Coil.
+3. **Geprüft.** 108 Tests und der isolierte Browserlauf bestanden. In der laufenden App wurden die Darstellung bis 320 px, Einzelwerte, Belege, Rücknavigation und alle sieben Berichtslinks geprüft. Die Browserprobe wartet jetzt auf das Ende des vorherigen simulierten Checkouts, bevor sie die nächste Probe startet. Für den Vergleich wurden die vorhandenen Messungen genutzt.
+
+## Vorheriger Stand zur ersten echten Codex-Anfrage
+
 7. Dezember 2026 · **Codex ist mit dem persönlichen Labor verbunden.** Der [Vergleich der drei Multiplayer-Backends für Neon Coil](docs/neon-coil-backends-2026-12-07.md) verlinkt die fünf neuen Prüfberichte und nennt den Speicherort der zusätzlichen Messwerte.
 
 1. **Einrichtung geprüft.** Der lokale stdio-Server `isitworth2use` ist in Codex aktiviert und verwendet das Labor auf Port 4382. Ein angemeldeter Codex-Aufruf mit echter Modellantwort hat über MCP die Sterne durchsucht und eine Nakama-Probe gestartet. Die Startfreigabe galt nur für diesen Aufruf.

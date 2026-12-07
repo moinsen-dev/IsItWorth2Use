@@ -94,6 +94,16 @@ For Neon Coil revisions with a persistent City League, the lab requests a separa
 
 From a completed two-client, two-bot report, start the two-seat comparison to isolate the effect of bots. It uses the original game revision and limits the roster in memory inside the disposable container. The loader checks the engine hash and rejects unknown versions. The lab checks control of each slot on every active simulation step, compares both clients’ final scores with the server, and counts calls to the league’s result service. It never supplies a match result. The original room, checkout and league rules are unchanged.
 
+### Compare separate Neon Coil practice tests
+
+Open **Workbench → Compare · Neon Coil** to see current scores that share the same reference match. The [expanded comparison](http://127.0.0.1:4382/#repos/compare) links to the weighted calculation, the original evidence and a separate City League check when available. A changed decision or stale score removes that entry from the comparison until reviewed.
+
+The local importer accepts the Neon Coil SpacetimeDB and Supabase harness outputs. Preview with `npm run import:practice -- <directory>`. Add `--apply` to confirm the tested needs, link the repositories to the project and save both reports atomically. The importer reads local JSON only. Use files from a trusted test run. The checks validate internal consistency, not who produced the files.
+
+- In `practice.json`, supply the current Nakama practice `referenceId`, the full Neon Coil `projectRevision`, and a `sources` array. Each entry contains `kind` (`space` or `supabase`), the original repository `attemptId`, `testedAt` (UTC) and the versioned runtime `images`. Each attempt must still be the latest for that repository, with the same active project and no prior decision.
+- Provide `<kind>-live.json` from a fresh two-client match and `<kind>-proof.json` from replaying the reference result. The importer checks points against both reads, duplicate handling, a rejected player write and a synthetic change. SpacetimeDB also requires both subscription updates. It stores the observations and file hashes in the new report. Reimporting the same evidence preserves existing reports and decisions.
+- After those checks pass, the practice rubric gives 4/5 for matching points without rank or account checks, and 4/5 for consistent results without load or reconnect tests. Manual setup with one compiled server module receives 3/5. Coordinating two services with database roles, SQL and signed tokens receives 2/5. The standard Workbench rules weight these observations. The original Nakama assessment retains its own evidence and ratings.
+
 ## What the lab assesses
 
 Every new trial records available GitHub signals including project age, stars, last push, archive status, activity in the previous 90 days, and the latest stable release among up to 30 releases. More than 100 commits is reported as a lower bound. The assessment relates maintenance signals, source, tests and workflows to demonstrated functionality and project needs.

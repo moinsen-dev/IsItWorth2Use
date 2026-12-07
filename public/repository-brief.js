@@ -113,7 +113,8 @@ function tests(repo, { runs, official, practice, software, scenario }) {
     lines.push(result(official, 'Neon Coil · City League · ' + leagueVerdict(official.officialOutcome)));
   if (practice) lines.push(result(practice, 'Neon Coil · ' + practiceVerdict(practice.seasonOutcome)));
   if (software) {
-    let finding = 'Software test ' + localStatus(software.test).toLowerCase();
+    let finding = software.practiceReference ? 'Neon Coil · Separate practice test · Points match'
+      : 'Software test ' + localStatus(software.test).toLowerCase();
     if (software.command) finding += ' · ' + software.command;
     lines.push(result(software, finding));
   }

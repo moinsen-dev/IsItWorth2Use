@@ -934,6 +934,8 @@ try {
   assert.deepEqual((await trialRequest).postDataJSON().projectIds, [game.id]);
   await page.waitForURL('**/#probe/*');
   await page.getByRole('heading', { name: 'game-engine' }).waitFor();
+  // The report renders while the lab still owns the trial slot. Wait for the fixture to finish.
+  await page.getByText('Checkout in der Browserprobe nicht verfügbar.', { exact: false }).first().waitFor({ timeout: 15000 });
   await page.getByRole('link', { name: 'Workbench', exact: true }).click();
   await page.getByRole('button', { name: 'Re-evaluate all' }).click();
   await all.waitFor();
@@ -952,6 +954,7 @@ try {
   const start = page.waitForRequest((r) => r.url().endsWith('/api/runs') && r.method() === 'POST');
   await page.locator('.bench-row:visible').getByRole('button', { name: 'Run trial' }).click();
   assert.deepEqual((await start).postDataJSON(), {url: single, projectIds: []});
+  assert.equal((await (await start).response()).status(), 202);
   await page.waitForURL('**/#probe/*');
   await page.getByRole('heading', { name: 'one-click' }).waitFor();
   assert.deepEqual(errors, []);

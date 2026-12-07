@@ -1,5 +1,6 @@
 import { api, esc, when } from './common.js';
 import { locale, localStatus, tr } from './language.js';
+import { practiceComparison, rulesLabel } from './scoring.js';
 import { assessmentFor } from './lifecycle.js';
 import { finding } from './followup.js';
 import { active, prepareTrial } from './shell.js';
@@ -34,6 +35,32 @@ function tagButtons(tags) {
 function reportLink(run, text) {
   return `<a href="#probe/${esc(run.id)}">${text}</a>`;
 }
+function comparePractice(list, expanded) {
+  const rows = practiceComparison(list);
+  if (!rows.length) return '';
+  const league = rows.find(({ repo }) => repo.leagueFinding)?.repo.leagueFinding;
+  return `<details class="practice-compare" ${expanded ? 'open' : ''}>
+    <summary><span>Compare · Neon Coil <small>Practice standings</small></span>
+      ${rows.map((row) => `<span>${esc(row.repo.practice.name)} <b>${row.total}<small>/100</small></b></span>`).join('')}
+    </summary>
+    <div class="practice-body">
+      <p>Both clients saw the same season points after a Dominion match.</p>
+      <div class="practice-grid">${rows.map(({ repo, source, parts, total }) => `
+        <section>
+          <h3>${esc(repo.practice.name)} <a href="#repos/${esc(repo.id)}/score" aria-label="Explain ${esc(repo.practice.name)} score">${total}/100</a></h3>
+          <small>${source.practiceReference ? 'Separate test · Points only' : 'Lab trial · Points, ranks and accounts'}</small>
+          <dl>${parts.map(({ label, points, weight }) =>
+            `<div><dt>${label}</dt><dd>${points} / ${weight}</dd></div>`).join('')}</dl>
+          <p>${esc(repo.practice.finding)}</p>
+          <details><summary>Why this score?</summary><p>${esc(repo.insight.rating.evidence)}</p></details>
+          <a href="#probe/${esc(source.id)}">View ${esc(repo.practice.name)} evidence →</a>
+        </section>`).join('')}</div>
+      <small>${esc(rulesLabel(rows[0].repo.insight.scoring))} · Points = rating ÷ 5 × weight. Each backend was tested in one accelerated match. Load and reconnects remain open.
+      Only practice results count. ${league ? `<a href="#probe/${esc(league.runId)}">Separate City League check →</a>` : ''}</small>
+    </div>
+  </details>`;
+}
+
 function row(repo, tags, changeSummary, hasProfile) {
   const { id, insight, history, snapshot } = repo;
   const [owner, name] = repo.url.replace('https://github.com/', '').split('/');
@@ -157,8 +184,10 @@ export function mountWorkbench(
   }
   root.innerHTML = `<div class="bench-toolbar"><input type="search" aria-label="Search tools" id="filter-tools" value="${esc(filters.term)}" placeholder="Search tools">
     <select id="bench-filter" aria-label="Filter by tag"></select>
-    <span role="status" id="bench-count"></span></div><div class="bench-rows">${list.map((repo) => row(repo, entries.get(repo.id).tags, changeSummary, hasProfile)).join('')}</div>
+    <span role="status" id="bench-count"></span></div>
+    ${comparePractice(list, back?.compare || location.hash === '#repos/compare')}<div class="bench-rows">${list.map((repo) => row(repo, entries.get(repo.id).tags, changeSummary, hasProfile)).join('')}</div>
     <div class="bench-empty" hidden><p>No matching tools.</p><button class="subtle" type="button" data-reset>Reset filters</button></div>`;
+  root.querySelectorAll('.practice-grid details').forEach((detail, i) => { detail.open = !!back?.reasons?.[i]; });
   const search = root.querySelector('#filter-tools'),
     select = root.querySelector('#bench-filter');
   const rows = [...root.querySelectorAll('[data-pick]')];
@@ -196,6 +225,7 @@ export function mountWorkbench(
         tr(repo.insight?.category),
         repo.insight?.summary,
         repo.need?.project,
+        repo.need?.project?.replace(/[-_]/g, ' '),
         repo.testedNeed?.project,
         ...repo.links.map((link) => link.name),
         repo.need?.text,
@@ -237,7 +267,9 @@ export function mountWorkbench(
       return open || details.length ? [{ id: row.dataset.pick, panel: open?.dataset.open, details }] : [];
     });
     const workbench = {
-      ...filters, id: item.dataset.pick, panels, top: scrollY,
+      ...filters, id: item?.dataset.pick, panels, top: scrollY,
+      compare: root.querySelector('.practice-compare')?.open,
+      reasons: [...root.querySelectorAll('.practice-grid details')].map((detail) => detail.open),
       href: link?.getAttribute('href'), text: link?.textContent,
     };
     history.replaceState({ ...history.state, workbench }, '');
@@ -300,7 +332,11 @@ export function mountWorkbench(
 
   const previous = rows.find((row) => row.dataset.pick === back?.id && !row.hidden);
   const target = rows.find((row) => row.dataset.pick === targetId);
-  if (previous) {
+  if (back?.compare && !back.id) {
+    const link = [...root.querySelectorAll('.practice-compare a')].find((a) => a.getAttribute('href') === back.href);
+    link?.focus({ preventScroll: true });
+    scrollTo(0, back.top);
+  } else if (previous) {
     for (const { id, panel, details } of back.panels) {
       const row = rows.find((item) => item.dataset.pick === id);
       if (!row) continue;

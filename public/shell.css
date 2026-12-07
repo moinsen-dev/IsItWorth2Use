@@ -1156,3 +1156,72 @@ body:has(.review-dialog[open]) { overflow: hidden; }
   .review-pair strong { font-size: 1.1rem; }
   .review-dialog label, .review-actions button { min-height: 44px; }
 }
+
+/* One shared practice match ties the Workbench comparison to the saved reports. */
+.practice-compare {
+  grid-column: 1 / -1;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.practice-compare > summary {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 2vw, 34px);
+  padding: 11px 16px;
+  font-size: .9rem;
+  color: var(--ink);
+  list-style: none;
+}
+.practice-compare > summary::-webkit-details-marker { display: none; }
+.practice-compare > summary::after { content: '⌄'; color: var(--green); font-size: 1.15rem; }
+.practice-compare[open] > summary::after { transform: rotate(180deg); }
+.practice-compare > summary:hover { background: color-mix(in srgb, var(--green) 5%, transparent); }
+.practice-compare > summary span:first-child { margin-right: auto; color: var(--green); }
+.practice-compare > summary span:first-child small { display: block; }
+.practice-compare > summary b { margin-left: 4px; color: var(--green); font-size: 1.04rem; white-space: nowrap; }
+.practice-compare > summary b small { display: inline; }
+.practice-compare > summary small { font-weight: 400; font-size: .8rem; color: var(--muted); }
+.practice-body { border-top: 1px solid var(--line); padding: 14px 16px; }
+.practice-body > p { margin: 0 0 12px; font-weight: 600; }
+.practice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 214px), 1fr));
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.practice-grid section {
+  padding: 14px;
+  background: var(--paper);
+  border-radius: 7px;
+  font-size: .88rem;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.practice-grid section > a { margin-top: auto; }
+.practice-grid h3, .practice-grid dl div { display: flex; justify-content: space-between; gap: 4px; }
+.practice-grid h3 { margin: 0 0 3px; font-size: 1.05rem; flex-wrap: wrap; }
+.practice-grid dl { margin: 12px 0 0; }
+.practice-grid dl div { padding: 4px 0; border-top: 1px solid var(--line); }
+.practice-grid dd { margin: 0; font-weight: 650; }
+.practice-grid p { margin: 10px 0 14px; }
+.practice-grid details { margin-bottom: 10px; }
+.practice-grid summary { color: var(--green); }
+.practice-report .score-parts dt { text-wrap: balance; }
+.practice-report .verdict h3 { margin-top: 20px; }
+.practice-report .verdict > a { display: inline-block; margin-top: 5px; }
+.practice-compare a { color: var(--green); font-weight: 600; text-underline-offset: 3px; }
+@media (max-width: 935px) {
+  .practice-compare > summary { flex-wrap: wrap; position: relative; gap: 8px 18px; }
+  .practice-compare > summary span:first-child { width: 100%; }
+  .practice-compare > summary::after { position: absolute; top: 11px; right: 14px; }
+}
+@media (max-width: 580px) {
+  .practice-compare > summary { padding: 10px 12px; gap: 6px 8px; justify-content: space-between; font-size: .81rem; }
+  .practice-compare > summary b { display: block; margin-left: 0; }
+  .practice-body { padding: 12px; }
+  .practice-grid { grid-template-columns: 1fr; gap: 9px; }
+}

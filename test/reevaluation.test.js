@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { openStore } from '../src/store.js';
 import { scoreAssessment } from '../src/reevaluation.js';
-import { breakdown, currentRules } from '../public/scoring.js';
+import { breakdown, currentRules, practiceComparison } from '../public/scoring.js';
 
 function lab(t) {
   const home = mkdtempSync(join(tmpdir(), 'worth-review-'));
@@ -353,4 +353,146 @@ test('A pinned project follow-up carries its exact question and needs a matching
   assert.equal(proposal.after.rating, null);
   assert.match(proposal.reason, /did not record a task-fit rating/);
   assert.equal(proposal.after.findingQuote, check.quote);
+});
+
+function comparisonLab(t) {
+  const fixture = neonLab(t);
+  const { store, job, id, preview, confirm, apply } = fixture;
+  job.trial.projectRevision = 'a'.repeat(40);
+  store.save(job, null);
+  confirm();
+  apply(...preview(id));
+  const dir = mkdtempSync(join(tmpdir(), 'worth-practice-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const files = {};
+  const sources = [];
+  for (const [kind, name] of [
+    ['space', 'clockworklabs/SpacetimeDB'],
+    ['supabase', 'supabase/supabase'],
+  ]) {
+    const attempt = store.start(name);
+    const space = kind === 'space';
+    store.save({ ...attempt, status: space ? 'fertig' : 'fehlgeschlagen', error: 'Original blocker' }, null);
+    sources.push({
+      kind,
+      attemptId: attempt.id,
+      testedAt: new Date().toISOString(),
+      images: space
+        ? ['clockworklabs/spacetime:v2']
+        : ['public.ecr.aws/supabase/postgres:17', 'public.ecr.aws/supabase/postgrest:v16'],
+    });
+    const season = job.trial.season.season;
+    const rows = [
+      ['Alpha', season, 1],
+      ['Beta', season, 1],
+    ];
+    const next = [rows[0], ['Beta', season, 3]];
+    const changes = [rows, [next[1]]];
+    const proof = {
+      kind,
+      season,
+      matchId: 'one',
+      actual: [rows, rows],
+      duplicate: 'unchanged',
+      syntheticRematch: [next, next],
+      blocked: space
+        ? { code: 530, message: 'server required' }
+        : { code: 403, message: 'permission denied for function submit' },
+      ...(space ? { pushed: [changes, changes] } : {}),
+    };
+    files[kind + '-proof'] = proof;
+    files[kind + '-live'] = structuredClone({
+      ...proof,
+      matchId: 'fresh-' + kind,
+      tick: 100,
+      bots: 2,
+      inputs: [13, 19],
+      roundPoints: [0, 0],
+    });
+  }
+  files.practice = { sources, referenceId: job.id, projectRevision: job.trial.projectRevision };
+  const ingest = (apply = true) => {
+    for (const [name, value] of Object.entries(files))
+      writeFileSync(join(dir, name + '.json'), JSON.stringify(value));
+    return store.importPractice(dir, { apply });
+  };
+  return { ...fixture, files, ingest, sources };
+}
+
+test('Practice evidence is previewed, committed once and compared without rewriting the three source reports', (t) => {
+  const { store, id, get, files, ingest, projectId, set, preview } = comparisonLab(t);
+  const all = () => store.library.workspace().repositories;
+  const old = store.list().map((run) => store.get(run.id));
+  assert.deepEqual(
+    ingest(false).map((r) => r.score),
+    [75, 70],
+  );
+  assert.equal(store.list().length, old.length);
+  const results = ingest();
+  const rows = practiceComparison(all());
+  assert.deepEqual(
+    rows.map((row) => [row.total, ...row.parts.map((part) => part.points)]),
+    [
+      [90, 50, 20, 20],
+      [75, 40, 20, 15],
+      [70, 40, 20, 10],
+    ],
+  );
+  assert.equal(rows[0].repo.id, id);
+  for (const r of results) {
+    const saved = store.get(r.id);
+    const repo = get(saved.repositoryId);
+    assert.equal(repo.need.projectId, projectId);
+    assert.equal(repo.links[0].projectId, projectId);
+    assert.equal(repo.reviewStatus, 'current');
+    assert.ok(saved.trial.log.includes(saved.assessment.needCheck.quote));
+    assert.equal(saved.trial.practice.live.matchId, files[saved.trial.practice.kind + '-live'].matchId);
+    assert.equal(store.get(saved.followup.parentId).error, 'Original blocker');
+  }
+  assert.deepEqual(
+    ingest().map((r) => r.status),
+    ['existing', 'existing'],
+  );
+  assert.equal(store.list().length, old.length + 2);
+  for (const job of old) assert.deepEqual(store.get(job.id), job);
+  const repoId = rows[1].repo.id;
+  set(repoId, { mode: 'confirmed', text: 'Can both players reconnect?' });
+  assert.equal(preview(repoId)[0].after.rating, null);
+  assert.deepEqual(
+    practiceComparison(all()).map((row) => row.total),
+    [90, 70],
+  );
+  set(id, { mode: 'watch', condition: 'examples' });
+  assert.deepEqual(practiceComparison(all()), []);
+  ingest();
+  assert.equal(get(repoId).need.text, 'Can both players reconnect?');
+});
+
+test('Mismatched matches, forged scores, incomplete evidence and changed decisions fail atomically', (t) => {
+  const { store, files, ingest, sources, set } = comparisonLab(t);
+  const before = store.library.workspace().repositories;
+  for (const change of [
+    (f) => (f.practice.projectRevision = 'b'.repeat(40)),
+    (f) => f['space-live'].pushed.pop(),
+    (f) => (f['space-live'].inputs[0] = 0),
+    (f) => (f['supabase-proof'].matchId = 'other'),
+    (f) => (f['supabase-live'].actual[1][1][2] = 800),
+    (f) => (f['supabase-live'].matchId = 'one'),
+    (f) => (f['supabase-live'].roundPoints[0] = 900),
+    (f) => (f['supabase-live'].blocked.code = 200),
+    (f) => (f['supabase-live'].duplicate = 'changed'),
+    (f) => (f['supabase-live'].rating = { task: 5 }),
+    (f) => (f.practice.sources[1].attemptId = f.practice.sources[0].attemptId),
+  ]) {
+    const saved = structuredClone(files);
+    change(files);
+    assert.throws(() => ingest());
+    assert.deepEqual(store.library.workspace().repositories, before);
+    Object.assign(files, saved);
+  }
+  const second = store.get(sources[1].attemptId).repositoryId;
+  set(second, { mode: 'pass', reason: 'none' });
+  assert.throws(() => ingest(), /saved decisions/);
+  assert.equal(store.library.repository(second).need.mode, 'pass');
+  assert.equal(store.list().length, 4);
 });

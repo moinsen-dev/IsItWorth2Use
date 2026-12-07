@@ -185,6 +185,7 @@ function officialReport(job) {
 
 export function finding(run) {
   if (!run) return 'No trial yet';
+  if (run.practiceReference) return 'Separate test · Points match';
   if (run.officialOutcome) return leagueVerdict(run.officialOutcome);
   if (run.seasonOutcome) return practiceVerdict(run.seasonOutcome);
   if (run.followupFinding) return run.followupFinding;

@@ -4,6 +4,7 @@ import { projectSchema } from './profile.js';
 import { createPortfolio } from './portfolio.js';
 import { needFor, preparePreference } from './need.js';
 import { previewItem, reviewStatus, testedProjectNeed } from './reevaluation.js';
+import { practiceSummary } from './practice-import.js';
 
 const questionText = z.string().trim().min(1).max(600);
 const assignment = z.object({ projectId: z.uuid(), questionId: z.uuid().optional() });
@@ -103,6 +104,7 @@ export function createLibrary(db, normalizeUrl) {
     json_extract(data,'$.followup.projectName') AS followupProject, json_extract(data,'$.followup.question') AS followupQuestion,
     json_extract(data,'$.followup.projectId') AS followupProjectId, json_extract(data,'$.followup.kind') AS followupKind,
     json_extract(data,'$.trial.official.outcome') AS officialOutcome, json_extract(data,'$.trial.season.outcome') AS seasonOutcome,
+    json_extract(data,'$.trial.practice.referenceId') AS practiceReference,
     json_extract(data,'$.assessment.followupCheck.explanation') AS followupFinding,
     json_extract(data,'$.trial.command') AS command, json_extract(data,'$.need.text') AS needText,
     json_extract(data,'$.trial.scenario.scope') AS scenarioScope,
@@ -219,6 +221,7 @@ export function createLibrary(db, normalizeUrl) {
         );
         const source = loadRun(latestReport.id);
         repo.testedNeed = testedProjectNeed(source, project);
+        if (project) repo.practice = practiceSummary(source);
         // A two-seat comparison belongs to the bot-filled trial it reproduces.
         const leagueParents = new Set([source.id]);
         for (const run of history)

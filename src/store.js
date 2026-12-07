@@ -20,6 +20,12 @@ export function openStore(home) {
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created TEXT NOT NULL, owner INTEGER, data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS mcp_tasks (
+      id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE REFERENCES runs(id), updated TEXT NOT NULL
+    );
+    CREATE TRIGGER IF NOT EXISTS mcp_task_progress AFTER UPDATE OF data ON runs BEGIN
+      UPDATE mcp_tasks SET updated=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE run_id=NEW.id;
+    END;
     CREATE UNIQUE INDEX IF NOT EXISTS one_active_run ON runs((1)) WHERE owner IS NOT NULL;`);
   db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS followup_request ON runs(
     json_extract(data,'$.followup.parentId'),json_extract(data,'$.followup.requestId'))
@@ -218,12 +224,22 @@ export function openStore(home) {
             JSON.stringify(job),
             repo.id,
           );
+          if (options.taskId)
+            db.prepare('INSERT INTO mcp_tasks(id,run_id,updated) VALUES(?,?,?)').run(
+              options.taskId,
+              job.id,
+              job.created,
+            );
         });
       } catch (e) {
         if (e.errcode === 2067) throw Object.assign(new Error('Eine Probe läuft bereits.'), { status: 409 });
         throw e;
       }
       return job;
+    },
+    task(taskId) {
+      const row = db.prepare('SELECT run_id,updated FROM mcp_tasks WHERE id=?').get(taskId);
+      return row ? { taskId, updated: row.updated, job: this.get(row.run_id) } : null;
     },
     get(id) {
       const row = db.prepare('SELECT data,repo_id FROM runs WHERE id=?').get(id);

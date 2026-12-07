@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+7. Dezember 2026 · **MCP mit Skills und Tasks umgesetzt.** Das laufende [Labor](http://127.0.0.1:4382/#profil) bietet unter „Connect an AI client“ kopierbare Konfigurationen für Codex, Claude Code und Antigravity. Die [Anleitung](README.md#mcp-integration) erklärt die drei Workflows, 15 Werkzeuge und den Zugriff ohne Erweiterungen.
+
+1. **Umgesetzt.** Die Skills durchsuchen öffentliche sichtbare Sterne mit Projektbezug, starten auf Wunsch Proben und erklären vorhandene Belege. Mehrere gewählte Proben laufen clientgesteuert nacheinander. Der Laborprozess trägt die laufende Probe unabhängig von der stdio-Verbindung. Für das Abbrechen ist der separate, in SQLite gespeicherte Schlüssel nötig. Laufende Container können ihre Phase abschließen. Ein Laborneustart markiert unterbrochene Proben. Archiv, Beobachten und Ablehnen bleiben wirksam.
+2. **Geprüft.** 106 Tests mit `npm test` und die Browserprüfung `npm run test:ui` bestanden. Geprüft wurden Protokoll 2026-07-28 mit und ohne Tasks, älterer SDK-Client 2025-11-25, Wiederverbinden, Abbruch, unbekannte Schlüssel, Fehler im Checkout, gespeicherter Beispielbefund und fehlender Score. Die Browserprüfung simuliert das Kopierziel. In der Sichtprüfung verdeckte die globale Kopiermeldung Eingaben, die Vorschau schnitt eine Zeile an und die Hinweise zur Projektfreigabe waren widersprüchlich. Die Bestätigung steht jetzt direkt am Knopf, die Vorschau wächst mit und die Freigabe ist erklärt. Bestehende Doppelungen in der mobilen Navigation und gekürzte Fragen in der Werkbank bleiben außerhalb dieser MCP-Änderung.
+3. **Praktischer Stand.** In getrennten temporären Einstellungen erkannte Codex 15 Werkzeuge und drei Ressourcen. Claude Code verband sich. Antigravity bestätigte die Registrierung. Native Skill- und Task-Ausführung der drei Produkte in einem Modellchat ist unbestätigt. Keine persönliche Clientkonfiguration geändert. Nach Neustart im persönlichen Labor per MCP lesend geprüft, dass alle 18 Proben erhalten sind, Nakama für Neon Coil an erster Stelle der Suche „multiplayer backend“ steht, die 90 Punkte zur Übungsrangliste gehören und der City-League-Bericht separat bleibt. CorvinOS bleibt abgelehnt. Keine neue persönliche Probe ausgelöst.
+
+## Vorheriger Stand zur kompakten Werkbank
+
 7. Dezember 2026 · **Variante A umgesetzt.** Die [kompakte Werkbank](http://127.0.0.1:4382/#repos) läuft lokal mit dem vorhandenen Labor. Grundlage sind die [Bedienungsprüfung](docs/bedienung-2026-12-07.md) und die Auswahl der Werkbank als Einstieg. Die Gestaltungsregeln stehen in [DESIGN.md](DESIGN.md).
 
 1. **Einstieg umgesetzt.** Eine gespeicherte Adresse ohne eigene Probe lässt sich mit Profil in einem Klick starten. Ohne Profil öffnet „Set up trial“ die vorbelegte Eingabe mit Anbieter, optionalem Projekt, sofern vorhanden, und Bedarf. Bei archivierten, beobachteten oder abgelehnten Adressen führt die Eingabe zur Entscheidung. Es gibt dort kein irreführendes „Save only“ mehr.

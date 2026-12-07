@@ -125,7 +125,9 @@ For a mixed project the runner selects one suite. Desktop interaction, GPU workl
 
 ## MCP integration
 
-The bundled stdio server uses the official TypeScript SDK v2. While the lab is running, configure your MCP client with the absolute script path shown under **Settings → Local configuration**. [MCP protocol versioning](https://modelcontextprotocol.io/specification/versioning)
+Keep the local lab running with `npm start`. Open **Settings → Connect an AI client → MCP setup** and choose Codex, Claude Code or Antigravity. Merge the generated entry into the client's configuration. It includes the absolute Node and server paths and the current lab port. A minimal JSON example follows.
+
+Only connect trusted local clients. They can access reports and project details, change the profile and start trials using the configured AI provider. The server uses stdio and the existing loopback lab. No remote listener or separate API key is required.
 
 ```json
 {
@@ -138,8 +140,30 @@ The bundled stdio server uses the official TypeScript SDK v2. While the lab is r
 }
 ```
 
+### Skills and background work
+
+Try asking *Find multiplayer backends in my GitHub stars for Neon Coil. Compare the strongest candidates and test the best one.* For discovery alone, omit the request to test.
+
+The [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) exposes three bundled workflows through `skills/list`, `skills/get` and `resources/read`. The same instructions are available through `get_workflow` without native skill support.
+
+- [Find project tools](skills/find-project-tools/SKILL.md) searches visible public stars, resolves project names and weighs evidence. Project-only searches use saved matches. A keyword search can surface additional ideas without a prior match.
+- [Evaluate a repository](skills/evaluate-repository/SKILL.md) runs the existing lab and preserves previous decisions. The client sequences multiple requested trials, one at a time. Closing the client leaves the active run in the lab. Further candidates require the client to resume the workflow.
+- [Review evidence](skills/review-evidence/SKILL.md) explains the saved score in its original scope, subsequent tests and remaining questions.
+
+The [2026-07-28 Tasks extension](https://github.com/modelcontextprotocol/ext-tasks/blob/main/specification/2026-07-28/tasks.md) is negotiated per request. When a client declares `io.modelcontextprotocol/tasks`, `start_evaluation` returns a durable task handle. Poll `tasks/get` at the returned interval for progress and the inline terminal result. `tasks/cancel` requests a cooperative stop. Checkout and AI processes can stop immediately. Container work can finish its current phase before the lab releases the trial slot. `tasks/update` acknowledges late input for known tasks. Trials request no additional input while running. The server uses polling and does not publish task notifications.
+
+Without the extension, `start_evaluation` returns the run ID, report URL and a private cancellation key. Follow the run with `get_evaluation` and stop it with `cancel_evaluation`. Keep the key or task ID private. A public run ID cannot cancel work. Reconnecting a client preserves task access by handle. If the lab process itself stops, interrupted work is reported after restart. Cancellation retains the report and any trial files for the normal cleanup preview.
+
+A completed task can contain a failed checkout, an inconclusive trial or a negative verdict. Check `isError`, scope and evidence. A missing score stays empty. Task handles are stored separately from ordinary trial history in the same SQLite database.
+
+### Tools
+
 | Tool | Purpose |
 | --- | --- |
+| get_workflow | List workflows or read one by name. |
+| search_stars | Search public, visible stars, with optional project and keyword filters. |
+| get_repository_context | Read one repository's decision, saved score, source trial and recent follow-ups. |
+| cancel_evaluation | Request a stop with the cancellation key returned to a client without Tasks. |
 | get_workspace | Read projects, questions, repository links and saved state. |
 | save_repository | Save a GitHub repository and optionally link a project or question. |
 | get_repository_updates | Compare GitHub with the last executed trial. |
@@ -147,7 +171,7 @@ The bundled stdio server uses the official TypeScript SDK v2. While the lab is r
 | import_kajuto_projects | Sync the local Kajuto portfolio. |
 | record_project_fit | Save a suggested use with its project source, report and next trial. |
 | get_profile / set_profile | Read or replace interests, projects and provider. |
-| start_evaluation | Start a trial and return its ID. |
+| start_evaluation | Start a public repository trial and return a task or run ID. |
 | list_evaluations / get_evaluation | List trials or read progress and the finished report. |
 
-Run `npm test` for backend and MCP checks, including all eleven tools. Run `npm run test:ui` for the workbench-to-report flow, project links, filters, scores, archive decisions and scoped cleanup in a temporary lab. The browser check uses installed Google Chrome or the Chromium executable in `CHROME_PATH`.
+Run `npm test` for backend and MCP checks, including all fifteen tools, both MCP modes and reconnects. Run `npm run test:ui` for the workbench-to-report flow, project links, filters, scores, archive decisions and scoped cleanup in a temporary lab. The browser check uses installed Google Chrome or the Chromium executable in `CHROME_PATH`.

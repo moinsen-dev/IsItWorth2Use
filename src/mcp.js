@@ -1,6 +1,9 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
+import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
+import { readFile } from 'node:fs/promises';
+import { registerTasks, toolResult } from './mcp-tasks.js';
 import { fitSchema } from './portfolio.js';
 import { profileSchema } from './profile.js';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +14,15 @@ try {
   if (error.code !== 'ENOENT') throw error;
 }
 const base = 'http://127.0.0.1:' + Number(process.env.LAB_PORT || 4382);
-async function request(path, method = 'GET', payload) {
+const root = new URL('../skills/', import.meta.url);
+const catalog = await loadSkills(fileURLToPath(root), { strict: true });
+const workflows = new Map();
+for (const { frontmatter } of catalog.entries) {
+  const text = await readFile(new URL(frontmatter.name + '/SKILL.md', root), 'utf8');
+  workflows.set(frontmatter.name, { ...frontmatter, text });
+}
+
+async function lab(path, method = 'GET', payload) {
   try {
     const res = await fetch(base + path, {
       method,
@@ -23,18 +34,17 @@ async function request(path, method = 'GET', payload) {
       ),
     });
     const data = await res.json();
-    return { isError: !res.ok, content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+    return { ok: res.ok, status: res.status, data };
   } catch {
     return {
-      isError: true,
-      content: [
-        {
-          type: 'text',
-          text: 'The local lab is unavailable. Run npm start from the project directory.',
-        },
-      ],
+      ok: false,
+      data: { error: 'The local lab is unavailable. Run npm start from the project directory.' },
     };
   }
+}
+async function request(...args) {
+  const { ok, data } = await lab(...args);
+  return toolResult(data, !ok);
 }
 serveStdio(() => {
   const server = new McpServer({
@@ -49,6 +59,33 @@ serveStdio(() => {
       handler,
     );
   }
+  catalog.attach(server);
+  const start = registerTasks(server, lab, base);
+  tool(
+    'get_workflow',
+    'List the lab workflows or read a complete skill by name. Use when native Skills are unavailable.',
+    z.object({ name: z.enum([...workflows.keys()]).optional() }),
+    true,
+    ({ name }) => toolResult(name ? workflows.get(name) : catalog.entries.map((s) => s.frontmatter)),
+  );
+  tool(
+    'search_stars',
+    'Search public, visible GitHub stars. Use short keywords and a project name or ID. With keywords, unmatched project candidates have empty matches. Without keywords, a project filters by saved matches.',
+    z.object({
+      query: z.string().trim().min(1).max(180).optional(),
+      project: z.string().trim().min(1).max(100).optional(),
+      limit: z.number().int().min(1).max(20).optional(),
+    }),
+    true,
+    (input) => request('/api/mcp/search', 'POST', input),
+  );
+  tool(
+    'get_repository_context',
+    'Read saved decisions, workbench score and recent trials for a GitHub URL or owner/repository.',
+    z.object({ url: z.string().max(250) }),
+    true,
+    (input) => request('/api/mcp/context', 'POST', input),
+  );
   tool(
     'get_profile',
     'Read the trial profile, projects and configured assessment CLI.',
@@ -68,17 +105,20 @@ serveStdio(() => {
   );
   tool(
     'start_evaluation',
-    'Start an isolated trial of a public GitHub repository. The lab prepares supported dependencies and can repair setup once. Without linked or selected projects the AI can choose matching Kajuto projects. Returns a run ID for get_evaluation.',
+    'Start an isolated trial of a public GitHub repository. The lab prepares supported dependencies and can repair setup once. Without linked or selected projects the AI can choose matching Kajuto projects. Returns a background task when supported, otherwise a run ID for get_evaluation and a private cancellationKey.',
     z.object({ url: z.string().max(250), projectIds: z.array(z.uuid()).max(8).optional() }),
     false,
-    (input) => request('/api/runs', 'POST', input),
+    start,
   );
   tool(
-    'list_evaluations',
-    'List trials, status and verdicts, newest first.',
-    z.object({}),
-    true,
-    () => request('/api/runs'),
+    'cancel_evaluation',
+    'Request cancellation of a trial started through MCP. Only use when the user asks to stop it. Check get_evaluation for the final state.',
+    z.object({ cancellationKey: z.uuid() }),
+    false,
+    ({ cancellationKey }) => request('/api/mcp/tasks/' + cancellationKey + '/cancel', 'POST', {}),
+  );
+  tool('list_evaluations', 'List trials, status and verdicts, newest first.', z.object({}), true, () =>
+    request('/api/runs'),
   );
   tool(
     'get_evaluation',

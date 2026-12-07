@@ -147,9 +147,16 @@ export async function automatedTrial(
   job,
   source,
   health,
-  { plan = requestAssessment, execute = tryRepository, manifest = pythonManifest, wheels = withWheels } = {},
+  {
+    signal,
+    plan = requestAssessment,
+    execute = tryRepository,
+    manifest = pythonManifest,
+    wheels = withWheels,
+  } = {},
 ) {
   const { profile } = job;
+  const choose = (...args) => plan(...args, signal);
   const command = recipe(source.files, source.evidence.docs)?.command;
   const python = command?.includes('pytest');
   const readme =
@@ -174,9 +181,20 @@ export async function automatedTrial(
           focus,
           [health.description, ...(health.topics || []), readme].join(' '),
         );
-  const run = (options) =>
-    execute(source, job.id, job.revisit, job.url, health.release?.tag, job.followup?.question, options);
-  const standard = () => (['npm', 'node'].includes(command?.[0]) ? nodeTrial(store, job, run, plan) : run());
+  const run = (options) => {
+    signal?.throwIfAborted();
+    return execute(
+      source,
+      job.id,
+      job.revisit,
+      job.url,
+      health.release?.tag,
+      job.followup?.question,
+      options,
+    );
+  };
+  const standard = () =>
+    ['npm', 'node'].includes(command?.[0]) ? nodeTrial(store, job, run, choose) : run();
   if (!python && !candidates.length) return standard();
   const report = (job.automation = { projects: [], attempts: [] });
   store.save(job);
@@ -214,8 +232,10 @@ export async function automatedTrial(
   for (let i = 0; i < 2; i++) {
     let suggested;
     try {
-      suggested = await plan(profile, schema, prompt(input));
+      suggested = await choose(profile, schema, prompt(input));
+      signal?.throwIfAborted();
     } catch (error) {
+      signal?.throwIfAborted();
       report.warning = error.name === 'ZodError' ? 'Invalid AI setup plan.' : error.message;
       if (result) break;
       suggested = {

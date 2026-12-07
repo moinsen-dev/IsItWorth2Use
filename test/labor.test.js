@@ -80,14 +80,20 @@ test('Nur öffentliche npm-Tarballs mit eingetragener SHA512-Prüfsumme', () => 
     assert.throws(() => planPackages(lock(url)));
 });
 
-test('Echter MCP-Client entdeckt die elf Werkzeuge und ruft sie mit Revision 2026-07-28 auf', async () => {
+test('Echter MCP-Client entdeckt 15 Werkzeuge und spricht Revision 2026-07-28', async () => {
   const requests = [];
   const backend = createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
     requests.push([req.method, req.url, body]);
     res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ ok: true }));
+    res.end(
+      JSON.stringify(
+        req.url === '/api/mcp/tasks'
+          ? { job: { id: 'trial', status: 'checkout' }, taskId: 'private-key' }
+          : { ok: true },
+      ),
+    );
   });
   await new Promise((resolve) => backend.listen(0, '127.0.0.1', resolve));
   const client = new Client(
@@ -105,7 +111,7 @@ test('Echter MCP-Client entdeckt die elf Werkzeuge und ruft sie mit Revision 202
     assert.equal(client.getNegotiatedProtocolVersion(), '2026-07-28');
     assert.equal(client.getServerVersion().name, 'isitworth2use');
     assert.equal(client.getServerVersion().title, 'IsItWorth2Use · Repository lab');
-    assert.equal((await client.listTools()).tools.length, 11);
+    assert.equal((await client.listTools()).tools.length, 15);
     const id = '00000000-0000-4000-8000-000000000001';
     for (const [name, args] of [
       ['get_profile', {}],
@@ -132,7 +138,12 @@ test('Echter MCP-Client entdeckt die elf Werkzeuge und ruft sie mit Revision 202
     ]) {
       const result = await client.callTool({ name, arguments: args });
       assert.equal(result.isError, false);
-      assert.deepEqual(JSON.parse(result.content[0].text), { ok: true });
+      const value = JSON.parse(result.content[0].text);
+      if (name === 'start_evaluation') {
+        assert.equal(value.id, 'trial');
+        assert.equal(value.cancellationKey, 'private-key');
+        assert.notEqual(result.resultType, 'task');
+      } else assert.deepEqual(value, { ok: true });
     }
     assert.deepEqual(
       requests.map((r) => r[1]),
@@ -140,7 +151,7 @@ test('Echter MCP-Client entdeckt die elf Werkzeuge und ruft sie mit Revision 202
         '/api/profile',
         '/api/profile',
         '/api/runs',
-        '/api/runs',
+        '/api/mcp/tasks',
         '/api/runs/' + id,
         '/api/workspace',
         '/api/repositories',

@@ -22,7 +22,7 @@ async function review(store, job, getAssessment) {
   }
 }
 
-export async function evaluate(store, home, job) {
+export async function evaluate(store, home, job, signal) {
   if (['neon-season', 'neon-official'].includes(job.followup?.kind)) {
     job.status = 'test';
     store.save(job);
@@ -52,7 +52,8 @@ export async function evaluate(store, home, job) {
   }
   const maturity = projectMaturity(job.url);
   try {
-    const source = await checkout(job.url, join(home, 'proben', job.id));
+    const source = await checkout(job.url, join(home, 'proben', job.id), signal);
+    signal?.throwIfAborted();
     job.commit = source.evidence.commit;
     job.files = source.evidence.files;
     job.documents = [...Object.keys(source.evidence.docs), ...Object.keys(source.evidence.excerpts)];
@@ -62,16 +63,28 @@ export async function evaluate(store, home, job) {
     const [health, audit, trial] = await Promise.all([
       maturity,
       dependencyAudit(packages),
-      maturity.then((health) => automatedTrial(store, job, source, health)),
+      maturity.then((health) => {
+        signal?.throwIfAborted();
+        return automatedTrial(store, job, source, health, { signal });
+      }),
     ]);
     job.maturity = health;
     job.engineering = { ...code, dependencies: audit };
     job.trial = trial;
-    await review(store, job, () => assess(job, { ...source.evidence, engineering: job.engineering }));
+    signal?.throwIfAborted();
+    await review(store, job, () =>
+      assess(job, { ...source.evidence, engineering: job.engineering }, undefined, signal),
+    );
   } catch (e) {
-    job.maturity = await maturity;
+    if (!signal?.aborted) job.maturity = await maturity;
     job.status = 'fehlgeschlagen';
     job.error = e.message;
+  }
+  if (signal?.aborted) {
+    job.status = 'abgebrochen';
+    job.cancelled = true;
+    job.error = 'Trial cancelled by the MCP client.';
+    delete job.assessment;
   }
   job.finished = new Date().toISOString();
   store.save(job, null);

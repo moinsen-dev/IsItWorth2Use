@@ -138,7 +138,7 @@ export async function assessSeason(job, parent) {
   };
 }
 
-export async function assess(job, evidence, request = requestAssessment) {
+export async function assess(job, evidence, request = requestAssessment, signal) {
   const profile = job.profile;
   let base = forNeed(job.revisit ? revisitSchema : schema, job);
   if (neonProject(job)) base = base.extend({ nextRecipe: z.enum(['neon-season', 'evidence']) }).strict();
@@ -178,7 +178,7 @@ export async function assess(job, evidence, request = requestAssessment) {
       followupQuestion: job.followup?.question,
     }),
   ].join('\n');
-  const valid = checkNeed(await request(profile, format, prompt), job);
+  const valid = checkNeed(await request(profile, format, prompt, signal), job);
   if (job.followup) valid.followupCheck = checkedReason(valid.followupCheck, job.trial);
   if (job.revisit) valid.reasonCheck = checkedReason(valid.reasonCheck, job.trial);
   if (
@@ -190,10 +190,11 @@ export async function assess(job, evidence, request = requestAssessment) {
   return valid;
 }
 
-export async function requestAssessment(profile, format, prompt) {
+export async function requestAssessment(profile, format, prompt, signal) {
+  signal?.throwIfAborted();
   const jsonSchema = schemaJson(format);
   const cwd = await mkdtemp(join(tmpdir(), 'worth-review-'));
-  const opts = { cwd, timeout: 150_000, limit: 100_000 };
+  const opts = { cwd, signal, timeout: 150_000, limit: 100_000 };
   let output;
   try {
     let result;

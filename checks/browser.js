@@ -809,6 +809,28 @@ try {
   const gh = page.getByRole('region', { name: 'GitHub connection' });
   await settings.click();
   await gh.getByText('Public only').waitFor();
+  await page.getByText('MCP setup', { exact: true }).click();
+  const config = page.getByLabel('MCP server configuration');
+  assert.match(await config.inputValue(), /^\[mcp_servers\.isitworth2use\]/);
+  await page.getByLabel('Client configuration').selectOption('claude');
+  const entry = JSON.parse(await config.inputValue()).mcpServers.isitworth2use;
+  assert.equal(entry.env.LAB_PORT, String(port));
+  assert.equal(entry.command, process.execPath);
+  assert.match(entry.args[0], /\/src\/mcp\.js$/);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (value) => { window.copied = value; } },
+    });
+  });
+  await page.getByRole('button', { name: 'Copy configuration' }).click();
+  assert.equal(await page.evaluate(() => window.copied), await config.inputValue());
+  await page.locator('#mcp-status').getByText('Copied.', { exact: true }).waitFor();
+  await page.evaluate(() => { delete navigator.clipboard; });
+  await page.getByLabel('Client configuration').selectOption('agy');
+  assert.deepEqual(JSON.parse(await config.inputValue()).mcpServers.isitworth2use, entry);
+  assert.equal(await page.locator('#mcp-status').textContent(), '');
+  await page.getByLabel('Client configuration').selectOption('codex');
   await screenshot('settings-public');
   await gh.getByRole('button', { name: 'Connect GitHub' }).click();
   await gh.getByRole('button', { name: 'Sign in on GitHub' }).click();
@@ -827,6 +849,7 @@ try {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.evaluate(() => (document.documentElement.style.fontSize = '19px'));
+  assert(await config.evaluate((el) => el.scrollHeight <= el.clientHeight + 1));
   await screenshot('settings-dark');
   await gh.getByRole('link', { name: '1 private' }).click();
   await page.waitForURL('**/#stars/private');

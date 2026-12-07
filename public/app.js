@@ -55,8 +55,8 @@ function profileView(projectList, returnRepoId, returnDashboard, stars, current)
     <div class="grid"><section class="card"><h2>Trial profile</h2><form id="profile"><label>Your interests<textarea name="interests" maxlength="2000" required placeholder="e.g. local speech generation, multilingual content, ease of setup">${esc(profile?.interests)}</textarea></label>
     <fieldset><legend>Your projects <span class="muted">(optional)</span></legend><div id="projects"></div><button id="add" type="button" class="subtle">+ Add project</button></fieldset>
     <label class="check-line"><input type="checkbox" name="includeKajuto" ${profile?.includeKajuto ? 'checked' : ''}> Include the entire Kajuto portfolio in a trial</label>
-    <p class="hint">By default, if no Kajuto project is linked or selected, the AI sees up to 12 matching project summaries and can choose up to three projects for this trial. Only those choices include open questions.</p>
-    <small>This shares names, short descriptions, project status and open questions with the AI. Otherwise it receives your manually added projects and the projects linked to this repository.</small>
+    <p class="hint">Trials include manual projects and any linked or selected projects. If none are linked or selected, the AI can choose up to three more from up to 12 matching Kajuto summaries.</p>
+    <small>Included projects share names, descriptions, status and open questions with the AI. Enabling the entire portfolio includes every available Kajuto project.</small>
     <p><a href="#projekte">View or import Kajuto projects →</a></p>
     <label>AI for assessment<select name="provider">${Object.entries(system.providers)
       .map(
@@ -67,7 +67,46 @@ function profileView(projectList, returnRepoId, returnDashboard, stars, current)
     <small>The selected CLI receives interests, project descriptions, repository excerpts and the trial log.</small></label>
     <p class="error" role="alert"></p><button>${first ? 'Save profile' : 'Save changes'}</button></form></section>
     <aside class="card aside"><h2>How trials work</h2><ol><li>Paste a GitHub link.</li><li>The lab checks out a revision and runs available tests.</li><li>Review the verdict, project fit and open questions.</li></ol><a class="textlink" href="#beispiel">View the MimVox example report →</a>
-    <div class="divider"></div><details><summary>Local configuration</summary><div class="keyvalue hint"><div><b>Trial directory</b><code>${esc(system.workspace)}</code></div><div><b>Docker context</b>${esc(system.docker)}</div><div><b>MCP over stdio</b><code>node ${esc(system.mcp)}</code></div></div></details></aside></div>`;
+    <div class="divider"></div>
+    <h2>Connect an AI client</h2>
+    <p>Search your stars, run a trial in the background or explain a score from a chat.</p>
+    <details class="hint"><summary>MCP setup</summary>
+      <div class="keyvalue hint">
+        <label>Client configuration<select id="mcp-client">
+          <option value="codex">Codex · TOML</option>
+          <option value="claude">Claude Code · JSON</option>
+          <option value="agy">Antigravity · JSON</option>
+        </select></label>
+        <small>Only connect trusted clients. They can read project details, change your profile and start trials with your configured AI.</small>
+        <textarea id="mcp-config" aria-label="MCP server configuration" rows="9" readonly spellcheck="false"></textarea>
+        <div><button type="button" class="subtle" id="copy-mcp">Copy configuration</button>
+          <small id="mcp-status" role="status"></small></div>
+        <small>Merge this entry into your client’s settings and keep the lab running.</small>
+        <div><b>Try asking</b>Which of my starred repositories could solve an open project question?</div>
+        <small>Clients without native Skills or Tasks can use <code>get_workflow</code> and follow trials with <code>get_evaluation</code>.</small>
+      </div>
+    </details>
+    <div class="divider"></div><details><summary>Local configuration</summary><div class="keyvalue hint"><div><b>Trial directory</b><code>${esc(system.workspace)}</code></div><div><b>Docker context</b>${esc(system.docker)}</div></div></details></aside></div>`;
+  const client = main.querySelector('#mcp-client');
+  const config = main.querySelector('#mcp-config');
+  const entry = { command: system.node, args: [system.mcp], env: { LAB_PORT: String(system.port) } };
+  const feedback = main.querySelector('#mcp-status');
+  client.onchange = () => {
+    feedback.textContent = '';
+    config.value = client.value === 'codex'
+      ? `[mcp_servers.isitworth2use]\ncommand = ${JSON.stringify(entry.command)}\nargs = ${JSON.stringify(entry.args)}\nenv = { LAB_PORT = "${system.port}" }`
+      : JSON.stringify({ mcpServers: { isitworth2use: entry } }, null, 2);
+  };
+  client.onchange();
+  main.querySelector('#copy-mcp').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(config.value);
+      feedback.textContent = 'Copied.';
+    } catch {
+      config.select();
+      feedback.textContent = 'Selected. Copy with your keyboard.';
+    }
+  };
   githubSettings(main.querySelector('.github-settings'), stars, current);
   const projects = main.querySelector('#projects');
   for (const p of projectList.filter((p) => !p.kajutoStatus)) projects.append(row(p));

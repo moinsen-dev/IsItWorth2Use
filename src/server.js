@@ -1,8 +1,10 @@
 import http from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from './store.js';
+import { repositoryContext, searchStars } from './mcp-library.js';
 import { githubUpdates, inspectArchiveChanges } from './github.js';
 import { followupPlan } from './followup.js';
 import { evaluate } from './evaluate.js';
@@ -81,10 +83,15 @@ async function body(req, limit = 64_000) {
   }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
+let active;
 function launch(job) {
-  void evaluate(store, home, job).catch((e) =>
-    console.error('Speichern der Probe fehlgeschlagen:', e.message),
-  );
+  const controller = new AbortController();
+  active = { id: job.id, controller };
+  void evaluate(store, home, job, controller.signal)
+    .catch((e) => console.error('Speichern der Probe fehlgeschlagen:', e.message))
+    .finally(() => {
+      if (active?.id === job.id) active = undefined;
+    });
 }
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -122,6 +129,8 @@ const server = http.createServer(async (req, res) => {
           workspace: home,
           docker: process.env.LAB_DOCKER_CONTEXT || 'Current Docker context',
           mcp: resolve(root, 'src/mcp.js'),
+          node: process.execPath,
+          port,
         });
       }
       if (path === '/api/runs') return json(store.list());
@@ -276,6 +285,36 @@ const server = http.createServer(async (req, res) => {
       );
     }
     if (req.method === 'PUT' && path === '/api/profile') return json(store.setProfile(await body(req)));
+    if (req.method === 'POST' && path === '/api/mcp/search') {
+      const data = await body(req);
+      return json(searchStars(data, store.library.workspace(), matcher.read().rows));
+    }
+    if (req.method === 'POST' && path === '/api/mcp/context') {
+      const { url } = await body(req);
+      return json(repositoryContext(url, store.library.workspace(), store.stars.list()));
+    }
+    // A task handle grants access to one trial and never appears in the public run history.
+    const task = /^\/api\/mcp\/tasks\/([\da-f-]{36})(\/cancel)?$/.exec(path);
+    if (task && req.method === (task[2] ? 'POST' : 'GET')) {
+      const current = store.task(task[1]);
+      if (!current) return json({ error: 'Unknown task.' }, 404);
+      if (!task[2]) return json(current);
+      await body(req);
+      if (active?.id === current.job.id) active.controller.abort();
+      return json({});
+    }
+    if (req.method === 'POST' && path === '/api/mcp/tasks') {
+      const data = await body(req);
+      const { blocked } = repositoryContext(data?.url, store.library.workspace(), store.stars.list());
+      if (blocked) return json({ error: blocked }, 409);
+      const taskId = randomUUID();
+      const job = store.start(data?.url, 'en', undefined, data?.projectIds, null, undefined, { taskId });
+      launch(job);
+      return json(
+        { taskId, updated: job.created, job: { id: job.id, created: job.created, status: job.status } },
+        202,
+      );
+    }
     if (req.method === 'POST' && path === '/api/runs') {
       const data = await body(req);
       const job = store.start(

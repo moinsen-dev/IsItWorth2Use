@@ -14,13 +14,14 @@ const gitEnv = {
   GIT_LFS_SKIP_SMUDGE: '1',
 };
 
-export async function checkout(url, dir) {
+export async function checkout(url, dir, signal) {
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const git = async (args, opts = {}) => {
+    signal?.throwIfAborted();
     const res = await run(
       'git',
       ['-c', 'core.hooksPath=/dev/null', '-c', 'http.followRedirects=false', ...args],
-      { cwd: dir, env: gitEnv, ...opts },
+      { cwd: dir, env: gitEnv, signal, ...opts },
     );
     if (res.code !== 0 || res.timedOut || res.truncated)
       throw new Error(

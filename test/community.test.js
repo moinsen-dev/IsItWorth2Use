@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { openStore } from '../src/store.js';
-import { communityClient } from '../src/community.js';
+import { communityClient, localPool, publicPool } from '../src/community.js';
 import { createPool } from '../src/community-pool.js';
 import { publicRepo, technicalChecks } from '../src/community-protocol.js';
 
@@ -375,4 +376,62 @@ test('Unsecured remote hosts, credentials and path-based destinations are refuse
     'https://example.org?token=unsafe',
   ])
     assert.throws(() => open('invalid', url), /HTTPS origin/);
+});
+
+test('Switching from the local preview to the shared default never migrates consent or trials', async (t) => {
+  const { open, close } = await setup(t);
+  const local = open('local-preview', localPool);
+  enable(local);
+  finish(local);
+  assert.equal(local.community.queue().length, 1);
+  close(local);
+  const shared = open('local-preview', publicPool);
+  assert.equal(shared.community.status().origin, 'https://isitworth2use.moinsen.dev');
+  assert.equal(shared.community.enabled(), false);
+  assert.equal(shared.community.status().pending, 0);
+  enable(shared);
+  assert.deepEqual(shared.community.queue(), []);
+});
+
+test('The dedicated tunnel requires HTTPS, limits uploads per address and exposes no workbench routes', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'worth-tunnel-'));
+  const tunnelHost = new URL(publicPool).hostname;
+  const { server } = createPool(home, { tunnelHost });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    await rm(home, { recursive: true, force: true });
+  });
+  const call = (path, method = 'GET', overrides = {}) =>
+    new Promise((resolve, reject) => {
+      const req = httpRequest({
+        host: '127.0.0.1', port: server.address().port, path, method,
+        headers: {
+          host: tunnelHost, 'cf-connecting-ip': '192.0.2.1', 'x-forwarded-proto': 'https',
+          'content-type': 'application/json', ...overrides,
+        },
+      }, (res) => {
+        res.resume();
+        res.on('end', () => resolve(res));
+      });
+      req.on('error', reject);
+      req.end(method === 'POST' ? '{}' : undefined);
+    });
+  assert.equal((await call('/', 'GET', { host: 'example.com' })).statusCode, 403);
+  assert.equal((await call('/', 'GET', { 'cf-connecting-ip': '' })).statusCode, 403);
+  const insecure = { 'x-forwarded-proto': 'http' };
+  const redirect = await call('/v1/repos?q=test', 'GET', insecure);
+  assert.equal(redirect.statusCode, 308);
+  assert.equal(redirect.headers.location, publicPool + '/v1/repos?q=test');
+  assert.equal((await call('/v1/results', 'POST', insecure)).statusCode, 403);
+  for (const path of ['/api/profile', '/api/community', '/api/runs', '/api/stars', '/.env'])
+    assert.equal((await call(path)).statusCode, 404);
+  assert.equal((await call('/', 'HEAD')).statusCode, 200);
+  for (let i = 0; i < 6; i++) assert.equal((await call('/v1/results', 'POST')).statusCode, 400);
+  const limited = await call('/v1/results', 'POST');
+  assert.equal(limited.statusCode, 429);
+  assert.equal(limited.headers['retry-after'], '60');
+  assert.equal((await call('/v1/repos')).statusCode, 200);
+  assert.equal((await call('/v1/results', 'POST', { 'cf-connecting-ip': '2001:db8::1' })).statusCode, 400);
 });

@@ -16,7 +16,7 @@ Paste a GitHub URL or `owner/repository` and press **Enter** or **Run trial**. T
 
 ## Community pool
 
-Open [Community pool](http://127.0.0.1:4382/#community) to search technical results by GitHub owner or repository. A visitor can also open the [standalone view](http://127.0.0.1:4383/) without a lab, GitHub account or AI provider. A result in your workbench links to your saved decision. **Set up my trial** prepares the regular intake without starting a paid request.
+Open [Community pool](http://127.0.0.1:4382/#community) to search technical results by GitHub owner or repository. A visitor can also open the [public HTTPS view](https://isitworth2use.moinsen.dev/) without a lab, GitHub account or AI provider. A result in your workbench links to your saved decision. **Set up my trial** prepares the regular intake without starting a paid request.
 
 Each person runs **one private lab under their own OS account**, with their own `LAB_HOME`, GitHub CLI identity, star inbox, projects, provider and history. The lab on port 4382 remains loopback-only. Sharing a lab or exposing the workbench to the network would expose its personal data and allow trials using its owner’s quota. Keep personal installations separate, including their CLI credential stores. Changing the GitHub identity inside one workspace does not create a new private workspace.
 
@@ -24,7 +24,19 @@ Each person runs **one private lab under their own OS account**, with their own 
 
 ### Connect several workbenches
 
-By default, `npm start` starts the local workbench and a separate loopback HTTP listener for the pool on port 4383. Their databases are separate. A second lab on the same machine can point to that listener with `COMMUNITY_URL=http://127.0.0.1:4383`, a different `LAB_PORT` and a private `LAB_HOME`. Use a separate OS account for each person.
+Run `npm start` on your own machine. The workbench and MCP now use [the shared pool](https://isitworth2use.moinsen.dev/) by default. Opening Community pool sends the search to that host. Anyone can read the results. To contribute, check the exact destination in [Settings → Community sharing](http://127.0.0.1:4382/#profil/sharing), choose **Enable automatic sharing**, then start a new public trial. Check the report for the submission receipt. Consent for a previous local pool does not apply to this address.
+
+If your workbench already supports community sharing but still starts a local pool, point it at the shared service from its project folder:
+
+```sh
+COMMUNITY_URL=https://isitworth2use.moinsen.dev npm start
+```
+
+For a local-only pool use `npm run start:local`. This explicitly uses the separate [loopback listener](http://127.0.0.1:4383/) and its original database, even if a different URL is configured. To keep MCP on the same local destination, set `COMMUNITY_URL=http://127.0.0.1:4383` in its environment too. A second lab on the same computer can use that URL with `npm start`, a different `LAB_PORT` and its own private `LAB_HOME`. Use a separate OS account per person.
+
+### Operate a pool
+
+[Production setup and verification](deploy/pool/README.md) cover the standalone HTTPS service at `isitworth2use.moinsen.dev`.
 
 For a shared installation, run only the pool service on the host. It requires Node.js and the project dependencies. No Docker, AI access or personal database is needed.
 
@@ -32,7 +44,7 @@ For a shared installation, run only the pool service on the host. It requires No
 POOL_HOME=/var/lib/isitworth2use-pool POOL_PORT=4383 npm run pool
 ```
 
-The service binds to 127.0.0.1. Put only its port behind a trusted HTTPS reverse proxy with request rate limits. Keep the data directory persistent and private. Set `COMMUNITY_URL` to that HTTPS origin in each lab before starting it. A configured origin disables the built-in listener. The client refuses credentials, path prefixes, query strings, non-loopback HTTP and redirects. A change of destination requires consent for the new host. The server serves the public web view, `GET /v1/repos?q=…&offset=0` and signed `POST /v1/results` only. No user account endpoints are exposed. Searches go to the configured pool. Its operator and reverse proxy can observe network metadata, including IP addresses. Minimize access logs.
+The service binds to 127.0.0.1 by default. Put only its port behind a trusted HTTPS reverse proxy with request rate limits. Keep the data directory persistent and private. Set `COMMUNITY_URL` to that HTTPS origin in each lab before starting it. The client refuses credentials, path prefixes, query strings, non-loopback HTTP and redirects. A change of destination requires consent for the new host. The server serves the public web view, `GET /v1/repos?q=…&offset=0` and signed `POST /v1/results` only. No user account endpoints are exposed. Searches go to the configured pool. Its operator and reverse proxy can observe network metadata, including IP addresses. Minimize access logs.
 
 ### What a contribution means
 

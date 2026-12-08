@@ -21,9 +21,10 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.LAB_PORT || 4382);
 const home = resolve(process.env.LAB_HOME || resolve(root, '.labor'));
 const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
-const store = openStore(home);
+const startLocalPool = process.argv.includes('--local-pool');
+const store = openStore(home, { communityUrl: startLocalPool ? localPool : undefined });
 let poolReady = true;
-if (process.argv.includes('--local-pool') && !process.env.COMMUNITY_URL) {
+if (startLocalPool) {
   const { server: pool } = createPool(process.env.POOL_HOME || resolve(root, '.community'));
   poolReady = false;
   pool.on('error', () => {

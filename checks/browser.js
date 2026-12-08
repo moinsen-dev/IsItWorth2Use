@@ -145,6 +145,8 @@ try {
   const visitor = await browser.newPage({ viewport: { width: 320, height: 780 } });
   await visitor.goto(communityUrl);
   await visitor.getByText('Mixed results').waitFor();
+  await visitor.getByText('Contribute from your workbench').click();
+  assert.equal(await visitor.locator('#connect-command').textContent(), 'COMMUNITY_URL=' + communityUrl + ' npm start');
   assert.equal(await visitor.locator('button').filter({ hasText: 'trial' }).count(), 0);
   assert.ok(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.doesNotMatch(await visitor.locator('body').innerText(), /Private test profile/);

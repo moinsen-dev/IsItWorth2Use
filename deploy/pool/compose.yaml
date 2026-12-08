@@ -1,0 +1,46 @@
+name: isitworth2use
+services:
+  pool:
+    build:
+      context: ../..
+      dockerfile: deploy/pool/Dockerfile
+    environment:
+      POOL_TUNNEL_HOST: isitworth2use.moinsen.dev
+    volumes:
+      - results:/data
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4383/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      start_interval: 2s
+      retries: 3
+  tunnel:
+    image: cloudflare/cloudflared:2026.10.7@sha256:4955524aeaa379e154023d5a027c250f7b35041a2e7e950cf13f144bc9b9c5ba
+    user: "${ORIGIN_UID:?}:${ORIGIN_GID:?}"
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    depends_on:
+      pool:
+        condition: service_healthy
+    volumes:
+      - ./tunnel.yml:/etc/cloudflared/config.yml:ro
+      - ${HOME}/.cloudflared/6c524a31-bbeb-47e5-8806-38b48bffd14a.json:/etc/cloudflared/credentials.json:ro
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    pids_limit: 64
+volumes:
+  results:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.250.89.64/28

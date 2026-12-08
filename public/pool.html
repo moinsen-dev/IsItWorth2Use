@@ -4,26 +4,44 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Community pool · IsItWorth2Use</title>
+    <meta name="description" content="Search public GitHub repositories for technical test results reported by IsItWorth2Use workbenches. Compare checks by commit and release." />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/community.css" />
     <script type="module" src="/pool.js"></script>
   </head>
-  <body>
+  <body class="public-pool">
     <header>
       <div class="top"><strong>IsItWorth2Use</strong> Public results</div>
     </header>
     <main>
       <h1>Community pool</h1>
       <p class="lede">
-        Technical checks from participating labs, grouped by revision and test. Each lab counts once per
-        check. A blocked setup leaves the result open.
+        Find out which tests passed, failed or were blocked for a specific GitHub revision.
       </p>
+      <details class="pool-about">
+        <summary>Contribute from your workbench</summary>
+        <p>In your workbench, open <strong>Settings → Community sharing</strong>.
+          If the destination differs, restart the workbench from its project folder with this command.</p>
+        <code id="connect-command"></code>
+        <p>Choose <strong>Enable automatic sharing</strong> and run a new trial.
+          The pool verifies the public repository and commit.
+          It stores the revision, test date, standard outcomes and a public signing key specific to that
+          repository. Older reports, stars, personal scores, private repositories and credentials stay local.</p>
+        <p>Turning sharing off stops future uploads. Accepted results stay in the pool.
+          Searches go to the pool. Its server and Cloudflare process connection data, including your IP
+          address, to deliver the service and limit abusive traffic.</p>
+      </details>
       <section id="public-list" aria-label="Community results"></section>
       <p class="hint">
-        Results are reported by labs. A lab represents an installation and does not verify a unique person.
-        GitHub visibility is checked periodically.
+        Each lab reports its own results and counts once per check and revision. One person can run
+        several labs. GitHub visibility is checked periodically.
       </p>
+      <footer class="pool-scope">
+        <a href="https://www.moinsen.dev/en/">By moinsen</a>
+        <a href="https://www.moinsen.dev/en/privacy">Privacy</a>
+        <a href="https://www.moinsen.dev/en/impressum">Legal notice</a>
+      </footer>
     </main>
   </body>
 </html>

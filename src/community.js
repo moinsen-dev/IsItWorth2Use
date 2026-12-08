@@ -3,6 +3,7 @@ import { atomic } from './library.js';
 import { contribution, listing, publicRepo, technicalChecks } from './community-protocol.js';
 
 export const localPool = 'http://127.0.0.1:4383';
+export const publicPool = 'https://isitworth2use.moinsen.dev';
 
 function poolOrigin(value) {
   const url = new URL(value);
@@ -22,7 +23,7 @@ function poolOrigin(value) {
 }
 
 // A consent record is bound to the exact destination. A change of host must never reroute an outbox.
-export function communityStore(db, endpoint = process.env.COMMUNITY_URL || localPool) {
+export function communityStore(db, endpoint = process.env.COMMUNITY_URL || publicPool) {
   const origin = poolOrigin(endpoint);
   const q = (sql) => db.prepare(sql);
   db.exec(`CREATE TABLE IF NOT EXISTS community_mode (id INTEGER PRIMARY KEY CHECK(id=1), origin TEXT);

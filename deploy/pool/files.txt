@@ -1,0 +1,16 @@
+deploy/pool/Dockerfile
+deploy/pool/Dockerfile.dockerignore
+deploy/pool/compose.yaml
+deploy/pool/tunnel.yml
+package.json
+package-lock.json
+src/pool-server.js
+src/community-pool.js
+src/community-protocol.js
+src/repository-url.js
+public/pool.html
+public/pool.js
+public/community-list.js
+public/community-checks.js
+public/community.css
+public/style.css

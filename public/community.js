@@ -14,7 +14,7 @@ export function sharingSettings(root, state) {
         <div><h3>Kept out of the pool</h3><p>Your stars, private repositories, projects, scores, decisions, code, logs, prompts and credentials.</p></div></div>
       <p class="hint">${local ? 'This pool runs on this computer. ' : 'Anyone with access to this pool can read its results. '}Earlier reports stay local. Turning sharing off cancels queued uploads. Results already received stay in the pool.</p>
       <details><summary>How to connect another lab</summary>
-      <p>Each person runs their own private workbench. Set <code>COMMUNITY_URL</code> to the same trusted HTTPS pool address at startup. Review the destination here before enabling sharing. Only expose the pool service to other people.</p></details>
+      <p>Each person runs their own private workbench. ${local ? 'This address is only available on your computer. Use <code>npm start</code> without a custom COMMUNITY_URL to join the public pool.' : 'To connect another workbench to this destination, start it with <code>COMMUNITY_URL=' + esc(origin) + ' npm start</code>.'} Check the address in Settings before enabling sharing. Keep the workbench on your own computer.</p></details>
       <div class="pool-actions"><button type="button" class="${enabled ? 'subtle' : ''}" data-mode>${enabled ? 'Turn off sharing' : 'Enable automatic sharing'}</button>
       ${pending ? '<button type="button" data-retry class="subtle">Retry pending uploads</button>' : ''}
       <a href="#community">Open community pool →</a>

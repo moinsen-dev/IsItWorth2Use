@@ -1,5 +1,9 @@
 import { createPool } from './community-pool.js';
 
 const port = Number(process.env.POOL_PORT || 4383);
-const { server } = createPool(process.env.POOL_HOME || '.community');
-server.listen(port, '127.0.0.1', () => console.log('Community pool running at http://127.0.0.1:' + port));
+const host = process.env.POOL_HOST || '127.0.0.1';
+const { server } = createPool(process.env.POOL_HOME || '.community', {
+  tunnelHost: process.env.POOL_TUNNEL_HOST,
+});
+server.listen(port, host, () => console.log('Community pool listening on ' + host + ':' + port));
+process.once('SIGTERM', () => server.close());

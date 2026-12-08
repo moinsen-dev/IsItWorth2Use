@@ -1,0 +1,6 @@
+tunnel: 6c524a31-bbeb-47e5-8806-38b48bffd14a
+credentials-file: /etc/cloudflared/credentials.json
+ingress:
+  - hostname: isitworth2use.moinsen.dev
+    service: http://pool:4383
+  - service: http_status:404

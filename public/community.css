@@ -1,6 +1,50 @@
 .pool-heading {
   margin-bottom: 12px;
 }
+.public-pool {
+  display: block;
+}
+.public-pool header {
+  min-height: 0;
+}
+.public-pool .top,
+.public-pool main {
+  max-width: 1152px;
+  margin-inline: auto;
+  padding-inline: clamp(18px, 4vw, 56px);
+}
+.public-pool .top {
+  position: static;
+  flex-flow: row wrap;
+  align-items: center;
+  padding-block: 12px;
+  min-height: 60px;
+}
+.public-pool main {
+  padding-block: clamp(24px, 4vw, 48px);
+}
+.public-pool footer {
+  padding-inline: 0;
+  justify-content: flex-start;
+  border-bottom: 0;
+}
+.public-pool .hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 20px;
+}
+#connect-command {
+  display: block;
+  padding: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.public-pool .pool-about p,
+.public-pool footer {
+  margin-block: 16px;
+}
 .pool-heading h1,
 body > main:has(#public-list) h1 {
   font-size: clamp(2rem, 4.1vw, 3.8rem);

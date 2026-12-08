@@ -2,6 +2,16 @@
 
 ## Übergabe
 
+8. Dezember 2026 · **[Community-Pool öffentlich über HTTPS erreichbar](https://isitworth2use.moinsen.dev/)**. [Persönliche Werkbank](http://127.0.0.1:4382/#community) · [Teilnahme](README.md#community-pool) · [Betrieb und Rücknahme](deploy/pool/README.md).
+
+1. **Veröffentlicht und geprüft.** Eigener Cloudflare-Tunnel und eigener persistenter Pool auf dem Moinsen-Server. Keine veröffentlichten Docker-Ports. HTTP wechselt auf HTTPS. Die Bot-Prüfung blockierte maschinelle Zugriffe und hat jetzt eine auf die exakten Poolrouten, Methoden und den Host begrenzte Ausnahme. Private Routen am Dienst mit 404 und von außen mit 403 geprüft. Die persönliche App lauscht nur auf 127.0.0.1.
+2. **Verbunden.** Die Werkbank und MCP verwenden standardmäßig den öffentlichen Pool. Neue Labore starten lesend. Udis [Freigabe](http://127.0.0.1:4382/#profil/sharing) ist für neue öffentliche Proben am HTTPS-Ziel aktiv. Alle 25 früheren Berichte haben dieselbe gemeinsame SHA-256-Prüfsumme wie vor dem Wechsel, null Altübertragungen. Der getrennte lokale Modus ist über `npm run start:local` geprüft.
+3. **Praktisch bestätigt.** Eine frische Installation auf demselben Mac hat Nakama `0425901138d6e47a171dcca1350124270fd33d28` mit Go-Paketen und Zwei-Client-Demo `v3.42.0` in Docker geprüft, ohne KI-Urteil. Nach automatischer Einreichung und Neuerstellung des Containers zeigen die [öffentliche API](https://isitworth2use.moinsen.dev/v1/repos?q=nakama), die Werkbank und die Serverdatenbank ein Labor und zwei bestandene Prüfungen. Wiederholung unverändert, Manipulation abgewiesen, Datenbankprüfung bestanden. Testlabor entfernt. 119 Tests und Browserlauf grün. Live-Suche, Teilnahmehinweis, Einstellungen und mobile Ansicht bis 320 Pixel geprüft. Leere Seitenleiste entfernt und Skripteinfügung am Proxy mit `no-transform` unterbunden.
+
+**Grenzen.** Das Werkbank-Repository ist privat. Die öffentliche Seite ist ohne Konto lesbar. Ein Testlabor belegt keine unabhängige zweite Person. Unangemeldete GitHub-Prüfungen können bei hoher Nutzung an das gemeinsame API-Limit stoßen. Der Pool führt keine fremden Tests aus und übernimmt keine persönlichen Bewertungen.
+
+## Vorheriger Stand zum lokalen Community-Pool
+
 8. Dezember 2026 · **[Community-Pool](http://127.0.0.1:4382/#community) lokal aktiv.** Die [Ansicht für Besucher](http://127.0.0.1:4383/) läuft auf einem getrennten Port. [Betrieb und Grenzen](README.md#community-pool). Entscheidung im Logbook unter „Projekt - IsItWorth2Use“, Abschnitt „Udis Entscheidung – Community-Pool, 8. Dezember 2026“.
 
 1. **Umgesetzt.** Ein privates Labor pro Person unter dem eigenen Betriebssystemkonto mit eigener Sterneliste und eigener KI-Anmeldung. Optionale Schlüssel für Codex und Claude Code werden nur an den gewählten Bewertungsprozess weitergegeben. Neue Installationen starten lesend. Im persönlichen Labor ist die Freigabe für den lokalen Pool eingeschaltet. Die Freigabe ist an das Ziel gebunden. Die Prüfsumme über alle 25 alten Berichte blieb gleich. Kein Altbericht wurde übertragen.

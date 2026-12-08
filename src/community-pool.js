@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer } from 'node:http';
+import { isIP } from 'node:net';
 import { publicRepo, verifiedEnvelope } from './community-protocol.js';
 
 const freshness = 60 * 60_000;
@@ -29,7 +30,7 @@ async function readEnvelope(req) {
 }
 
 // This service has no dependency on the personal store, the CLI or the trial runner.
-export function createPool(home, { request = fetch, now = Date.now } = {}) {
+export function createPool(home, { request = fetch, now = Date.now, tunnelHost } = {}) {
   mkdirSync(home, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(resolve(home, 'pool.sqlite'));
   const q = (sql) => db.prepare(sql);
@@ -131,8 +132,11 @@ export function createPool(home, { request = fetch, now = Date.now } = {}) {
     }
     return { total, entries };
   }
+  // Only enable this behind a dedicated Cloudflare Tunnel with no published origin ports.
+  const visitors = new Map();
+  const clearVisitors = setInterval(() => visitors.clear(), 60_000).unref();
   const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store, no-transform');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader(
       'Content-Security-Policy',
@@ -144,13 +148,39 @@ export function createPool(home, { request = fetch, now = Date.now } = {}) {
     };
     try {
       const { pathname, searchParams } = new URL(req.url, 'http://localhost');
-      if (req.method === 'GET' && assets.has(pathname)) {
+      if (tunnelHost) {
+        if (req.socket.remoteAddress === '127.0.0.1' && pathname === '/health' && req.method === 'GET') {
+          q('SELECT id FROM repos LIMIT 1').get();
+          return json(200, { ok: true });
+        }
+        const address = req.headers['cf-connecting-ip'];
+        if (req.headers.host !== tunnelHost || !isIP(address)) return json(403, { error: 'Tunnel only.' });
+        if (req.headers['x-forwarded-proto'] !== 'https') {
+          if (req.method !== 'GET' && req.method !== 'HEAD') return json(403, { error: 'HTTPS required.' });
+          const query = searchParams.size ? '?' + searchParams : '';
+          res.writeHead(308, { Location: 'https://' + tunnelHost + pathname + query });
+          return res.end();
+        }
+        res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        const usage = visitors.get(address) || { reads: 0, writes: 0 };
+        if (
+          (!visitors.has(address) && visitors.size >= 10000) ||
+          (req.method === 'POST' ? ++usage.writes > 6 : ++usage.reads > 120)
+        ) {
+          res.setHeader('Retry-After', '60');
+          return json(429, { error: 'Try again in a minute.' });
+        }
+        visitors.set(address, usage);
+      }
+      const read = req.method === 'GET' || req.method === 'HEAD';
+      if (read && assets.has(pathname)) {
         const [file, type] = assets.get(pathname);
         const data = await readFile(new URL('../public/' + file, import.meta.url));
         res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
         return res.end(data);
       }
-      if (req.method === 'GET' && pathname === '/v1/repos') return json(200, list(searchParams));
+      if (read && pathname === '/v1/repos') return json(200, list(searchParams));
       if (req.method !== 'POST' || pathname !== '/v1/results') return json(404, { error: 'Not found.' });
       if (req.headers.origin) return json(403, { error: 'Lab submissions only.' });
       const envelope = await readEnvelope(req).catch(() => null);
@@ -165,6 +195,7 @@ export function createPool(home, { request = fetch, now = Date.now } = {}) {
   server.on('listening', () => void refresh());
   server.on('close', () => {
     clearInterval(timer);
+    clearInterval(clearVisitors);
     db.close();
   });
   return { server, refresh };

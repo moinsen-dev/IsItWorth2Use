@@ -11,7 +11,7 @@ import { profileSchema } from './profile.js';
 import { repoUrl } from './repository-url.js';
 import { preparePreference } from './need.js';
 import { scoringNeed } from './reevaluation.js';
-import { practiceReport, readPracticeBatch } from './practice-import.js';
+import { practice } from './practice.js';
 import { communityStore } from './community.js';
 
 export { repoUrl };
@@ -71,12 +71,13 @@ export function openStore(home, { communityUrl } = {}) {
     profile,
     save,
     importPractice(directory, { apply = false } = {}) {
-      const sources = readPracticeBatch(directory);
+      if (!practice) throw new Error('Practice import requires a development checkout.');
+      const sources = practice.readPracticeBatch(directory);
       return atomic(db, () =>
         sources.map((source) => {
           const reference = this.get(source.referenceId);
           const attempt = this.get(source.attemptId);
-          const job = practiceReport(source, reference, attempt);
+          const job = practice.practiceReport(source, reference, attempt);
           const repo = library.repository(attempt.repositoryId);
           const previous = db
             .prepare(

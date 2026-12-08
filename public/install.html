@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Install the workbench · IsItWorth2Use</title>
+    <meta name="description" content="Install IsItWorth2Use on macOS or Linux to try public GitHub repositories locally and share technical checks with the community." />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/community.css" />
+    <script type="module" src="/install.js"></script>
+  </head>
+  <body class="public-pool">
+    <header>
+      <div class="top"><strong>IsItWorth2Use</strong><a href="/">← Community pool</a></div>
+    </header>
+    <main class="install-page">
+      <h1>Install the workbench</h1>
+      <p class="lede">Try repositories on your own computer. Keep your stars, projects and scores private.
+        Choose whether to share technical checks with the community.</p>
+      <section class="card install-start">
+        <h2>Run in Terminal</h2>
+        <p>macOS and Linux · x64 or ARM64 · Version @VERSION@</p>
+        <div class="install-command">
+          <code>curl -fsSL https://isitworth2use.moinsen.dev/install.sh | sh</code>
+          <button type="button">Copy command</button>
+        </div>
+        <p role="status" aria-live="polite"></p>
+        <p>The command downloads and runs the installer for your account. It checks the package and
+          installs a private copy of Node.js if needed. No sudo or GitHub login required.</p>
+        <details>
+          <summary>Review the installer and verify downloads</summary>
+          <p>Requires curl, tar, diff, and shasum or sha256sum. The fallback runtime requires macOS or Linux with glibc.
+            Use <code>sh install.sh --no-start</code> to install without opening the workbench.</p>
+          <a href="/install.sh">Read install.sh</a> · <a href="/install.sh" download="install.sh">Download script</a>
+          <code>SHA-256 @INSTALL_SHA@</code>
+          <a href="/downloads/@FILENAME@" download>Download the workbench archive</a>
+          <code>SHA-256 @ARCHIVE_SHA@</code>
+        </details>
+      </section>
+      <section class="install-next">
+        <h2>Run your first trial</h2>
+        <ol>
+          <li><strong>Open your local workbench.</strong> The installer starts it and opens the community pool.
+            If the browser stays closed, use the local address printed in Terminal. Keep the process running.</li>
+          <li><strong>Prepare Docker.</strong> With Git, Python 3 and Docker installed and Docker running, run
+            <code>~/.local/bin/isitworth2use prepare</code> in another terminal. This downloads and builds the test environment.
+            For an AI assessment, sign in to your preferred CLI and choose it in Settings.</li>
+          <li><strong>Choose what to share.</strong> New installations start in read-only mode.
+            To contribute, open <strong>Settings → Community sharing</strong>, check the destination
+            and choose <strong>Enable automatic sharing</strong>. Select a repository and start a new trial.
+            Your report shows what was submitted.</li>
+        </ol>
+        <details>
+          <summary>Restart, update or remove the workbench</summary>
+          <p>Press Ctrl+C to stop. Run <code>~/.local/bin/isitworth2use</code> to start again.
+            To update, stop the workbench and repeat the install command. Reports and settings stay in
+            <code>~/.isitworth2use/lab</code> by default.</p>
+          <p>To uninstall, stop the server, remove <code>~/.local/bin/isitworth2use</code> and the
+            <code>~/.isitworth2use/releases</code> directory. Keep the lab directory for your history.
+            Docker images are managed separately.</p>
+        </details>
+      </section>
+      <footer class="pool-scope">
+        <a href="https://www.moinsen.dev/en/">By moinsen</a>
+        <a href="https://www.moinsen.dev/en/privacy">Privacy</a>
+        <a href="https://www.moinsen.dev/en/impressum">Legal notice</a>
+      </footer>
+    </main>
+  </body>
+</html>

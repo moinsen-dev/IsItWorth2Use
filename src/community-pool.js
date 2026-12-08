@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer } from 'node:http';
@@ -11,11 +12,35 @@ const day = () => new Date().toISOString().slice(0, 10);
 const assets = new Map([
   ['/', ['pool.html', 'text/html']],
   ['/pool.js', ['pool.js', 'text/javascript']],
+  ['/install.js', ['install.js', 'text/javascript']],
   ['/community-list.js', ['community-list.js', 'text/javascript']],
   ['/community-checks.js', ['community-checks.js', 'text/javascript']],
   ['/community.css', ['community.css', 'text/css']],
   ['/style.css', ['style.css', 'text/css']],
 ]);
+
+// Never turn the release directory into a file server. Validate the entire release before listening.
+function downloads(directory) {
+  const files = new Map();
+  if (!directory) return files;
+  const { version, filename, sha256, installerSha256 } = JSON.parse(readFileSync(resolve(directory, 'release.json')));
+  if (!/^\d+\.\d+\.\d+$/.test(version) || filename !== 'isitworth2use-' + version + '.tar.gz')
+    throw new Error('Invalid workbench release.');
+  for (const [path, name, type, expected] of [
+    ['/install.sh', 'install.sh', 'text/plain; charset=utf-8', installerSha256],
+    ['/downloads/' + filename, filename, 'application/gzip', sha256],
+  ]) {
+    const data = readFileSync(resolve(directory, name));
+    if (createHash('sha256').update(data).digest('hex') !== expected)
+      throw new Error('Incorrect checksum for ' + name);
+    files.set(path, { type, data });
+  }
+  const html = readFileSync(new URL('../public/install.html', import.meta.url), 'utf8')
+    .replaceAll('@VERSION@', version).replaceAll('@FILENAME@', filename)
+    .replaceAll('@ARCHIVE_SHA@', sha256).replaceAll('@INSTALL_SHA@', installerSha256);
+  files.set('/install', { type: 'text/html; charset=utf-8', data: Buffer.from(html) });
+  return files;
+}
 
 async function readEnvelope(req) {
   if (req.headers['content-type'] !== 'application/json') throw new Error();
@@ -30,7 +55,8 @@ async function readEnvelope(req) {
 }
 
 // This service has no dependency on the personal store, the CLI or the trial runner.
-export function createPool(home, { request = fetch, now = Date.now, tunnelHost } = {}) {
+export function createPool(home, { request = fetch, now = Date.now, tunnelHost, releaseDir } = {}) {
+  const release = downloads(releaseDir);
   mkdirSync(home, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(resolve(home, 'pool.sqlite'));
   const q = (sql) => db.prepare(sql);
@@ -174,6 +200,11 @@ export function createPool(home, { request = fetch, now = Date.now, tunnelHost }
         visitors.set(address, usage);
       }
       const read = req.method === 'GET' || req.method === 'HEAD';
+      if (read && release.has(pathname)) {
+        const { type, data } = release.get(pathname);
+        res.writeHead(200, { 'Content-Type': type, 'Content-Length': data.length });
+        return res.end(data);
+      }
       if (read && assets.has(pathname)) {
         const [file, type] = assets.get(pathname);
         const data = await readFile(new URL('../public/' + file, import.meta.url));

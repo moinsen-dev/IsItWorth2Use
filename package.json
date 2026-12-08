@@ -14,7 +14,9 @@
     "import:practice": "node --env-file-if-exists=.env runner/import-practice.js",
     "runner:prepare": "node --env-file-if-exists=.env runner/prepare.js",
     "test": "node --test",
-    "test:ui": "node checks/browser.js"
+    "test:ui": "node checks/browser.js",
+    "build:installer": "node deploy/workbench/build.mjs",
+    "test:installer": "npm run build:installer && node checks/installer.js"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.4.0",
@@ -22,6 +24,7 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright-core": "1.61.1"
   }
 }

@@ -23,7 +23,7 @@ async function review(store, job, getAssessment) {
 }
 
 export async function evaluate(store, home, job, signal) {
-  if (['neon-season', 'neon-official'].includes(job.followup?.kind)) {
+  if (process.env.ISITWORTH2USE_BUILD !== 'installer' && ['neon-season', 'neon-official'].includes(job.followup?.kind)) {
     job.status = 'test';
     store.save(job);
     try {

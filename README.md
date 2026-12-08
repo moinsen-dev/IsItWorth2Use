@@ -2,7 +2,23 @@
 
 A local workbench for trying public GitHub repositories and deciding which ones fit your projects. A trial records the revision, commands, results, assessment and project context. The interface and new assessments use English. Imported descriptions, quoted evidence and historical reports retain their original wording.
 
-## Open the workbench
+## Install the public workbench
+
+The [installer](https://isitworth2use.moinsen.dev/install) works without a GitHub account or repository access. Use a normal user account on macOS or Linux (x64 or arm64). [Review the shell script](https://isitworth2use.moinsen.dev/install.sh) before running downloaded code.
+
+```sh
+curl -fsSL https://isitworth2use.moinsen.dev/install.sh | sh
+```
+
+The installer verifies the release archive and uses Node.js 22.18+ if available. Otherwise it downloads a pinned, checksum-verified Node.js runtime into the release directory. The Linux fallback requires glibc. A normal installation starts the workbench in the foreground and opens its community view where possible. Use `sh install.sh --no-start` after downloading the script to install only. Press Ctrl+C to stop the server. No shell profile changes or administrator access are needed.
+
+- Start or restart with `~/.local/bin/isitworth2use`. To use another port, set `LAB_PORT` when starting the workbench and MCP.
+- Prepare the trial environment in another terminal with `~/.local/bin/isitworth2use prepare` after installing Git, Python 3 and Docker. Add `--nakama` to prepare the dedicated Nakama images. Choose your own signed-in AI CLI in Settings for assessments. Optional private stars use your own GitHub CLI.
+- Connect MCP with the absolute path to the launcher as the command and `mcp` as its argument. Start the workbench first. The installed version connects to the public pool by default. Sharing requires a separate opt-in in Settings.
+- To update, stop the workbench and repeat the installation. Releases live in `~/.isitworth2use/releases`. The lab is separate at `~/.isitworth2use/lab` unless `LAB_HOME` overrides it. To uninstall, remove the managed launcher and the releases directory. Keep your lab to preserve your history. Docker images are separate.
+- Developer-only match adapters, the local preview pool and private evidence import are excluded from the public package. The browser assets, bundled Node runtime code and required trial scripts are inspectable. [Release instructions](deploy/pool/README.md).
+
+## Open from a development checkout
 
 Install Node.js 22.18 or later, npm, Git, tar and Docker with Linux containers. For AI assessments, sign in to Claude Code (`claude`), Codex (`codex`) or Google Antigravity (`agy`).
 
@@ -24,7 +40,7 @@ Each person runs **one private lab under their own OS account**, with their own 
 
 ### Connect several workbenches
 
-Run `npm start` on your own machine. The workbench and MCP now use [the shared pool](https://isitworth2use.moinsen.dev/) by default. Opening Community pool sends the search to that host. Anyone can read the results. To contribute, check the exact destination in [Settings → Community sharing](http://127.0.0.1:4382/#profil/sharing), choose **Enable automatic sharing**, then start a new public trial. Check the report for the submission receipt. Consent for a previous local pool does not apply to this address.
+Start the [installed workbench](#install-the-public-workbench) or run `npm start` from a checkout. The workbench and MCP now use [the shared pool](https://isitworth2use.moinsen.dev/) by default. Opening Community pool sends the search to that host. Anyone can read the results. To contribute, check the exact destination in [Settings → Community sharing](http://127.0.0.1:4382/#profil/sharing), choose **Enable automatic sharing**, then start a new public trial. Check the report for the submission receipt. Consent for a previous local pool does not apply to this address.
 
 If your workbench already supports community sharing but still starts a local pool, point it at the shared service from its project folder:
 

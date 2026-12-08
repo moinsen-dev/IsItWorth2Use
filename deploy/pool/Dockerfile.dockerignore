@@ -11,3 +11,8 @@
 !public/community-checks.js
 !public/community.css
 !public/style.css
+!public/install.html
+!public/install.js
+!dist/workbench/install.sh
+!dist/workbench/release.json
+!dist/workbench/isitworth2use-*.tar.gz

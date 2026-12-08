@@ -11,6 +11,7 @@ import { runnerImage } from '../runner/image.js';
 const legacySeasonQuestion =
   'Mit zwei Neon-Coil-Clients prüfen, ob beide nach einer abgeschlossenen Partie dieselbe Rangfolge in der Saisonrangliste sehen.';
 export function neonProject(job) {
+  if (process.env.ISITWORTH2USE_BUILD === 'installer') return null;
   if (job.url.toLowerCase() !== 'https://github.com/heroiclabs/nakama') return null;
   return job.profile.projects.find((p) => p.name.toLowerCase().replace(/[-_ ]/g, '') === 'neoncoil') || null;
 }

@@ -4,7 +4,7 @@ import { projectSchema } from './profile.js';
 import { createPortfolio } from './portfolio.js';
 import { needFor, preparePreference } from './need.js';
 import { previewItem, reviewStatus, testedProjectNeed } from './reevaluation.js';
-import { practiceSummary } from './practice-import.js';
+import { practice } from './practice.js';
 
 const questionText = z.string().trim().min(1).max(600);
 const assignment = z.object({ projectId: z.uuid(), questionId: z.uuid().optional() });
@@ -221,7 +221,7 @@ export function createLibrary(db, normalizeUrl) {
         );
         const source = loadRun(latestReport.id);
         repo.testedNeed = testedProjectNeed(source, project);
-        if (project) repo.practice = practiceSummary(source);
+        if (project && practice) repo.practice = practice.practiceSummary(source);
         // A two-seat comparison belongs to the bot-filled trial it reproduces.
         const leagueParents = new Set([source.id]);
         for (const run of history)

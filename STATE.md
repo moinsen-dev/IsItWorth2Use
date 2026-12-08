@@ -2,6 +2,16 @@
 
 ## Übergabe
 
+8. Dezember 2026 · **[Öffentlicher Installer 0.1.0](https://isitworth2use.moinsen.dev/install) aktiv.** [Teilnahme](README.md#install-the-public-workbench) · [Paket und Betrieb](deploy/pool/README.md#build-the-public-installer) · [Pool](https://isitworth2use.moinsen.dev/).
+
+1. **Gebaut und veröffentlicht.** Terminal-Installer für macOS und Linux, x64 und ARM64. Die Installation benötigt weder Administratorrechte noch einen GitHub-Zugang. Sie prüft das Paket, ergänzt bei Bedarf Node.js 22.23.5 und startet die Werkbank mit der Community-Ansicht. Neue Nutzer entscheiden in den Einstellungen über die Freigabe. Daten und installierte Versionen liegen getrennt. Das Paket enthält 21 Laufzeitdateien inklusive MCP, Weboberfläche und Prüfhelfern. Die Laufzeitdateien sind einsehbar. Git-Historie, private Laborinhalte, der Pooldienst und der Import lokaler Spieltests fehlen im Paket.
+2. **Praktisch geprüft.** Zwei frische Benutzerverzeichnisse ohne nutzbares Node.js und ohne GitHub-Anmeldung unter macOS ARM64 und Linux x64. Der Linux-Test hat mit dem ausgelieferten Befehl die Docker-Umgebung gebaut und [MimVox](https://isitworth2use.moinsen.dev/v1/repos?q=mimvox) geprüft. Textimport bestanden, Python-Suite blockiert. Beide Befunde zu Revision `99e04176` sind im Pool, in dessen SQLite-Datenbank und in Udis Werkbank sichtbar. Die Mac-Probe von Nakama blieb wegen des anonymen GitHub-Limits ohne bestätigte Sichtbarkeit lokal. Keine KI-Bewertung im Installationstest. Temporäre Labore und das temporäre Linux-Prüfimage entfernt.
+3. **Abgenommen.** 119 Tests, regulärer Browserlauf, lokaler und öffentlicher Installertest einschließlich MCP, Kopierfunktion, Neuinstallation, beschädigtem Download und Dateikonflikt bestanden. Live-Ansicht bis 320 Pixel geprüft. Unveränderte Prüfsumme über Udis 25 alte Berichte. Das ausgelieferte Archiv hat 522066 Bytes und SHA-256 `e59869667c61330989df47eabfa97c7be6d97ce67f9a788f673807a052b2ca49`.
+
+**Grenzen.** Intel-Mac und Linux ARM64 sind konfiguriert und noch nicht praktisch geprüft. Kein nativer Windows-Installer. Git, Python 3 und Docker kommen für eigene Tests separat hinzu. Die Prüfsummen stammen vom selben HTTPS-Dienst, es gibt keine unabhängige Signatur.
+
+## Vorheriger Stand zum öffentlichen Community-Pool
+
 8. Dezember 2026 · **[Community-Pool öffentlich über HTTPS erreichbar](https://isitworth2use.moinsen.dev/)**. [Persönliche Werkbank](http://127.0.0.1:4382/#community) · [Teilnahme](README.md#community-pool) · [Betrieb und Rücknahme](deploy/pool/README.md).
 
 1. **Veröffentlicht und geprüft.** Eigener Cloudflare-Tunnel und eigener persistenter Pool auf dem Moinsen-Server. Keine veröffentlichten Docker-Ports. HTTP wechselt auf HTTPS. Die Bot-Prüfung blockierte maschinelle Zugriffe und hat jetzt eine auf die exakten Poolrouten, Methoden und den Host begrenzte Ausnahme. Private Routen am Dienst mit 404 und von außen mit 403 geprüft. Die persönliche App lauscht nur auf 127.0.0.1.

@@ -254,3 +254,66 @@ body > main:has(#public-list) h1 {
     gap: 5px;
   }
 }
+
+.public-pool .top a {
+  color: white;
+  font-weight: 650;
+  text-underline-offset: 4px;
+  padding-block: 9px;
+}
+.public-pool .install-page {
+  max-width: 1000px;
+}
+.install-page h1 {
+  font-size: clamp(2.15rem, 5vw, 3.8rem);
+  max-width: none;
+}
+.install-start,
+.install-next {
+  margin-block: 28px;
+  overflow-wrap: anywhere;
+}
+.install-start > p,
+.install-next li,
+.install-page details p {
+  margin-block: 12px;
+}
+.install-start > p:empty {
+  display: none;
+}
+.install-page details {
+  margin-top: 20px;
+}
+.install-command {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  background: #183830;
+  color: white;
+  padding: 16px;
+  border-radius: 9px;
+}
+.install-command code {
+  color: inherit;
+  background: transparent;
+  font-size: 0.94rem;
+  user-select: all;
+}
+.install-command button {
+  background: #dbebcb;
+  color: #183830;
+  min-height: 44px;
+}
+.install-command button:hover {
+  background: #f0ffda;
+}
+.install-start details > code {
+  display: block;
+  margin: 6px 0 16px;
+  font-size: 0.8rem;
+}
+.install-next ol {
+  padding-left: 1.4em;
+}

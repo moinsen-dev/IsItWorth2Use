@@ -15,16 +15,17 @@ import { createMatcher } from './star-matches.js';
 import { createContentAnalysis } from './star-content.js';
 import { deviceLogin } from './github-session.js';
 import { communityClient, localPool } from './community.js';
-import { createPool } from './community-pool.js';
+import { spawn } from 'node:child_process';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.LAB_PORT || 4382);
 const home = resolve(process.env.LAB_HOME || resolve(root, '.labor'));
 const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
-const startLocalPool = process.argv.includes('--local-pool');
+const startLocalPool = process.env.ISITWORTH2USE_BUILD !== 'installer' && process.argv.includes('--local-pool');
 const store = openStore(home, { communityUrl: startLocalPool ? localPool : undefined });
 let poolReady = true;
-if (startLocalPool) {
+if (process.env.ISITWORTH2USE_BUILD !== 'installer' && startLocalPool) {
+  const { createPool } = await import('./community-pool.js');
   const { server: pool } = createPool(process.env.POOL_HOME || resolve(root, '.community'));
   poolReady = false;
   pool.on('error', () => {
@@ -375,4 +376,18 @@ const server = http.createServer(async (req, res) => {
     json({ error: tr(message) }, e.status || 400);
   }
 });
-server.listen(port, '127.0.0.1', () => console.log('IsItWorth2Use is running at http://127.0.0.1:' + port));
+server.on('error', (error) => {
+  if (error.code !== 'EADDRINUSE') throw error;
+  console.error('Port ' + port + ' is in use. Stop the running workbench or choose a different LAB_PORT.');
+  process.exitCode = 1;
+});
+server.listen(port, '127.0.0.1', () => {
+  const openPool = process.argv.includes('--open-community');
+  const url = 'http://127.0.0.1:' + port + (openPool ? '/#community' : '');
+  console.log('IsItWorth2Use is running at ' + url);
+  if (openPool && (process.platform === 'darwin' || process.env.DISPLAY || process.env.WAYLAND_DISPLAY)) {
+    const child = spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], { stdio: 'ignore' });
+    child.on('error', () => console.log('Open the address above in your browser.'));
+    child.unref();
+  }
+});

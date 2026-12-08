@@ -88,6 +88,13 @@ export function checkedReason(check, trial) {
 }
 export const providers = { claude: 'Claude Code', codex: 'Codex', agy: 'Google Antigravity' };
 
+// Keep optional BYOK credentials away from every other subprocess, including other providers.
+const cliKeys = {};
+for (const [provider, variable] of Object.entries({ codex: 'CODEX_API_KEY', claude: 'ANTHROPIC_API_KEY' })) {
+  if (process.env[variable]) cliKeys[provider] = { [variable]: process.env[variable] };
+  delete process.env[variable];
+}
+
 export async function availability() {
   const pairs = await Promise.all(
     Object.keys(providers).map(async (key) => {
@@ -97,6 +104,7 @@ export async function availability() {
         key,
         {
           label: providers[key],
+          access: cliKeys[key] ? 'API key' : 'Local CLI account',
           installed: res.code === 0 && (res.stdout + res.stderr).includes(flags[key]),
         },
       ];
@@ -194,7 +202,10 @@ export async function requestAssessment(profile, format, prompt, signal) {
   signal?.throwIfAborted();
   const jsonSchema = schemaJson(format);
   const cwd = await mkdtemp(join(tmpdir(), 'worth-review-'));
-  const opts = { cwd, signal, timeout: 150_000, limit: 100_000 };
+  const opts = {
+    cwd, signal, timeout: 150_000, limit: 100_000,
+    env: { ...process.env, ...cliKeys[profile.provider] },
+  };
   let output;
   try {
     let result;

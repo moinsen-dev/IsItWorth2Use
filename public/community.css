@@ -1,0 +1,212 @@
+.pool-heading {
+  margin-bottom: 12px;
+}
+.pool-heading h1,
+body > main:has(#public-list) h1 {
+  font-size: clamp(2rem, 4.1vw, 3.8rem);
+  max-width: none;
+}
+@media (min-width: 721px) {
+  .app-rail {
+    overflow-y: auto;
+  }
+}
+.pool-heading h1,
+.pool-top h2 {
+  margin: 0;
+  max-width: none;
+}
+.pool-top,
+.pool-scope,
+.pool-actions,
+.pool-summary,
+.pool-pages,
+.pool-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.pool-top > *,
+.pool-scope > *,
+.pool-check > *,
+.pool-receipt,
+.pool-actions > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pool-scope,
+.pool-summary,
+.pool-about,
+.pool-destination {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.pool-scope {
+  border-block: 1px solid var(--line);
+  padding-block: 12px;
+}
+.pool-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  margin: 24px 0 8px;
+}
+.pool-search input,
+.pool-search button {
+  height: 46px;
+}
+.pool-summary {
+  min-height: 46px;
+}
+.pool-items,
+.pool-receipt details[open] {
+  display: grid;
+  gap: 14px;
+}
+.pool-entry h2 {
+  font-size: clamp(1.45rem, 3vw, 2rem);
+}
+.pool-entry h2 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.pool-entry h2 a:hover {
+  text-decoration: underline;
+}
+.pool-top small,
+.pool-check small,
+.pool-receipt small {
+  display: block;
+  margin-top: 5px;
+}
+.pool-entry .pool-top {
+  padding-bottom: 14px;
+}
+.pool-entry details,
+.pool-about,
+.pool-pages:not(:empty) {
+  margin-top: 16px;
+}
+.pool-check,
+.pool-open {
+  border-top: 1px solid var(--line);
+  padding-block: 15px;
+}
+.pool-check:last-child {
+  padding-bottom: 0;
+}
+.pool-check > :first-child {
+  flex: 1 1 320px;
+}
+.pool-numbers {
+  text-align: right;
+}
+.pool-result {
+  display: inline-flex;
+  font-weight: 650;
+  font-size: 0.82rem;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 10%, var(--surface));
+}
+.pool-result.conflict {
+  color: var(--rust);
+  background: color-mix(in srgb, var(--rust) 10%, var(--surface));
+}
+.pool-result.blocked {
+  color: var(--muted);
+  background: var(--paper);
+}
+.pool-open,
+.pool-empty p,
+.pool-about p {
+  font-size: 0.94rem;
+  color: var(--muted);
+}
+.pool-empty a,
+.pool-about p {
+  display: block;
+  margin-top: 12px;
+}
+.pool-settings {
+  margin-bottom: 22px;
+}
+.pool-settings h2 {
+  font-size: 1.8rem;
+}
+.pool-boundary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0 12px;
+}
+.pool-boundary > div {
+  background: var(--paper);
+  border-radius: 8px;
+  padding: 16px;
+}
+.pool-boundary > div:first-child {
+  background: color-mix(in srgb, var(--green) 9%, var(--surface));
+}
+.pool-boundary p {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.pool-actions {
+  justify-content: start;
+  margin-top: 18px;
+  font-size: 0.91rem;
+}
+.pool-about summary,
+.pool-actions a,
+.pool-actions .subtle,
+.pool-summary button {
+  min-height: 40px;
+  align-content: center;
+}
+.pool-actions small {
+  margin-left: auto;
+}
+.pool-settings details {
+  margin-top: 12px;
+  font-size: 0.9rem;
+}
+.pool-settings details p {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.pool-receipt details {
+  margin-top: 8px;
+  font-size: 0.9rem;
+}
+.pool-receipt code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .app-canvas:has(.pool-heading) .app-top > :not(button):not(.active-run) {
+    display: none;
+  }
+  .pool-boundary {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .pool-numbers {
+    text-align: left;
+  }
+  .pool-actions small {
+    margin-left: 0;
+  }
+  .pool-search button {
+    padding-inline: 12px;
+  }
+  .pool-check {
+    gap: 8px;
+  }
+  .pool-heading {
+    gap: 5px;
+  }
+}

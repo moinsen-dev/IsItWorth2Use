@@ -167,6 +167,12 @@ export async function tryRepository(source, id, revisit, url, releaseTag, questi
   const scenario =
     nakama && !requested ? nakamaDemo(id, releaseTag) : demo ? execute(demo, id + '-demo') : null;
   const [result, practical] = await Promise.all([suite, scenario]);
+  // Only identify fixed lab recipes. User-selected paths and tailored demos stay private.
+  if (trial && !automation?.tests?.length)
+    result.standardCheck = trial.command[0] === 'go' && trial.command.includes('-vet=off')
+      ? 'nakama-go' : trial.command[0] === 'cargo' ? 'rust' : trial.command[0];
+  if (practical && !requested && !automation?.demo)
+    practical.standardCheck = nakama ? 'nakama-demo' : 'demo';
   if (practical && (requested || !result.scenario)) result.scenario = practical;
   return result;
 }
@@ -198,6 +204,7 @@ async function runSuite(source, id, revisit, nakama, trial, execute) {
       display: 'MimVox text import with an eight-word German sample',
       image: trial.image,
     });
+    result.scenario.standardCheck = 'mimvox-import';
   }
   if (revisit && trial.command.includes('pytest')) {
     const cases = previousFailures(revisit.previousLog, source.files);

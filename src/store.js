@@ -12,10 +12,11 @@ import { repoUrl } from './repository-url.js';
 import { preparePreference } from './need.js';
 import { scoringNeed } from './reevaluation.js';
 import { practiceReport, readPracticeBatch } from './practice-import.js';
+import { communityStore } from './community.js';
 
 export { repoUrl };
 
-export function openStore(home) {
+export function openStore(home, { communityUrl } = {}) {
   mkdirSync(home, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(resolve(home, 'labor.sqlite'));
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;
@@ -32,6 +33,7 @@ export function openStore(home) {
     json_extract(data,'$.followup.parentId'),json_extract(data,'$.followup.requestId'))
     WHERE json_extract(data,'$.followup.parentId') IS NOT NULL`);
   const library = createLibrary(db, repoUrl);
+  const community = communityStore(db, communityUrl);
   const archive = createArchive(db, home, library);
   for (const row of db.prepare('SELECT * FROM runs WHERE owner IS NOT NULL').all()) {
     try {
@@ -49,7 +51,12 @@ export function openStore(home) {
     }
   }
   function save(job, owner = process.pid) {
-    db.prepare('UPDATE runs SET data=?, owner=? WHERE id=?').run(JSON.stringify(job), owner, job.id);
+    const write = () => db.prepare('UPDATE runs SET data=?, owner=? WHERE id=?').run(JSON.stringify(job), owner, job.id);
+    if (owner === null) atomic(db, () => {
+      write();
+      community.finish(job);
+    });
+    else write();
     return job;
   }
   function profile() {
@@ -58,6 +65,7 @@ export function openStore(home) {
   }
   return {
     library,
+    community,
     stars: createStars(db),
     archive,
     profile,
@@ -290,6 +298,7 @@ export function openStore(home) {
             JSON.stringify(job),
             repo.id,
           );
+          community.begin(job);
           if (options.taskId)
             db.prepare('INSERT INTO mcp_tasks(id,run_id,updated) VALUES(?,?,?)').run(
               options.taskId,

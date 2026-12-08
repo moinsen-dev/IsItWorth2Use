@@ -1,4 +1,5 @@
 node_modules/
 .env
 .labor/
+.community/
 .DS_Store

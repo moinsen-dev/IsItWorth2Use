@@ -260,6 +260,9 @@ export async function projectMaturity(url, get = github, now = new Date()) {
     const latest = published?.find((r) => !r.prerelease);
     return {
       checkedAt,
+      publicId: repo.private === false && repo.visibility === 'public' &&
+        repo.full_name?.toLowerCase() === path.slice('/repos/'.length).toLowerCase() &&
+        Number.isSafeInteger(repo.id) ? repo.id : null,
       created: repo.created_at,
       stars: repo.stargazers_count,
       pushed: repo.pushed_at,

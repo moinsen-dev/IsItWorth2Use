@@ -14,6 +14,33 @@ npm start
 
 Paste a GitHub URL or `owner/repository` and press **Enter** or **Run trial**. This saves the repository and opens its live report. On your first trial, the focus and provider are editable in the same form. **Save only** adds a repository without a profile or checkout. Use **Settings** to change the profile or CLI later. The provider receives your trial interests, relevant project descriptions, selected source excerpts and trial log through your existing account. [Open Workbench](http://127.0.0.1:4382/#repos) · [Read the MimVox example](http://127.0.0.1:4382/#beispiel)
 
+## Community pool
+
+Open [Community pool](http://127.0.0.1:4382/#community) to search technical results by GitHub owner or repository. A visitor can also open the [standalone view](http://127.0.0.1:4383/) without a lab, GitHub account or AI provider. A result in your workbench links to your saved decision. **Set up my trial** prepares the regular intake without starting a paid request.
+
+Each person runs **one private lab under their own OS account**, with their own `LAB_HOME`, GitHub CLI identity, star inbox, projects, provider and history. The lab on port 4382 remains loopback-only. Sharing a lab or exposing the workbench to the network would expose its personal data and allow trials using its owner’s quota. Keep personal installations separate, including their CLI credential stores. Changing the GitHub identity inside one workspace does not create a new private workspace.
+
+**Personal AI access.** Choose the signed-in CLI in Settings. For BYOK, inject [CODEX_API_KEY](https://developers.openai.com/codex/noninteractive/) or [ANTHROPIC_API_KEY](https://code.claude.com/docs/en/env-vars) from your own local secret manager when launching the lab. Only the matching assessment CLI receives that variable. Antigravity uses the local CLI login. The settings page shows the access method and installed CLI, without checking model quota. Never put secrets in your profile, the pool address, a Git checkout or the browser. The AI still receives the evidence described above. Browsing the pool does not invoke it.
+
+### Connect several workbenches
+
+By default, `npm start` starts the local workbench and a separate loopback HTTP listener for the pool on port 4383. Their databases are separate. A second lab on the same machine can point to that listener with `COMMUNITY_URL=http://127.0.0.1:4383`, a different `LAB_PORT` and a private `LAB_HOME`. Use a separate OS account for each person.
+
+For a shared installation, run only the pool service on the host. It requires Node.js and the project dependencies. No Docker, AI access or personal database is needed.
+
+```sh
+POOL_HOME=/var/lib/isitworth2use-pool POOL_PORT=4383 npm run pool
+```
+
+The service binds to 127.0.0.1. Put only its port behind a trusted HTTPS reverse proxy with request rate limits. Keep the data directory persistent and private. Set `COMMUNITY_URL` to that HTTPS origin in each lab before starting it. A configured origin disables the built-in listener. The client refuses credentials, path prefixes, query strings, non-loopback HTTP and redirects. A change of destination requires consent for the new host. The server serves the public web view, `GET /v1/repos?q=…&offset=0` and signed `POST /v1/results` only. No user account endpoints are exposed. Searches go to the configured pool. Its operator and reverse proxy can observe network metadata, including IP addresses. Minimize access logs.
+
+### What a contribution means
+
+- Each lab starts in read-only mode. **Settings → Community sharing → Enable automatic sharing** applies to future starts through the workbench and MCP. No historical uploads. Starring, saving, re-evaluating a score or importing a private match report does not publish anything. Turning sharing off cancels queued uploads. A transmission already in flight may have reached the server. Accepted results stay in the pool.
+- The lab needs a successful checkout and positive public identity evidence from [GitHub](https://docs.github.com/en/rest/repos/repos#get-a-repository). It checks again before sending. The pool separately verifies public visibility, the numeric repository ID, name and commit. It hides entries when visibility verification expires after an hour, or earlier on a failed visibility check. Unauthenticated GitHub API limits can delay verification and make entries temporarily unavailable. The lab retries delivery failures on restart, after a trial and every five minutes. Its report shows the contribution status and fields.
+- The signed record contains the public repository ID and name, commit, UTC day, per-repository sequence and up to two fixed checks with test version, Linux container environment, result and optional release. Special project trials stay local. For a fresh public checkout without an eligible standard check, only the repository and revision are listed. No account, personal score, project, secret, free text, code, paths or logs are sent. The pool never receives the private signing key.
+- Each lab generates a separate Ed25519 key per repository and destination. The pool keeps the latest reported outcome per key, commit, release and test version. Public responses contain counts only. **Blocked** means no usable test result. Failures and successes from different labs are shown together. A valid signature proves consistency of a reporting key. It cannot prove a unique human, an independent machine or truthful execution. The community counts do not modify personal scores.
+
 ## Star inbox
 
 Select a starred repository name or **Key questions** to open its nine answers in place. The GitHub link still opens the original repository. The brief uses saved metadata, README excerpts, local project suggestions and any existing reports. Opening a star requests its README from GitHub only when needed. Reopening it reuses the result while the list stays loaded. With GitHub connected, the lab verifies the account, repository ID and visibility before showing excerpts. The brief never sends project details to GitHub, runs code, changes a score or adds the star to the Workbench.

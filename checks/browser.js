@@ -4,6 +4,8 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { openStore } from '../src/store.js';
+import { createPool } from '../src/community-pool.js';
+import { communityClient } from '../src/community.js';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +16,24 @@ await once(reservation, 'listening');
 const port = reservation.address().port;
 await new Promise((resolve) => reservation.close(resolve));
 const home = await mkdtemp(join(tmpdir(), 'worth-browser-'));
+const publicRepo = { name: 'sample/community-tool', repoId: 99 };
+const { server: pool } = createPool(join(home, 'pool'), {
+  request: async (url) => url.includes('/commits/')
+    ? new Response(url.split('/').pop())
+    : Response.json({ id: 99, full_name: publicRepo.name, private: false, visibility: 'public' }),
+});
+pool.listen(0, '127.0.0.1');
+await once(pool, 'listening');
+const communityUrl = 'http://127.0.0.1:' + pool.address().port;
+for (const state of ['bestanden', 'fehlgeschlagen']) {
+  const other = openStore(join(home, state), { communityUrl });
+  other.setProfile({ provider: 'codex', projects: [], interests: 'Private test profile' });
+  other.community.configure({ enabled: true, origin: communityUrl });
+  other.save({ ...other.start(publicRepo.name), status: 'fertig', finished: new Date().toISOString(),
+    commit: 'a'.repeat(40), maturity: { publicId: 99 }, trial: { state, standardCheck: 'node' } }, null);
+  await communityClient(other, { verify: async () => publicRepo }).flush();
+  other.close();
+}
 // Keep the retest entry point real while exercising the unavailable-checkout path offline.
 const bin = join(home, 'bin');
 await mkdir(bin);
@@ -26,7 +46,7 @@ await writeFile(join(bin, 'secretariat'), '#!/bin/sh\nexec node checks/github-cl
   mode: 0o755,
 });
 const server = spawn(process.execPath, ['src/server.js'], {
-  env: { ...process.env, PATH: bin + ':' + process.env.PATH, LAB_PORT: String(port), LAB_HOME: home },
+  env: { ...process.env, PATH: bin + ':' + process.env.PATH, LAB_PORT: String(port), LAB_HOME: home, COMMUNITY_URL: communityUrl },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 const exited = once(server, 'exit');
@@ -106,6 +126,31 @@ try {
   await page.getByRole('link', { name: 'IsItWorth2Use', exact: true }).waitFor();
   assert.equal(await page.title(), 'Workbench · IsItWorth2Use');
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  await page.getByRole('link', { name: 'Community pool' }).click();
+  await page.getByText('Mixed results').waitFor();
+  await page.getByText('2 labs · 1 passed · 1 failed').waitFor();
+  const poolSearch = page.getByRole('searchbox', { name: 'Search public repositories' });
+  await poolSearch.fill('no-matching-tool');
+  await poolSearch.press('Enter');
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await page.getByRole('button', { name: 'Set up my trial' }).click();
+  assert.equal(await input.inputValue(), 'https://github.com/' + publicRepo.name);
+  assert.equal((await (await page.request.get(origin + '/api/runs')).json()).length, 0);
+  await page.getByRole('link', { name: /Read only · Settings/ }).click();
+  await page.getByRole('button', { name: 'Enable automatic sharing' }).click();
+  await page.getByRole('button', { name: 'Turn off sharing' }).waitFor();
+  await page.reload();
+  await page.getByRole('button', { name: 'Turn off sharing' }).click();
+  await page.getByRole('button', { name: 'Enable automatic sharing' }).waitFor();
+  const visitor = await browser.newPage({ viewport: { width: 320, height: 780 } });
+  await visitor.goto(communityUrl);
+  await visitor.getByText('Mixed results').waitFor();
+  assert.equal(await visitor.locator('button').filter({ hasText: 'trial' }).count(), 0);
+  assert.ok(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.doesNotMatch(await visitor.locator('body').innerText(), /Private test profile/);
+  await visitor.close();
+  await page.getByRole('link', { name: 'Workbench', exact: true }).click();
+  await page.getByRole('heading', { name: 'Workbench' }).waitFor();
   await input.fill('not-a-repository');
   await input.press('Enter');
   await page.getByText('Enter a GitHub repository URL or owner/repository.').waitFor();
@@ -965,5 +1010,6 @@ try {
   await browser?.close();
   server.kill();
   await exited;
+  await new Promise(resolve => pool.close(resolve));
   await rm(home, { recursive: true, force: true });
 }

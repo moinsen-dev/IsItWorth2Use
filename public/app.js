@@ -10,6 +10,7 @@ import { locale, tr, localStatus } from './language.js';
 import { projectsView, projectView, repositoriesView, repositoryView } from './workspace.js';
 import { starsView } from './stars.js';
 import { githubSettings, starAccess } from './github-settings.js';
+import { communityView, sharingSettings, sharingReceipt } from './community.js';
 starAccess.onmessage = () => {
   if (location.hash.split('/')[0] === '#stars') void render();
 };
@@ -48,10 +49,11 @@ function row(project = {}) {
   div.querySelector('.remove').onclick = () => div.remove();
   return div;
 }
-function profileView(projectList, returnRepoId, returnDashboard, stars, current) {
+function profileView(projectList, returnRepoId, returnDashboard, stars, current, sharing) {
   const first = !profile;
   main.innerHTML = `<h1>Settings</h1>
     <section class="card github-settings" aria-label="GitHub connection"></section>
+    <section class="card pool-settings" aria-label="Community sharing"></section>
     <div class="grid"><section class="card"><h2>Trial profile</h2><form id="profile"><label>Your interests<textarea name="interests" maxlength="2000" required placeholder="e.g. local speech generation, multilingual content, ease of setup">${esc(profile?.interests)}</textarea></label>
     <fieldset><legend>Your projects <span class="muted">(optional)</span></legend><div id="projects"></div><button id="add" type="button" class="subtle">+ Add project</button></fieldset>
     <label class="check-line"><input type="checkbox" name="includeKajuto" ${profile?.includeKajuto ? 'checked' : ''}> Include the entire Kajuto portfolio in a trial</label>
@@ -64,7 +66,10 @@ function profileView(projectList, returnRepoId, returnDashboard, stars, current)
           `<option value="${esc(id)}" ${id === (profile?.provider || Object.keys(system.providers).find((k) => system.providers[k].installed)) ? 'selected' : ''}>${esc(p.label)}${p.installed ? '' : ' · CLI missing'}</option>`,
       )
       .join('')}</select>
-    <small>The selected CLI receives interests, project descriptions, repository excerpts and the trial log.</small></label>
+    <small id="provider-access"></small>
+    <small>Your selected CLI receives interests, project descriptions, repository excerpts and the trial log. It uses your own account or API key. The pool cannot run trials or spend your quota.</small></label>
+    <details class="hint"><summary>Use my own API key</summary>
+      <p>Supply <code>CODEX_API_KEY</code> or <code>ANTHROPIC_API_KEY</code> through your local secret manager when starting the lab. Only the matching CLI receives that key. Antigravity uses its own sign-in.</p></details>
     <p class="error" role="alert"></p><button>${first ? 'Save profile' : 'Save changes'}</button></form></section>
     <aside class="card aside"><h2>How trials work</h2><ol><li>Paste a GitHub link.</li><li>The lab checks out a revision and runs available tests.</li><li>Review the verdict, project fit and open questions.</li></ol><a class="textlink" href="#beispiel">View the MimVox example report →</a>
     <div class="divider"></div>
@@ -108,6 +113,17 @@ function profileView(projectList, returnRepoId, returnDashboard, stars, current)
     }
   };
   githubSettings(main.querySelector('.github-settings'), stars, current);
+  const section = main.querySelector('.pool-settings');
+  sharingSettings(section, sharing);
+  if (location.hash === '#profil/sharing') section.scrollIntoView({ block: 'start' });
+  const provider = main.querySelector('#profile [name=provider]');
+  provider.onchange = () => {
+    const item = system.providers[provider.value];
+    main.querySelector('#provider-access').textContent = item.installed
+      ? item.access + (item.access === 'API key' ? ' · Provided by your local environment' : ' · Sign in through ' + item.label)
+      : 'Install ' + item.label + ' on this computer to run assessments.';
+  };
+  provider.onchange();
   const projects = main.querySelector('#projects');
   for (const p of projectList.filter((p) => !p.kajutoStatus)) projects.append(row(p));
   main.querySelector('#add').onclick = () => {
@@ -253,6 +269,7 @@ function report(job, example, repo) {
         : `<p>${esc(job.error || 'The AI will review the evidence and your profile after the trial.')}</p>`
     }</section>
     <aside class="card aside"><h2>Trial evidence</h2><div class="keyvalue">
+    ${sharingReceipt(job.community)}
     ${preparation(job)}
     ${t?.scenario ? `<div><b>Functional trial</b><a class="pill ${t.scenario.state === 'bestanden' ? '' : t.scenario.state === 'fehlgeschlagen' ? 'failed' : 'pending'}" href="#scenario-detail" id="scenario-jump">${esc(localStatus(t.scenario.state))}</a><p>${esc(tr(t.scenario.scope))}</p></div>` : ''}
     <div><b>Software test</b>${t ? `<span class="pill ${t.state === 'fehlgeschlagen' ? 'failed' : t.state === 'bestanden' ? '' : 'pending'}">${esc(localStatus(t.state))}</span><p>${esc(tr(t.scope))}</p>` : 'Pending'}</div>
@@ -291,7 +308,7 @@ async function render() {
       ? space.repositories.find((r) => r.history.some((run) => run.id === id))?.id
       : id;
     const archived = space.repositories.find((r) => r.id === repoId)?.archived;
-    const nav = ['archiv', 'speicher', 'profil', 'trials', 'stars'].includes(route)
+    const nav = ['archiv', 'speicher', 'profil', 'trials', 'stars', 'community'].includes(route)
       ? route
       : route === 'probe'
         ? 'trials'
@@ -303,6 +320,7 @@ async function render() {
               : 'repos'
             : 'projekte';
     updateShell(route, nav, space, profile, system, id);
+    if (route === 'community') return await communityView(main, space, current);
     if (route === 'stars') return await starsView(main, space, profile, current, id, say, question);
     if (route === 'trials') return historyView(main, space);
     if (route === 'archiv') return archiveView(space.repositories);
@@ -321,14 +339,18 @@ async function render() {
       }
       return cleanupView(repo, route === 'verwerfen' ? 'archive' : 'cleanup', current);
     }
-    if (route === 'profil')
+    if (route === 'profil') {
+      const sharing = await api('/api/community');
+      if (!current()) return;
       return profileView(
         space.projects,
         space.repositories.find((r) => r.id === id)?.id,
         question === 'wiedervorlage',
         space.stars,
         current,
+        sharing,
       );
+    }
     if (route === 'projekt') return projectView(space, id, question, render);
     if (route === 'repos' || route === 'labor')
       return repositoriesView(
@@ -367,6 +389,18 @@ async function render() {
           }
         };
       if (active(job.status)) timer = setTimeout(render, 1800);
+      else if (job.community?.state === 'pending' && !job.community.reason) {
+        const receipt = main.querySelector('.pool-receipt');
+        const refresh = async () => {
+          if (!current() || !receipt?.isConnected) return;
+          const updated = await api('/api/runs/' + encodeURIComponent(id)).catch(() => null);
+          if (!current() || !updated) return;
+          if (updated.community.state === 'pending' && !updated.community.reason)
+            timer = setTimeout(refresh, 2000);
+          else receipt.outerHTML = sharingReceipt(updated.community);
+        };
+        timer = setTimeout(refresh, 2000);
+      }
     } else projectsView(space, current, render, say);
   } catch (e) {
     if (token === requestNumber)

@@ -14,12 +14,33 @@ import { availability } from './assess.js';
 import { createMatcher } from './star-matches.js';
 import { createContentAnalysis } from './star-content.js';
 import { deviceLogin } from './github-session.js';
+import { communityClient, localPool } from './community.js';
+import { createPool } from './community-pool.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const port = Number(process.env.LAB_PORT || 4382);
 const home = resolve(process.env.LAB_HOME || resolve(root, '.labor'));
 const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
 const store = openStore(home);
+let poolReady = true;
+if (process.argv.includes('--local-pool') && !process.env.COMMUNITY_URL) {
+  const { server: pool } = createPool(process.env.POOL_HOME || resolve(root, '.community'));
+  poolReady = false;
+  pool.on('error', () => {
+    poolReady = false;
+    console.error('Local pool unavailable. Set COMMUNITY_URL to use a separately managed pool.');
+  });
+  pool.listen(Number(new URL(localPool).port), '127.0.0.1', () => {
+    poolReady = true;
+    void community.flush();
+  });
+}
+const community = communityClient(store, { request: (...args) => {
+  if (!poolReady) throw new Error('Local pool unavailable.');
+  return fetch(...args);
+} });
+setInterval(() => void community.flush(), 5 * 60_000).unref();
+if (poolReady) void community.flush();
 const matcher = createMatcher(store, home);
 const analysis = createContentAnalysis(store.stars, matcher);
 const loginDevice = deviceLogin();
@@ -47,6 +68,10 @@ const refreshArchive = githubUpdates(store.library, inspectArchiveChanges, true)
 const assets = new Map([
   ['/', ['public/index.html', 'text/html']],
   ['/app.js', ['public/app.js', 'text/javascript']],
+  ['/community.js', ['public/community.js', 'text/javascript']],
+  ['/community-list.js', ['public/community-list.js', 'text/javascript']],
+  ['/community-checks.js', ['public/community-checks.js', 'text/javascript']],
+  ['/community.css', ['public/community.css', 'text/css']],
   ['/lifecycle.js', ['public/lifecycle.js', 'text/javascript']],
   ['/language.js', ['public/language.js', 'text/javascript']],
   ['/followup.js', ['public/followup.js', 'text/javascript']],
@@ -88,6 +113,7 @@ function launch(job) {
   const controller = new AbortController();
   active = { id: job.id, controller };
   void evaluate(store, home, job, controller.signal)
+    .then(() => { void community.flush(); })
     .catch((e) => console.error('Speichern der Probe fehlgeschlagen:', e.message))
     .finally(() => {
       if (active?.id === job.id) active = undefined;
@@ -122,6 +148,9 @@ const server = http.createServer(async (req, res) => {
         return res.end(data);
       }
       if (path === '/api/profile') return json(store.profile());
+      if (path === '/api/community') return json(store.community.status());
+      if (path === '/api/community/repos')
+        return json(await community.list(new URL(req.url, 'http://localhost').searchParams));
       if (path === '/api/system') {
         installed ??= availability();
         return json({
@@ -137,6 +166,7 @@ const server = http.createServer(async (req, res) => {
       if (/^\/api\/runs\/[\da-f-]{36}$/.test(path)) {
         const job = store.get(path.split('/').pop());
         if (!job) return json({ error: 'Trial not found.' }, 404);
+        job.community = store.community.receipt(job.id);
         const plan = followupPlan(job);
         return json(
           plan
@@ -149,6 +179,13 @@ const server = http.createServer(async (req, res) => {
         );
       }
     }
+    if (req.method === 'PUT' && path === '/api/community')
+      return json(community.configure(await body(req)));
+    if (req.method === 'POST' && path === '/api/community/retry') {
+      await body(req);
+      void community.flush();
+      return json(store.community.status(), 202);
+    }
     if (req.method === 'POST' && path === '/api/kajuto/import') {
       await body(req);
       kajutoSync ??= readKajuto()
@@ -159,7 +196,8 @@ const server = http.createServer(async (req, res) => {
       return json(await kajutoSync);
     }
     if (req.method === 'GET' && path === '/api/workspace')
-      return json({ ...store.library.workspace(), stars: starStatus() });
+      return json({ ...store.library.workspace(), stars: starStatus(),
+        ...(store.community.enabled() ? { sharing: store.community.status() } : {}) });
     if (req.method === 'POST' && path === '/api/reevaluations/preview')
       return json(store.library.previewReevaluation(await body(req)));
     if (req.method === 'POST' && path === '/api/reevaluations/apply')

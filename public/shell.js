@@ -5,6 +5,7 @@ import { localStatus, tr } from './language.js';
 import { finding } from './followup.js';
 
 const paths = {
+  community: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
   stars: '<path d="m12 2 3 6.3 7 1-5 4.9 1.1 7-6.1-3.3-6.1 3.3 1.1-7-5-4.9 7-1Z"/>',
   repos: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M10 9v11"/>',
   trials: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
@@ -24,6 +25,10 @@ const sections = [
       ['trials', 'Trial history'],
       ['projekte', 'Projects'],
     ],
+  ],
+  [
+    'Discover',
+    [['community', 'Community pool']],
   ],
   [
     'Manage',
@@ -159,6 +164,8 @@ export function updateShell(route, section, workspace, settings, system, id) {
           ? ' · Uses linked projects or selects matches from Kajuto.'
           : ' · Saves the repository and its report.')
       : 'Your first trial saves these preferences. Save only adds the repository to your library.');
+  if (space.sharing) context.textContent += ' · Standard checks are shared with ' +
+    (space.sharing.local ? 'the local pool.' : space.sharing.origin + '.');
 }
 export function prepareTrial(repo) {
   if (busy) return;

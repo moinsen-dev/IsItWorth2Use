@@ -7,7 +7,8 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js --local-pool",
+    "pool": "node src/pool-server.js",
     "mcp": "node --env-file-if-exists=.env src/mcp.js",
     "import:practice": "node --env-file-if-exists=.env runner/import-practice.js",
     "runner:prepare": "node --env-file-if-exists=.env runner/prepare.js",

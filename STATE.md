@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+8. Dezember 2026 · **[Community-Pool](http://127.0.0.1:4382/#community) lokal aktiv.** Die [Ansicht für Besucher](http://127.0.0.1:4383/) läuft auf einem getrennten Port. [Betrieb und Grenzen](README.md#community-pool). Entscheidung im Logbook unter „Projekt - IsItWorth2Use“, Abschnitt „Udis Entscheidung – Community-Pool, 8. Dezember 2026“.
+
+1. **Umgesetzt.** Ein privates Labor pro Person unter dem eigenen Betriebssystemkonto mit eigener Sterneliste und eigener KI-Anmeldung. Optionale Schlüssel für Codex und Claude Code werden nur an den gewählten Bewertungsprozess weitergegeben. Neue Installationen starten lesend. Im persönlichen Labor ist die Freigabe für den lokalen Pool eingeschaltet. Die Freigabe ist an das Ziel gebunden. Die Prüfsumme über alle 25 alten Berichte blieb gleich. Kein Altbericht wurde übertragen.
+2. **Praktisch geprüft.** Zwei getrennte Testlabore auf demselben Mac lieferten automatisch je einen erfolgreichen Go- und Demobefund für Nakama, Commit `0425901138d6e47a171dcca1350124270fd33d28`, Release `v3.42.0`. Dazu liefen echte Docker-Container ohne KI-Urteil. Eine dritte frische Probe aus einem separaten Labor befüllte den regulären lokalen Pool mit genau einem Labor. Die Testverzeichnisse wurden entfernt. 117 Tests sowie die erweiterte Browserprüfung bestanden. Suchergebnisse, Wechsel zur Werkbank, Freigabe, Berichtsbeleg und Ansicht bis 320 Pixel geprüft. Der Pool liefert für alle geprüften privaten API-Routen HTTP 404.
+3. **Grenzen.** Keine Veröffentlichung im Internet. Für mehrere Rechner nur den eigenständigen Pooldienst per HTTPS bereitstellen. Die Signatur erkennt Wiederholungen eines Labors, belegt aber weder einmalige Personen noch die Richtigkeit fremder Messungen. GitHub-Limits können Aktualisierung und Sichtbarkeit verzögern. Für die Schlüsselprüfung wurden lokale CLI-Testprogramme mit künstlichen Schlüsseln verwendet.
+
+## Vorheriger Stand zum Neon-Coil-Vergleich
+
 7. Dezember 2026 · **[Neon-Coil-Vergleich in der Werkbank](http://127.0.0.1:4382/#repos/compare) aktiv.** [Messwerte und Bewertungsmaßstab](docs/neon-coil-backends-2026-12-07.md) und [lokaler Import](README.md#compare-separate-neon-coil-practice-tests) sind dokumentiert.
 
 1. **Übernommen.** Zwei separate Übungsberichte mit jeweils frischer Partie und Wiederholung aus dem lokalen Vergleichsordner. Alle 23 vorherigen Berichte blieben laut SHA-256 unverändert. Der zweite Import erkannte beide vorhandenen Berichte. Der Spielcode blieb unverändert.

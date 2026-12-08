@@ -178,7 +178,7 @@ export async function assess(job, evidence, request = requestAssessment, signal)
       interests: profile.interests,
       projects: profile.projects,
       source: job.url,
-      maturity: job.maturity,
+      maturity: job.maturity && { ...job.maturity, access: undefined },
       evidence,
       trial: job.trial,
       preparation: job.automation,

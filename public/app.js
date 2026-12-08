@@ -115,6 +115,7 @@ function profileView(projectList, returnRepoId, returnDashboard, stars, current,
   githubSettings(main.querySelector('.github-settings'), stars, current);
   const section = main.querySelector('.pool-settings');
   sharingSettings(section, sharing);
+  if (location.hash === '#profil/github') main.querySelector('.github-settings').scrollIntoView({ block: 'start' });
   if (location.hash === '#profil/sharing') section.scrollIntoView({ block: 'start' });
   const provider = main.querySelector('#profile [name=provider]');
   provider.onchange = () => {

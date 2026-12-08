@@ -435,3 +435,41 @@ test('The dedicated tunnel requires HTTPS, limits uploads per address and expose
   assert.equal((await call('/v1/repos')).statusCode, 200);
   assert.equal((await call('/v1/results', 'POST', { 'cf-connecting-ip': '2001:db8::1' })).statusCode, 400);
 });
+
+test('Pre-share checks use the connected account locally and never send it to the pool', async (t) => {
+  const { origin, open, github } = await setup(t);
+  const lab = open('alice');
+  enable(lab);
+  await lab.stars.sync(null, {
+    connect: true,
+    authorize: async () => ({ id: 7, login: 'alice', items: [], complete: true }),
+  });
+  let account = 8, sent = 0;
+  const client = communityClient(lab, {
+    command: async (args) => {
+      if (args[3] === 'user') return { code: 0, stdout: JSON.stringify({ id: account, login: 'alice' }) };
+      assert.equal(args.at(-1), '/repos/' + repo.name);
+      return { code: 0, stdout: 'HTTP/2.0 200 OK\nX-RateLimit-Limit: 5000\n\n' + JSON.stringify(github) };
+    },
+    request(url, options) {
+      sent++;
+      assert.equal(url, origin + '/v1/results');
+      assert.deepEqual(options.headers, { 'Content-Type': 'application/json' });
+      assert.doesNotMatch(options.body, /alice|PRIVATE|remaining|connected|github_id/i);
+      return fetch(url, options);
+    },
+  });
+  const job = finish(lab);
+  await client.flush();
+  assert.equal(sent, 0);
+  assert.equal(lab.community.receipt(job.id).state, 'pending');
+  account = 7;
+  await client.flush();
+  assert.equal(sent, 1);
+  assert.equal(lab.community.receipt(job.id).state, 'shared');
+  github.private = true;
+  const hidden = finish(lab);
+  await client.flush();
+  assert.equal(sent, 1);
+  assert.equal(lab.community.receipt(hidden.id).state, 'local');
+});

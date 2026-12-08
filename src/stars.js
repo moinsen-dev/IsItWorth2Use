@@ -1,4 +1,4 @@
-import { githubError, githubSession } from './github-session.js';
+import { githubConnection, githubError, githubSession } from './github-session.js';
 import { atomic } from './library.js';
 import { repoUrl } from './repository-url.js';
 import { readStarBrief } from './star-content.js';
@@ -82,7 +82,7 @@ export function createStars(db) {
     CREATE UNIQUE INDEX IF NOT EXISTS one_star_account ON star_sync(active) WHERE active=1;`);
   const q = (sql) => db.prepare(sql);
   const account = () => q('SELECT login,synced,full_sync AS fullSync FROM star_sync WHERE active=1').get();
-  const connection = () => q('SELECT * FROM star_connection WHERE singleton=1').get();
+  const connection = () => githubConnection(db);
   const purgePrivate = () => q("DELETE FROM github_stars WHERE json_extract(data,'$.private')=1").run();
   let pending,
     error = '';

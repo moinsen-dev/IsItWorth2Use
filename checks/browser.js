@@ -856,6 +856,7 @@ try {
   const gh = page.getByRole('region', { name: 'GitHub connection' });
   await settings.click();
   await gh.getByText('Public only').waitFor();
+  await gh.getByText(/anonymous GitHub limit/).waitFor();
   await page.getByText('MCP setup', { exact: true }).click();
   const config = page.getByLabel('MCP server configuration');
   assert.match(await config.inputValue(), /^\[mcp_servers\.isitworth2use\]/);
@@ -889,7 +890,8 @@ try {
   await screenshot('settings-device');
   await writeFile(join(home, 'test-auth'), 'granted');
   await gh.getByText('Connected · @sample').waitFor();
-  await gh.getByText(/4,921 of 5,000/).waitFor();
+  await gh.getByText(/4,921 of 5,000 GitHub GraphQL points/).waitFor();
+  await gh.getByText(/separate GitHub REST allowance/).waitFor();
   await screenshot('settings-connected');
   await page.setViewportSize({ width: 390, height: 844 });
   await screenshot('settings-mobile');

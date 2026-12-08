@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { run } from './process.js';
 
+export function githubConnection(db) {
+  return db.prepare('SELECT * FROM star_connection WHERE singleton=1').get();
+}
+
 export async function gh(args, options) {
   const env = { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1', GH_NO_UPDATE_NOTIFIER: '1' };
   // The settings page displays the sign-in link and the code, even on a headless lab.
@@ -13,7 +17,7 @@ export async function gh(args, options) {
   return result;
 }
 
-export function githubError(response) {
+export function githubError(response, scope = 'stars') {
   const remaining = response.headers.get('x-ratelimit-remaining');
   const reset = Number(response.headers.get('x-ratelimit-reset')) * 1000;
   if (
@@ -30,7 +34,7 @@ export function githubError(response) {
     );
   if (response.status === 401) return new Error('GitHub sign-in expired. Reconnect in Settings.');
   if (response.status === 403)
-    return new Error('GitHub denied access. Check read access to stars and your organization permissions.');
+    return new Error('GitHub denied access. Check read access to ' + scope + ' and your organization permissions.');
   if (response.status === 404) return new Error('GitHub account not found.');
   return new Error('GitHub returned HTTP ' + response.status + '.');
 }

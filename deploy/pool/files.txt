@@ -18,4 +18,4 @@ public/install.html
 public/install.js
 dist/workbench/install.sh
 dist/workbench/release.json
-dist/workbench/isitworth2use-0.1.0.tar.gz
+dist/workbench/isitworth2use-0.1.1.tar.gz

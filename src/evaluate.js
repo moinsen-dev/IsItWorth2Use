@@ -1,3 +1,4 @@
+import { repositoryReader } from './github-access.js';
 import { join } from 'node:path';
 import { checkout } from './checkout.js';
 import { automatedTrial } from './automation.js';
@@ -50,7 +51,7 @@ export async function evaluate(store, home, job, signal) {
     store.save(job, null);
     return job;
   }
-  const maturity = projectMaturity(job.url);
+  const maturity = projectMaturity(job.url, repositoryReader(store.stars, signal));
   try {
     const source = await checkout(job.url, join(home, 'proben', job.id), signal);
     signal?.throwIfAborted();

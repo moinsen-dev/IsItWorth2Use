@@ -1,25 +1,8 @@
+import { repositoryReader } from './github-access.js';
 import { archiveEvidence } from './relevance.js';
 import { readmeAt } from './readme.js';
 const freshMs = 15 * 60_000;
 const retryMs = 60_000;
-const apiRoot = 'https://api.github.com';
-async function github(path) {
-  const response = await fetch(apiRoot + path, {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'IsItWorth2Use' },
-    signal: AbortSignal.timeout(8500),
-  });
-  if (!response.ok) {
-    if (response.status === 403 || response.status === 429)
-      throw new Error('GitHub begrenzt den Abruf. Bitte später erneut versuchen.');
-    if ([404, 409, 422].includes(response.status))
-      throw Object.assign(new Error('Repository oder Vergleichsstand ist auf GitHub nicht erreichbar.'), {
-        status: response.status,
-      });
-    throw new Error('GitHub returned HTTP ' + response.status + '.');
-  }
-  return { data: await response.json(), more: /rel="next"/.test(response.headers.get('link') || '') };
-}
-
 function cleanRelease(item, repoUrl) {
   const tag = item.tag_name;
   return {
@@ -54,7 +37,7 @@ async function releasesSince(first, releasePage, since, repoUrl) {
   };
 }
 
-export async function inspectGithub(repo, get = github) {
+export async function inspectGithub(repo, get = repositoryReader()) {
   const path = '/repos/' + new URL(repo.url).pathname.slice(1);
   const { data: meta } = await get(path);
   const baseline = repo.baseline;
@@ -143,7 +126,7 @@ export async function inspectGithub(repo, get = github) {
 }
 
 // Calendar comparison for an archive decision, including repositories discarded before their first trial.
-export async function inspectArchiveChanges(repo, get = github) {
+export async function inspectArchiveChanges(repo, get = repositoryReader()) {
   const since = repo.archived.created;
   const path = '/repos/' + new URL(repo.url).pathname.slice(1);
   const { data: meta } = await get(path);
@@ -235,7 +218,12 @@ export function githubUpdates(library, inspect = inspectGithub, archive = false)
   };
 }
 
-export async function projectMaturity(url, get = github, now = new Date()) {
+function failureReason(error) {
+  if (error?.name === 'TimeoutError') return 'GitHub request timed out. Retry the request.';
+  return error?.message?.startsWith('GitHub ') ? error.message : 'GitHub data could not be verified.';
+}
+
+export async function projectMaturity(url, get = repositoryReader(), now = new Date()) {
   const path = '/repos/' + new URL(url).pathname.slice(1),
     checkedAt = now.toISOString();
   try {
@@ -258,8 +246,11 @@ export async function projectMaturity(url, get = github, now = new Date()) {
         .filter((r) => !r.draft && r.published_at)
         .sort((a, b) => b.published_at.localeCompare(a.published_at));
     const latest = published?.find((r) => !r.prerelease);
+    const failed = [activity, releases, advisories].find((request) => request.status === 'rejected');
     return {
       checkedAt,
+      ...(get.access ? { access: get.access } : {}),
+      ...(failed && get.access ? { reason: failureReason(failed.reason) } : {}),
       publicId: repo.private === false && repo.visibility === 'public' &&
         repo.full_name?.toLowerCase() === path.slice('/repos/'.length).toLowerCase() &&
         Number.isSafeInteger(repo.id) ? repo.id : null,
@@ -282,10 +273,16 @@ export async function projectMaturity(url, get = github, now = new Date()) {
           }
         : null,
       releaseAvailable: releases.status === 'fulfilled',
-      advisories: advisories.value?.data.map((a) => ({ id: a.ghsa_id, severity: a.severity })) ?? null,
+      advisories: advisories.value?.data
+        .filter((a) => a.state === 'published')
+        .map((a) => ({ id: a.ghsa_id, severity: a.severity })) ?? null,
       advisoriesPartial: advisories.value?.more ?? false,
     };
-  } catch {
-    return { checkedAt, unavailable: true };
+  } catch (error) {
+    return {
+      checkedAt,
+      unavailable: true,
+      ...(get.access ? { access: get.access, reason: failureReason(error) } : {}),
+    };
   }
 }

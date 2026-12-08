@@ -23,9 +23,16 @@ const labels = {
 };
 export function maintenance(m, url) {
   if (!m) return '';
-  const source = `<small><a href="${esc(url)}" target="_blank" rel="noreferrer">Repository on GitHub ↗</a> · As of ${date(m.checkedAt)}</small>`;
+  const access = m.access;
+  const quota = Number.isSafeInteger(access?.remaining) && Number.isSafeInteger(access?.limit)
+    ? ' · ' + number(access.remaining) + ' of ' + number(access.limit) + ' REST requests left at last check'
+    : '';
+  const method = access?.mode === 'connected' ? 'Connected GitHub account' : 'Anonymous GitHub access';
+  const warning = m.reason && !m.unavailable ? `<p>Some GitHub data is missing. ${esc(m.reason)}</p>` : '';
+  const source = `${warning}<small><a href="${esc(url)}" target="_blank" rel="noreferrer">Repository on GitHub ↗</a> · As of ${date(m.checkedAt)}${access ? '<br>' + method + quota : ''}</small>`;
   if (m.unavailable)
-    return `<section class="card section"><h2>Project maintenance</h2><p>GitHub data was unavailable for this trial.</p>${source}</section>`;
+    return `<section class="card section"><h2>Project maintenance</h2><p>${esc(m.reason || 'GitHub data was unavailable for this trial.')}</p>${source}
+      ${access ? '<p><a href="#profil/github">Check GitHub connection →</a></p>' : ''}</section>`;
   const created = new Date(m.created),
     checked = new Date(m.checkedAt);
   const months =

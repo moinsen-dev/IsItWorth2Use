@@ -1,3 +1,4 @@
+import { githubAccess } from './github-access.js';
 import { createPrivateKey, generateKeyPairSync, sign } from 'node:crypto';
 import { atomic } from './library.js';
 import { contribution, listing, publicRepo, technicalChecks } from './community-protocol.js';
@@ -150,7 +151,8 @@ export function communityStore(db, endpoint = process.env.COMMUNITY_URL || publi
   };
 }
 
-export function communityClient(store, { request = fetch, verify = publicRepo } = {}) {
+export function communityClient(store, { request = fetch, verify, command } = {}) {
+  verify ??= (name, signal) => publicRepo(name, signal, githubAccess(store.stars, command).request);
   const outbox = store.community;
   let active,
     controller,
@@ -161,7 +163,7 @@ export function communityClient(store, { request = fetch, verify = publicRepo } 
       return outbox.set(run, 'local', 'Public visibility was not confirmed at checkout.');
     const repo = await verify(
       new URL(job.url).pathname.slice(1),
-      AbortSignal.any([signal, AbortSignal.timeout(8500)]),
+      AbortSignal.any([signal, AbortSignal.timeout(store.stars?.connection() ? 50_000 : 8500)]),
     );
     if (signal.aborted || !outbox.enabled()) return;
     if (!repo || repo.repoId !== job.maturity.publicId) {

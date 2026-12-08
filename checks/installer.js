@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
@@ -110,8 +111,26 @@ try {
   await stopped;
   child = null;
   const db = join(home, '.isitworth2use/lab/labor.sqlite');
+  // Exercise the packaged CLI in isolation. No user account, Docker daemon or network required.
+  const lab = new DatabaseSync(db);
+  lab.exec("INSERT INTO star_connection(singleton,login,github_id) VALUES(1,'alice',7)");
+  lab.close();
   const before = await readFile(db);
   assert.ok(before.length > 0);
+  await writeFile(join(bin, 'docker'), '#!/bin/sh\necho "$@" >> "$HOME/docker.log"\n', { mode: 0o700 });
+  await writeFile(join(bin, 'gh'), `#!/bin/sh
+case "$*" in
+  "api --hostname github.com user --jq {id,login}") echo '{"id":7,"login":"alice"}'; exit 0 ;;
+  "api --hostname github.com --include --method GET /repos/heroiclabs/nakama") body='{"id":123,"full_name":"heroiclabs/nakama","private":false,"visibility":"public","default_branch":"main"}' ;;
+  *"/releases?"*) body='[{"tag_name":"v3.42.0","published_at":"2026-10-01"}]' ;;
+  *) body='[]' ;;
+esac
+printf 'HTTP/2.0 200 OK\\nX-Ratelimit-Limit: 5000\\n\\n%s' "$body"
+`, { mode: 0o700 });
+  const prepared = spawnSync(launcher, ['prepare', '--nakama'], { env, cwd: home, encoding: 'utf8', timeout: 15_000 });
+  assert.equal(prepared.status, 0, prepared.stderr.slice(-400));
+  assert.match(await readFile(join(home, 'docker.log'), 'utf8'), /pull registry\.heroiclabs\.com\/heroiclabs\/nakama:3\.42\.0/);
+  assert.deepEqual(await readFile(db), before);
   const reinstall = install();
   assert.equal(reinstall.status, 0, reinstall.stderr);
   assert.deepEqual(await readFile(db), before);

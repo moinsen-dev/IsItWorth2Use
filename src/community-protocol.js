@@ -83,7 +83,7 @@ export function verifiedEnvelope(input) {
   return { data, key };
 }
 
-// No user token or authenticated CLI. Unknown visibility never authorizes a submission.
+// The pool independently checks anonymously. The lab can inject its own verified GitHub reader.
 export async function publicRepo(fullName, signal, request = fetch) {
   name.parse(fullName);
   const res = await request('https://api.github.com/repos/' + fullName, {

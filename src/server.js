@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from './store.js';
 import { repositoryContext, searchStars } from './mcp-library.js';
-import { githubUpdates, inspectArchiveChanges } from './github.js';
+import { githubUpdates, inspectArchiveChanges, inspectGithub } from './github.js';
 import { followupPlan } from './followup.js';
 import { evaluate } from './evaluate.js';
 import { readKajuto } from './kajuto.js';
@@ -13,6 +13,7 @@ import { tr } from '../public/language.js';
 import { availability } from './assess.js';
 import { createMatcher } from './star-matches.js';
 import { createContentAnalysis } from './star-content.js';
+import { repositoryReader } from './github-access.js';
 import { deviceLogin } from './github-session.js';
 import { communityClient, localPool } from './community.js';
 import { spawn } from 'node:child_process';
@@ -65,8 +66,8 @@ async function syncStars(login, connect = false) {
 }
 const lastSync = starStatus().synced;
 if (lastSync) scheduleStars(Math.max(0, Date.parse(lastSync) + syncInterval - Date.now()));
-const refresh = githubUpdates(store.library);
-const refreshArchive = githubUpdates(store.library, inspectArchiveChanges, true);
+const refresh = githubUpdates(store.library, (repo) => inspectGithub(repo, repositoryReader(store.stars)));
+const refreshArchive = githubUpdates(store.library, (repo) => inspectArchiveChanges(repo, repositoryReader(store.stars)), true);
 const assets = new Map([
   ['/', ['public/index.html', 'text/html']],
   ['/app.js', ['public/app.js', 'text/javascript']],

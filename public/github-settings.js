@@ -15,9 +15,9 @@ export function githubSettings(root, initial, current) {
         connected
           ? `<p><strong>${number(total)} stars</strong> including ${privateCount ? `<a href="#stars/private">${number(privateCount)} private</a>` : '0 private'} · Last sync ${esc(when(synced))}</p>
         ${quota ? `<p class="github-quota">${number(quota.remaining)} of ${number(quota.limit)} GitHub GraphQL points left at last check</p>` : ''}
-        <small>Private stars stay local and are excluded from trials. Disconnect removes them from the inbox immediately and leaves GitHub CLI signed in.</small>`
-          : `<p>Connect your GitHub CLI account to import private stars and raise the API limit.</p>
-        <small>Imports your stars and checks README files, folders and selected code for unmatched repositories. Matching stays local. Private stars are excluded from trials.</small>`
+        <small>Public trials, update checks and pre-share verification use your separate GitHub REST allowance. Each trial report shows the remaining requests. Private stars stay local and are excluded from trials. Disconnect removes them from the inbox immediately and leaves GitHub CLI signed in.</small>`
+          : `<p>Connect your GitHub CLI account for higher trial limits and private star imports.</p>
+        <small>Disconnected trials share the anonymous GitHub limit for your network. Connecting also checks README files, folders and selected code for unmatched stars. Matching stays local. Private stars are excluded from trials.</small>`
       }
       <div role="status" class="github-progress"></div><div role="alert" class="error">${esc(status.error)}</div>
       <div class="github-login"></div>

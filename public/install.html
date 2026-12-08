@@ -28,6 +28,8 @@
         <p role="status" aria-live="polite"></p>
         <p>The command downloads and runs the installer for your account. It checks the package and
           installs a private copy of Node.js if needed. No sudo or GitHub login required.</p>
+        <p><strong>Already installed?</strong> Stop the workbench with Ctrl+C and run the same command to update.
+          Your reports, settings and connected GitHub account stay in your local lab.</p>
         <details>
           <summary>Review the installer and verify downloads</summary>
           <p>Requires curl, tar, diff, and shasum or sha256sum. The fallback runtime requires macOS or Linux with glibc.
@@ -43,6 +45,11 @@
         <ol>
           <li><strong>Open your local workbench.</strong> The installer starts it and opens the community pool.
             If the browser stays closed, use the local address printed in Terminal. Keep the process running.</li>
+          <li><strong>Connect GitHub (optional).</strong> For higher API limits, install
+            <a href="https://cli.github.com/" rel="noreferrer">GitHub CLI</a> and choose
+            <strong>Settings → Connect GitHub</strong>. This also imports your stars, including accessible private
+            repositories. Trials use your connected account automatically and show remaining requests in the report.
+            Private repositories stay out of trials and the community pool.</li>
           <li><strong>Prepare Docker.</strong> With Git, Python 3 and Docker installed and Docker running, run
             <code>~/.local/bin/isitworth2use prepare</code> in another terminal. This downloads and builds the test environment.
             For an AI assessment, sign in to your preferred CLI and choose it in Settings.</li>
@@ -52,10 +59,9 @@
             Your report shows what was submitted.</li>
         </ol>
         <details>
-          <summary>Restart, update or remove the workbench</summary>
+          <summary>Restart or remove the workbench</summary>
           <p>Press Ctrl+C to stop. Run <code>~/.local/bin/isitworth2use</code> to start again.
-            To update, stop the workbench and repeat the install command. Reports and settings stay in
-            <code>~/.isitworth2use/lab</code> by default.</p>
+            Reports and settings stay in <code>~/.isitworth2use/lab</code> by default.</p>
           <p>To uninstall, stop the server, remove <code>~/.local/bin/isitworth2use</code> and the
             <code>~/.isitworth2use/releases</code> directory. Keep the lab directory for your history.
             Docker images are managed separately.</p>

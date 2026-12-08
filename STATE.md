@@ -2,13 +2,19 @@
 
 ## Übergabe
 
+8. Dezember 2026 · **[Installer 0.1.1 ist öffentlich](https://isitworth2use.moinsen.dev/install).** Die Installationsseite erklärt das Update und die optionale GitHub-Verbindung für Proben. Wer die Werkbank bereits nutzt, stoppt sie und führt den gleichen Installationsbefehl erneut aus.
+
+1. **Veröffentlicht.** [Installationsskript](https://isitworth2use.moinsen.dev/install.sh) und [Paket](https://isitworth2use.moinsen.dev/downloads/isitworth2use-0.1.1.tar.gz) auf zwei Rechnern per HTTPS gegen den lokalen Build geprüft. Paket-SHA-256 `bda3c0217c28556920aefed7e0f662b15909220de14da6fcff5e8ad4bf8c64df`. Nur der versionsgebundene Downloadpfad für diesen Host hat sich in der Cloudflare-Regel geändert. Bisheriges Container-Image und freigegebene Dateien auf dem Host für eine Rückkehr gesichert.
+2. **Update praktisch geprüft.** Öffentliche 0.1.0 in einem getrennten Benutzerverzeichnis installiert, Beispielbericht und Nakama gespeichert, die bestehende GitHub-Verbindung mit Kontokennung und Anmeldenamen nachgebildet. Der öffentliche Installer 0.1.1 hat die Datenbank bytegleich übernommen. Die installierte Werkbank und `prepare --nakama` haben die Identität und je vier Abfragen über die echte GitHub CLI geprüft. Beide erkannten Nakama `v3.42.0`. Bei der Vorbereitung wurden Docker-Befehle protokolliert, keine Images erneut gebaut oder heruntergeladen. Die vorherige echte Spielprobe ist unten verlinkt.
+3. **Abgenommen.** 125 Tests, Browserprüfung, lokaler und öffentlicher Installertest inklusive MCP, schmaler und breiter Ansicht, Neuinstallation, Prüfsummenfehlern und Dateikonflikten bestanden. Das Datenvolume blieb bestehen, Datenbankprüfung erfolgreich, öffentliche Ergebnisse unverändert. Private Routen extern gesperrt. Ungültige Beiträge abgewiesen. [Betriebsanleitung](deploy/pool/README.md).
+
+## Vorheriger Stand zur GitHub-Anmeldung
+
 8. Dezember 2026 · **Die laufende Werkbank nutzt die GitHub-Anmeldung für Proben.** [GitHub-Einstellungen](http://127.0.0.1:4382/#profil/github) · [Nakama-Probe](http://127.0.0.1:4382/#probe/4152030a-06a7-41f4-b5f8-fc6cd01fbefd) · [Neon-Coil-Folgeprobe](http://127.0.0.1:4382/#probe/770af1c4-ed8f-44d5-8db9-08814faf9153).
 
 1. **Ursache bestätigt.** Der angemeldete Sternimport verwendete GraphQL. Alle REST-Aufrufe der Probe liefen separat anonym. Bei der Diagnose waren anonym 0 von 60 Anfragen frei, angemeldet 4.969 von 5.000. Proben, Nakama-Vorbereitung, Änderungs- und Archivprüfungen sowie die lokale Sichtbarkeitsprüfung nutzen jetzt die verbundene GitHub CLI. Der Bericht hält die verbliebenen REST-Anfragen zum Prüfzeitpunkt fest. Kontowechsel und abgelaufene Anmeldung führen zu einem Hinweis ohne anonymen Ersatzversuch.
 2. **Praktisch geprüft.** Nakama `04259011`, Release `v3.42.0`, 4.956 von 5.000 REST-Anfragen frei. Fünf Go-Pakete und die Demo bestanden. [Der Pool](https://isitworth2use.moinsen.dev/v1/repos?q=nakama) hat je zwei positive Meldungen aus zwei Werkbänken desselben Macs. Er prüft unabhängig anonym und kann sein eigenes Limit erreichen. Die Neon-Coil-Folgeprobe blieb lokal. Nach einer Dominion-Partie mit `fbedd18f` meldeten beide Clients für dieselbe Übungssaison Alpha auf Rang 1 und Beta auf Rang 2 mit je einem Punkt. Die Werkbank zeigt 90/100 (Aufgabeneignung 5/5, Zuverlässigkeit 4/5, Einrichtung 4/5). Kein neuer Nachweis für die offizielle Liga.
 3. **Abgenommen.** 125 Tests, Browserlauf, reale Anzeige bei 390 und 1.360 Pixeln, lokaler Installertest inklusive simulierter GitHub- und Docker-Aufrufe zur Vorbereitung. Alle 25 früheren Berichte sind bytegleich. Werkbank auf Port 4382 neu gestartet. [Zugriffsgrenzen](README.md#github-access-for-trials).
-
-**Verteilung.** Paket 0.1.1 ist lokal geprüft. Öffentlich liegt weiterhin 0.1.0. Für eine Veröffentlichung den neuen Downloadpfad am Pool-Host freigeben und gemäß [Betriebsanleitung](deploy/pool/README.md#build-the-public-installer) nachprüfen.
 
 ## Vorheriger Stand zum öffentlichen Installer
 

@@ -86,6 +86,9 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(origin + '/install');
     await page.getByRole('heading', { name: 'Install the workbench' }).waitFor();
+    await page.getByText('Version ' + release.version, { exact: false }).waitFor();
+    await page.getByText('Settings → Connect GitHub', { exact: true }).waitFor();
+    await page.getByText('Already installed?', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Copy command' }).click();
     await page.getByRole('status').filter({ hasText: /Copied|Command selected/ }).waitFor();
     await page.getByText('Review the installer and verify downloads').click();

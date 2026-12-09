@@ -10,7 +10,7 @@ Only the tunnel container mounts the single tunnel credential, read-only, under 
 
 Cloudflare redirects HTTP to HTTPS. The [bot challenge exception](https://developers.cloudflare.com/waf/custom-rules/skip/api-examples/) skips only the Super Bot Fight Mode phase for this exact host and the following requests:
 
-- GET or HEAD on `/`, `/pool.js`, `/community-list.js`, `/community-checks.js`, `/community.css`, `/style.css` `/v1/repos`, `/install`, `/install.js`, `/install.sh` and the current versioned archive under `/downloads/`.
+- GET or HEAD on `/`, `/pool.js`, `/community-list.js`, `/community-checks.js`, `/community.css`, `/home.css`, `/style.css`, `/v1/repos`, `/install`, `/install.js`, `/install.sh` and the current versioned archive under `/downloads/`.
 - POST on `/v1/results` with `Content-Type: application/json`.
 
 Keep the managed firewall, rate limiting and all other hosts unchanged. Update the path list together with new assets. The origin uses [no-transform](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/) and a same-origin content security policy. The tunnel-only mode trusts Cloudflare's connection headers because the origin is isolated. It allows 120 reads and six submissions per IP per minute. IP counters are held in memory for at most a minute. Submissions are size-limited, signed and schema-checked. Only the container loopback address can run the database health check.

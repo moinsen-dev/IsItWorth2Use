@@ -3,22 +3,63 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Community pool · IsItWorth2Use</title>
-    <meta name="description" content="Search public GitHub repositories for technical test results reported by IsItWorth2Use workbenches. Compare checks by commit and release." />
+    <title>IsItWorth2Use · Try GitHub repositories for your projects</title>
+    <meta name="description" content="Try a GitHub repository against a real project need. Run local tests, see the evidence behind a fit score, and keep or archive the tool. Browse public test results." />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/community.css" />
+    <link rel="stylesheet" href="/home.css" />
     <script type="module" src="/pool.js"></script>
   </head>
-  <body class="public-pool">
+  <body class="public-pool product-home">
+    <a class="skip-main" href="#main">Skip to content</a>
     <header>
-      <div class="top"><strong>IsItWorth2Use</strong> <a href="https://isitworth2use.moinsen.dev/install">Install workbench ↗</a></div>
+      <div class="top">
+        <a class="home-brand" href="/" aria-label="IsItWorth2Use home">IsItWorth2Use</a>
+        <nav aria-label="Main navigation">
+          <a href="#community">Community results</a>
+          <a href="https://github.com/moinsen-dev/IsItWorth2Use">GitHub (private repo)</a>
+        </nav>
+      </div>
     </header>
-    <main>
-      <h1>Community pool</h1>
-      <p class="lede">
-        Find out which tests passed, failed or were blocked for a specific GitHub revision.
-      </p>
+    <main id="main">
+      <section class="home-intro" aria-labelledby="home-question">
+        <div>
+          <h1 id="home-question">Is this repo worth using?</h1>
+          <p class="home-lede">IsItWorth2Use is a local workbench for trying GitHub repositories.
+            Pick a tool, tell it what your project needs, and run a trial before you commit to an integration.</p>
+          <a class="home-install" href="/install">Install the workbench <span aria-hidden="true">→</span></a>
+          <p class="home-platforms">macOS and Linux · Use your own AI CLI for assessments</p>
+        </div>
+        <aside class="sample-trial" aria-labelledby="sample-question">
+          <p class="sample-label">Example trial <span>Game backend</span></p>
+          <h2 id="sample-question">Do both players see the same leaderboard?</h2>
+          <p>Two players post a score each. Both clients then read the board independently.</p>
+          <table>
+            <caption>Expected scores for a passing trial</caption>
+            <thead><tr><th scope="col">Rank</th><th scope="col">Client A</th><th scope="col">Client B</th></tr></thead>
+            <tbody><tr><th scope="row">1st</th><td>42</td><td>42</td></tr><tr><th scope="row">2nd</th><td>17</td><td>17</td></tr></tbody>
+          </table>
+          <a class="sample-link" href="/?q=heroiclabs%2Fnakama#community">See Nakama’s community checks →</a>
+        </aside>
+      </section>
+      <section class="home-workflow" aria-labelledby="workflow-heading">
+        <h2 id="workflow-heading">From a GitHub star to a decision</h2>
+        <ol>
+          <li><h3>Choose a project question</h3><p>Paste a public repo URL or pick one from your GitHub stars. Describe the job you want it to do.</p></li>
+          <li><h3>Read the trial report</h3><p>The workbench checks out the code and runs supported tests in a container. Your AI reviews the evidence and explains the project-fit score or what still needs testing.</p></li>
+          <li><h3>Keep it or archive it</h3><p>Save your decision and its reason. Preview the trial files you can clean up, and revisit the report when a new release looks promising.</p></li>
+        </ol>
+      </section>
+      <section id="community" aria-labelledby="community-heading">
+        <h2 id="community-heading">Community test results</h2>
+        <p class="lede">See which checks passed, failed or were blocked for a specific revision.
+          These results come from workbenches that opted to share. Personal project scores stay in each workbench.</p>
+        <p class="hint">A lab is one reporting workbench. One person can run several labs.
+          A blocked check means the lab could not complete the test.</p>
+        <div id="public-list"></div>
+        <noscript><p>Enable JavaScript to search, or <a href="/v1/repos">read the public results as JSON</a>.</p></noscript>
+      </section>
       <details class="pool-about">
         <summary>Contribute from your workbench</summary>
         <p>In your workbench, open <strong>Settings → Community sharing</strong>.
@@ -26,17 +67,13 @@
         <code id="connect-command"></code>
         <p>Choose <strong>Enable automatic sharing</strong> and run a new trial.
           The pool verifies the public repository and commit.
+          Each lab counts once per check and revision. The pool periodically checks GitHub visibility.
           It stores the revision, test date, standard outcomes and a public signing key specific to that
           repository. Older reports, stars, personal scores, private repositories and credentials stay local.</p>
         <p>Turning sharing off stops future uploads. Accepted results stay in the pool.
           Searches go to the pool. Its server and Cloudflare process connection data, including your IP
           address, to deliver the service and limit abusive traffic.</p>
       </details>
-      <section id="public-list" aria-label="Community results"></section>
-      <p class="hint">
-        Each lab reports its own results and counts once per check and revision. One person can run
-        several labs. GitHub visibility is checked periodically.
-      </p>
       <footer class="pool-scope">
         <a href="https://www.moinsen.dev/en/">By moinsen</a>
         <a href="https://www.moinsen.dev/en/privacy">Privacy</a>

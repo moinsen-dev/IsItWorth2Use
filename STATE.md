@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+9. Dezember 2026 · **Die [öffentliche Startseite](https://isitworth2use.moinsen.dev/) erklärt IsItWorth2Use als lokale Werkbank für GitHub-Proben.** Eine Beispielfrage zur Multiplayer-Rangliste führt zu den [öffentlichen Nakama-Ergebnissen](https://isitworth2use.moinsen.dev/?q=heroiclabs%2Fnakama#community). Besucher können den [Installer](https://isitworth2use.moinsen.dev/install) gleich öffnen. Der verlinkte [Projektcode auf GitHub](https://github.com/moinsen-dev/IsItWorth2Use) erfordert Repository-Zugriff.
+
+1. **Umgesetzt.** Die englische Seite führt von der Projektfrage über Testbericht und begründeten Score zur Entscheidung. Das Beispiel zeigt erwartete Werte. Den aktuellen Befund liefert die Suche. Die Installationsanleitung nennt Voraussetzungen und beschreibt den Start der ersten lokalen Probe.
+2. **Veröffentlicht.** Bestehenden Pooldienst mit der neuen Seite aktualisiert. Der neue öffentliche Stylesheet-Pfad ist für GET und HEAD auf dem Produkthost freigegeben. HTML und CSS stimmen auf zwei Rechnern mit dem lokalen Stand überein. Installer 0.1.1 und öffentliche Ergebnisse beim Vergleich bytegleich.
+3. **Geprüft.** 125 Tests, Browserlauf und lokaler Installertest bestanden. Live auf 320 und 1.360 Pixeln Beispiel, Suche, Installation und Rücknavigation geprüft. Der Sichttest führte zu einem besser lesbaren GitHub-Hinweis und einem eigenen Schritt für die erste Probe. GitHub antwortet Besuchern ohne Zugriffsrecht mit 404. Cloudflare beantwortete optionale Browser-Vorladeanfragen mit 503. Die anschließenden Navigationen lieferten 200.
+
+## Vorheriger Stand zum öffentlichen Installer 0.1.1
+
 8. Dezember 2026 · **[Installer 0.1.1 ist öffentlich](https://isitworth2use.moinsen.dev/install).** Die Installationsseite erklärt das Update und die optionale GitHub-Verbindung für Proben. Wer die Werkbank bereits nutzt, stoppt sie und führt den gleichen Installationsbefehl erneut aus.
 
 1. **Veröffentlicht.** [Installationsskript](https://isitworth2use.moinsen.dev/install.sh) und [Paket](https://isitworth2use.moinsen.dev/downloads/isitworth2use-0.1.1.tar.gz) auf zwei Rechnern per HTTPS gegen den lokalen Build geprüft. Paket-SHA-256 `bda3c0217c28556920aefed7e0f662b15909220de14da6fcff5e8ad4bf8c64df`. Nur der versionsgebundene Downloadpfad für diesen Host hat sich in der Cloudflare-Regel geändert. Bisheriges Container-Image und freigegebene Dateien auf dem Host für eine Rückkehr gesichert.

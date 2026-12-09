@@ -144,6 +144,17 @@ try {
   await page.getByRole('button', { name: 'Enable automatic sharing' }).waitFor();
   const visitor = await browser.newPage({ viewport: { width: 320, height: 780 } });
   await visitor.goto(communityUrl);
+  await visitor.getByRole('heading', { level: 1, name: 'Is this repo worth using?' }).waitFor();
+  assert.equal(await visitor.getByRole('link', { name: /GitHub.*private repo/ }).getAttribute('href'),
+    'https://github.com/moinsen-dev/IsItWorth2Use');
+  assert.equal(await visitor.getByRole('link', { name: 'Install the workbench' }).getAttribute('href'), '/install');
+  await visitor.getByRole('link', { name: 'Community results' }).click();
+  await visitor.waitForURL(communityUrl + '/#community');
+  await visitor.getByText('Mixed results').waitFor();
+  await visitor.getByRole('link', { name: /See Nakama’s community checks/ }).click();
+  assert.equal(await visitor.getByRole('searchbox').inputValue(), 'heroiclabs/nakama');
+  await visitor.getByText('No matching repositories').waitFor();
+  await visitor.getByRole('button', { name: 'Clear search' }).click();
   await visitor.getByText('Mixed results').waitFor();
   await visitor.getByText('Contribute from your workbench').click();
   assert.equal(await visitor.locator('#connect-command').textContent(), 'COMMUNITY_URL=' + communityUrl + ' ~/.local/bin/isitworth2use');

@@ -16,6 +16,7 @@ const assets = new Map([
   ['/community-list.js', ['community-list.js', 'text/javascript']],
   ['/community-checks.js', ['community-checks.js', 'text/javascript']],
   ['/community.css', ['community.css', 'text/css']],
+  ['/home.css', ['home.css', 'text/css']],
   ['/style.css', ['style.css', 'text/css']],
 ]);
 

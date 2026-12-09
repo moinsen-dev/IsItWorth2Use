@@ -12,7 +12,7 @@
   </head>
   <body class="public-pool">
     <header>
-      <div class="top"><strong>IsItWorth2Use</strong><a href="/">← Community pool</a></div>
+      <div class="top"><a href="/">IsItWorth2Use</a><a href="/#community">Community results</a></div>
     </header>
     <main class="install-page">
       <h1>Install the workbench</h1>
@@ -21,6 +21,7 @@
       <section class="card install-start">
         <h2>Run in Terminal</h2>
         <p>macOS and Linux · x64 or ARM64 · Version @VERSION@</p>
+        <p>To run a trial, you’ll also need Git, Python 3 and Docker.</p>
         <div class="install-command">
           <code>curl -fsSL https://isitworth2use.moinsen.dev/install.sh | sh</code>
           <button type="button">Copy command</button>
@@ -45,19 +46,20 @@
         <ol>
           <li><strong>Open your local workbench.</strong> The installer starts it and opens the community pool.
             If the browser stays closed, use the local address printed in Terminal. Keep the process running.</li>
-          <li><strong>Connect GitHub (optional).</strong> For higher API limits, install
-            <a href="https://cli.github.com/" rel="noreferrer">GitHub CLI</a> and choose
-            <strong>Settings → Connect GitHub</strong>. This also imports your stars, including accessible private
-            repositories. Trials use your connected account automatically and show remaining requests in the report.
-            Private repositories stay out of trials and the community pool.</li>
-          <li><strong>Prepare Docker.</strong> With Git, Python 3 and Docker installed and Docker running, run
+          <li><strong>Prepare Docker.</strong> Start Docker, then run
             <code>~/.local/bin/isitworth2use prepare</code> in another terminal. This downloads and builds the test environment.
             For an AI assessment, sign in to your preferred CLI and choose it in Settings.</li>
-          <li><strong>Choose what to share.</strong> New installations start in read-only mode.
-            To contribute, open <strong>Settings → Community sharing</strong>, check the destination
-            and choose <strong>Enable automatic sharing</strong>. Select a repository and start a new trial.
-            Your report shows what was submitted.</li>
+          <li><strong>Run a trial.</strong> Open Workbench and paste a public GitHub repository URL.
+            Choose <strong>Run trial</strong>, set up your trial profile if prompted, and read the results in the report.</li>
         </ol>
+        <details>
+          <summary>Connect your GitHub account or share results</summary>
+          <p>For higher API limits, install <a href="https://cli.github.com/" rel="noreferrer">GitHub CLI</a>
+            and choose <strong>Settings → Connect GitHub</strong>. This imports your stars, including accessible
+            private repositories. Public trials use the connected account and show the remaining requests.</p>
+          <p>To contribute results, open <strong>Settings → Community sharing</strong>, check the destination and choose
+            <strong>Enable automatic sharing</strong>. Future public trials include a receipt in the report.</p>
+        </details>
         <details>
           <summary>Restart or remove the workbench</summary>
           <p>Press Ctrl+C to stop. Run <code>~/.local/bin/isitworth2use</code> to start again.

@@ -87,6 +87,7 @@ try {
     await page.goto(origin + '/install');
     await page.getByRole('heading', { name: 'Install the workbench' }).waitFor();
     await page.getByText('Version ' + release.version, { exact: false }).waitFor();
+    await page.getByText('Connect your GitHub account or share results').click();
     await page.getByText('Settings → Connect GitHub', { exact: true }).waitFor();
     await page.getByText('Already installed?', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Copy command' }).click();

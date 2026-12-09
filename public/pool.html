@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>IsItWorth2Use · Try GitHub repositories for your projects</title>
-    <meta name="description" content="Try a GitHub repository against a real project need. Run local tests, see the evidence behind a fit score, and keep or archive the tool. Browse public test results." />
+    <meta name="description" content="Start a local trial from a GitHub URL. IsItWorth2Use reads the README and code, tries supported installs and tests in Docker, and gives your AI the evidence to assess project fit." />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/community.css" />
@@ -26,17 +26,19 @@
       <section class="home-intro" aria-labelledby="home-question">
         <div>
           <h1 id="home-question">Is this repo worth using?</h1>
-          <p class="home-lede">IsItWorth2Use is a local workbench for trying GitHub repositories.
-            Pick a tool, tell it what your project needs, and run a trial before you commit to an integration.</p>
+          <p class="home-lede">Paste a public GitHub repo URL, describe what you need and select <strong>Run trial</strong>.
+            Your report shows what worked, what failed and what you still need to try.</p>
+          <p class="home-start">Once you’ve prepared Docker, the workbench reads the README, checks out the code and
+            tries supported installs, tests and demos for you. Connect your AI CLI for a verdict on quality and fit for your project.</p>
           <a class="home-install" href="/install">Install the workbench <span aria-hidden="true">→</span></a>
-          <p class="home-platforms">macOS and Linux · Use your own AI CLI for assessments</p>
+          <p class="home-platforms">macOS and Linux · Codex, Claude Code or Antigravity</p>
         </div>
         <aside class="sample-trial" aria-labelledby="sample-question">
           <p class="sample-label">Example trial <span>Game backend</span></p>
           <h2 id="sample-question">Do both players see the same leaderboard?</h2>
-          <p>Two players post a score each. Both clients then read the board independently.</p>
+          <p>Two test players posted a score each. Both clients then read the same standings independently.</p>
           <table>
-            <caption>Expected scores for a passing trial</caption>
+            <caption>Scores observed in the Nakama v3.42.0 demo</caption>
             <thead><tr><th scope="col">Rank</th><th scope="col">Client A</th><th scope="col">Client B</th></tr></thead>
             <tbody><tr><th scope="row">1st</th><td>42</td><td>42</td></tr><tr><th scope="row">2nd</th><td>17</td><td>17</td></tr></tbody>
           </table>
@@ -44,12 +46,18 @@
         </aside>
       </section>
       <section class="home-workflow" aria-labelledby="workflow-heading">
-        <h2 id="workflow-heading">From a GitHub star to a decision</h2>
+        <h2 id="workflow-heading">What happens when you run a trial?</h2>
         <ol>
-          <li><h3>Choose a project question</h3><p>Paste a public repo URL or pick one from your GitHub stars. Describe the job you want it to do.</p></li>
-          <li><h3>Read the trial report</h3><p>The workbench checks out the code and runs supported tests in a container. Your AI reviews the evidence and explains the project-fit score or what still needs testing.</p></li>
-          <li><h3>Keep it or archive it</h3><p>Save your decision and its reason. Preview the trial files you can clean up, and revisit the report when a new release looks promising.</p></li>
+          <li><h3>Read the repo</h3><p>The workbench checks out a specific commit. It reads the README and package files,
+            samples source code and tests, and checks GitHub for releases and recent maintenance.</p></li>
+          <li><h3>Try the software</h3><p>It runs supported Python, npm, Go or Rust tests and demos in Docker.
+            It can retry some dependency errors. If a tool is missing or setup needs manual work, the report shows where the run stopped.</p></li>
+          <li><h3>Assess the evidence</h3><p>Your AI uses the source excerpts, commands and logs to assess code quality,
+            maintenance and fit for your project. You can trace its assessment back to the files and checks it cites.</p></li>
         </ol>
+        <p class="home-decision"><strong>Does it fit your project?</strong> When a trial tests your stated need,
+          the report can score task fit, reliability and ease of setup. If evidence is missing, it explains what still
+          needs testing. Keep the tool or archive the report with your reason and clean up its trial files.</p>
       </section>
       <section id="community" aria-labelledby="community-heading">
         <h2 id="community-heading">Community test results</h2>

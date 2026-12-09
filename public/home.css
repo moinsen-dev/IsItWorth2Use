@@ -48,6 +48,10 @@
   color: var(--muted);
   font-size: clamp(1.05rem, 1.8vw, 1.22rem);
 }
+.home-start {
+  margin-top: 14px;
+  max-width: 52ch;
+}
 .home-install {
   display: inline-flex;
   align-items: center;
@@ -149,6 +153,13 @@
 .home-workflow h3 {
   color: var(--ink);
   margin-bottom: 5px;
+}
+.home-decision {
+  margin-top: 22px;
+  padding: 14px 18px;
+  border-left: 3px solid var(--green);
+  background: #e8ede2;
+  max-width: 88ch;
 }
 .product-home #community {
   padding-top: clamp(32px, 5vw, 60px);

@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+9. Dezember 2026 · **Die [Startseite](https://isitworth2use.moinsen.dev/) erklärt, was eine Probe vom öffentlichen GitHub-Link bis zur Projektentscheidung tatsächlich übernimmt.**
+
+1. **Ablauf.** Nach der einmaligen Vorbereitung startet „Run trial“ den Checkout, die Sichtung von README und Quellcode, unterstützte Installationen und praktische Tests oder Demos. Für die zusätzliche Einschätzung von Qualität und Projekteignung braucht es eine angemeldete Anbieter-CLI. Eine belegte Projektfrage ermöglicht einen Score. Bei fehlender Evidenz bleibt er offen.
+2. **Praxisabgleich.** Die gespeicherten Prüfberichte enthalten sowohl eine erfolgreiche Installation mit 33 bestandenen Tests bei CorvinOS als auch einen durch fehlendes `pnpm` blockierten Standardlauf bei SpacetimeDB. Das öffentliche Beispiel nennt die tatsächlich von zwei Clients gelesenen Werte 42 und 17 in der Nakama-Demo v3.42.0. Individuelle Installationsverfahren und beliebige Quellcode-Reparaturen sind vom automatisierten Ablauf nicht abgedeckt.
+3. **Veröffentlichung.** 125 Tests und die Browserprüfung bestanden. Die neue Seite, der Sprung zum Nakama-Ergebnis und der Installer wurden live bei 320 und 1.360 Pixeln geprüft. Das öffentlich ausgelieferte HTML und CSS stimmen bytegenau mit dem Checkout überein.
+
+## Vorheriger Stand zum öffentlichen Repository
+
 9. Dezember 2026 · **Das [GitHub-Repository](https://github.com/moinsen-dev/IsItWorth2Use) ist öffentlich.** Die [Startseite](https://isitworth2use.moinsen.dev/) verlinkt es unter „GitHub repository“.
 
 1. Vor dem Sichtbarkeitswechsel hat Gitleaks alle 39 auf GitHub veröffentlichten Commits geprüft und keine Zugangsdaten gemeldet.

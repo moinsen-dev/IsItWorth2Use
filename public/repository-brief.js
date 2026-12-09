@@ -140,7 +140,9 @@ function tests(repo, { runs, official, practice, software, scenario }) {
         ? 'Example report only. No local trial yet.'
         : 'No trial yet. Setup and behavior remain unverified.',
     );
-  if (repo.report?.trial?.state === 'ungeprüft') {
+  if (repo.report?.environment?.state === 'sources') {
+    lines.push(open('Source analysis only. No installation, software test or demo was run.'));
+  } else if (repo.report?.trial?.state === 'ungeprüft') {
     const trial = repo.report.trial;
     const reason = trial.log?.trim().split('\n').find(Boolean)?.slice(0, 250);
     const missingImage = trial.image && reason?.includes('No such image: ' + trial.image);

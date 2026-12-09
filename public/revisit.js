@@ -206,7 +206,7 @@ export function archiveDashboard(repositories, hasProfile, current) {
     starting = true;
     button.disabled = true;
     try {
-      const job = await api('/api/runs', 'POST', { url: repo.url, locale, decisionId: repo.archived.id });
+      const job = await api('/api/runs', 'POST', { interactiveEnvironment: true, url: repo.url, locale, decisionId: repo.archived.id });
       if (current()) location.hash = 'probe/' + job.id;
     } catch (e) {
       if (current()) button.closest('article').querySelector('[role=alert]').textContent = e.message;

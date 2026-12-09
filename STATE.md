@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+9. Dezember 2026 · **Die lokale Werkbank prüft vor der Ausführung die Testumgebung und zeigt Zweck, Praxisergebnis und persönliche Entscheidung in der Werkzeugzeile.**
+
+1. Nach dem Checkout prüft eine in der App gestartete Probe die für ihr Testverfahren benötigten Docker-Images. Bei fehlenden Images kann man die Umgebung vorbereiten und denselben Lauf fortsetzen, nur die Quellen analysieren oder die Probe beenden. Ist Docker unerreichbar, lässt sich die Verbindung erneut prüfen. Der Bericht hält die Wahl fest.
+2. Der frühere Magnitude-Bericht ist nach der lokalen Aktualisierung inhaltsgleich. Im geöffneten Tab sind der dokumentierte Nutzen für lokale Modelle, das fehlende Docker-Image und die persönliche Entscheidung getrennt lesbar. Auf dem Handy stehen Testergebnis und Entscheidung vor der Bewertung.
+3. 131 automatisierte Tests, Browserlauf und Installertest bestanden. Ein getrenntes Testprojekt erkannte im tatsächlichen Docker-Kontext das fehlende Image. Die Quellenanalyse endete ohne Ausführung und Score. Mit simuliertem Image-Bau lief anschließend in einer separaten Probe ein echter Node-Test unter derselben Laufkennung. Auch Abbruch, Neuinstallation, schmale Darstellung und große Schrift geprüft. Diese Fassung ist lokal installiert.
+
+## Vorheriger Stand zu den W-Fragen
+
 9. Dezember 2026 · **Die lokale Werkbank zeigt die neun W-Fragen auch direkt im Prüfbericht.**
 
 1. Wer einen Bericht öffnet, sieht sofort Zweck, Problem und tatsächlichen Testumfang. Sechs weitere Fragen sind aufklappbar. Die Antworten beziehen sich auf die Quellen und Ergebnisse dieser Probe. Neue KI-Einschätzungen können die Antworten mit einem überprüfbaren wörtlichen Beleg aus README oder Quellcode erläutern.

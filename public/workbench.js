@@ -61,6 +61,34 @@ function comparePractice(list, expanded) {
   </details>`;
 }
 
+function toolPurpose(repo) {
+  const previous = repo.history.find(run => !run.example && run.purpose);
+  return previous?.purpose || repo.snapshot?.readme?.purpose || repo.snapshot?.description ||
+    repo.insight?.maturity?.description || repo.snapshot?.readme?.intro || 'Purpose not documented yet';
+}
+
+function technicalFinding(history) {
+  const run = history.find(item => !item.example);
+  if (!run) return history.length ? 'Example only · No local trial' : 'No trial yet';
+  if (active(run)) {
+    if (run.environmentState === 'waiting') return 'Waiting for environment setup';
+    if (run.environmentState === 'preparing') return 'Preparing test environment';
+    if (run.environmentState === 'checking') return 'Checking test environment';
+    return localStatus(run.status);
+  }
+  if (run.status === 'abgebrochen') return 'Trial interrupted';
+  if (run.environmentState === 'sources') return 'Sources reviewed · No runtime test';
+  if (run.officialOutcome || run.seasonOutcome || run.practiceReference) return finding(run);
+  const completed = state => ['bestanden', 'fehlgeschlagen'].includes(state);
+  const checks = [];
+  if (completed(run.test)) checks.push((tr(run.testScope) || 'Software test') + ' · ' + localStatus(run.test).toLowerCase());
+  else if (run.environmentIssue === 'images') checks.push('Test blocked · Missing Docker image');
+  else if (run.environmentIssue === 'docker') checks.push('Test blocked · Docker unavailable');
+  else if (run.test) checks.push('No software test result');
+  if (run.scenario) checks.push((tr(run.scenarioScope) || 'Demo') + ' · ' + (completed(run.scenario) ? localStatus(run.scenario).toLowerCase() : 'unverified'));
+  return checks.join(' · ') || (run.status === 'fehlgeschlagen' ? 'Trial failed before a test result' : 'No runtime evidence');
+}
+
 function row(repo, tags, changeSummary, hasProfile) {
   const { id, insight, history, snapshot } = repo;
   const [owner, name] = repo.url.replace('https://github.com/', '').split('/');
@@ -71,8 +99,6 @@ function row(repo, tags, changeSummary, hasProfile) {
   const first = !history.some((run) => !run.example);
   const rated = score.complete;
   const blocked = !first && !rated && !insight?.technicalRating;
-  const finished = [source?.test ?? latest?.test, source?.scenario ?? latest?.scenario]
-    .some((state) => ['bestanden', 'fehlgeschlagen'].includes(state));
   const scoreLabel = waiting && rated ? 'Past score · ' + score.label.replace('Score ', '') : score.label;
   const trial = `<button type="button" data-trial>${hasProfile ? (first ? 'Run trial' : 'Run again') : 'Set up trial'}</button>`;
   const scoreAction = (text, label = 'Explain score') =>
@@ -80,22 +106,12 @@ function row(repo, tags, changeSummary, hasProfile) {
   const action = running ? reportLink(running, 'View trial →')
     : waiting ? scoreAction('Review reason', 'Review reason')
     : first ? trial
-    : scoreAction(rated ? score.label.replace(/^Score /, '') : blocked ? 'Review blocker' : score.label);
-  const title = waiting ? decisionLabel(repo)
-    : running ? localStatus(running.status)
-    : first ? (latest ? 'Example only' : 'No trial yet')
-    : blocked ? (finished ? 'Incomplete assessment' : 'No completed trial')
-    : personal && rated ? scope
-    : decisionLabel(repo);
-  const findingText = personal && source?.id === latest?.id && repo.reviews.some(r => r.runId === source?.id)
-    ? localStatus(insight.verdict) : finding(latest);
-  const subtitle = waiting || (!personal && repo.need.mode === 'confirmed') ? needNote(repo)
-    : first ? esc(repo.links[0]?.name || (latest ? 'No personal trial yet' : 'Ready for a first trial'))
-    : blocked ? 'Needs evidence to score'
-    : leagueLink || (repo.testedNeed && repo.need.mode === 'unknown' ? needNote(repo)
-      : !personal && latest?.verdict ? 'Previous verdict · ' + esc(findingText) : esc(findingText));
-  const reportTitle = latest?.example ? 'Example report' : blocked ? 'Trial attempt' : 'Latest report';
-  const purpose = [tr(insight?.category), snapshot?.language].filter(Boolean).join(' · ') || snapshot?.description || owner;
+    : scoreAction(rated ? score.label.replace(/^Score /, '') : blocked ? 'Why no score?' : score.label);
+  const subtitle = repo.need.mode === 'pass' ? esc(repo.need.note)
+    : waiting || repo.need.mode === 'confirmed' || repo.testedNeed ? needNote(repo)
+    : leagueLink || (first ? esc(repo.links[0]?.name) : '');
+  const reportTitle = latest?.example ? 'Example report' : 'Latest report';
+  const purpose = toolPurpose(repo);
   const bibliography = source
     ? reportLink(source, 'Open assessment report') +
       ' <small class="bench-date">' +
@@ -107,9 +123,11 @@ function row(repo, tags, changeSummary, hasProfile) {
   const summary = insight?.summary?.replace(/^[^·\n]{1,90} · (?:Fertig|Läuft|Braucht dich|Blockiert) · /, '');
   return `<article class="bench-row" data-pick="${esc(id)}"><div class="bench-face">
     <div class="bench-tool"><h2><button class="bench-open" type="button" data-open="info" aria-expanded="false" aria-controls="info-${id}" aria-label="${esc(name)}" aria-describedby="brief-label-${id}" title="${esc(owner + '/' + name)}"><span>${esc(name)}</span><span class="brief-label" id="brief-label-${id}">Key questions <span class="bench-chevron" aria-hidden="true">⌄</span></span></button></h2>
-    <small data-kind>${esc(purpose)}</small><div class="bench-tags">${tagButtons(tags)}</div></div>
-    <div class="bench-result"><strong>${esc(title)}</strong>
-      <span class="need-description">${subtitle}</span><div data-need-signal>${signalText(repo)}</div>
+    <p class="bench-purpose" data-kind title="${esc(purpose)}">${esc(purpose)}</p><div class="bench-tags">${tagButtons(tags)}</div></div>
+    <div class="bench-result"><div class="bench-fact"><small>Trial</small> <strong data-technical>${esc(technicalFinding(history))}</strong></div>
+      <div class="bench-fact"><small>Decision</small> <strong data-decision>${esc(decisionLabel(repo))}</strong></div>
+      ${personal && rated && !waiting && scope ? `<span>${esc(scope)}</span>` : ''}
+      ${subtitle ? `<span class="need-description">${subtitle}</span>` : ''}<div data-need-signal>${signalText(repo)}</div>
       <span class="bench-delta" title="${since ? 'Compared with ' + esc(since) : ''}"><span data-repo="${id}">${esc(changeSummary(repo))}</span></span>
     </div>
     <div class="bench-rating${rated && personal && repo.reviewStatus === 'current' ? ' rated' : ''}">
@@ -232,6 +250,8 @@ export function mountWorkbench(
         repo.need?.note,
         repo.need?.keyword,
         decisionLabel(repo),
+        toolPurpose(repo),
+        technicalFinding(repo.history),
         repo.snapshot?.description,
         repo.snapshot?.language,
         ...tags.keys(),
@@ -298,7 +318,7 @@ export function mountWorkbench(
       for (const trigger of triggers) trigger.disabled = true;
       error.hidden = true;
       try {
-        const run = await api('/api/runs', 'POST', { url: repo.url, projectIds: [] });
+        const run = await api('/api/runs', 'POST', { interactiveEnvironment: true, url: repo.url, projectIds: [] });
         if (current()) {
           remember(item);
           location.hash = 'probe/' + run.id;
@@ -369,9 +389,10 @@ export function mountWorkbench(
     showBrief(el.closest('[data-pick]'));
     const tags = tagsFor(latest);
     const face = el.closest('.bench-face');
-    face.querySelector('[data-kind]').textContent = [tr(latest.insight?.category), latest.snapshot?.language]
-      .filter(Boolean)
-      .join(' · ') || latest.snapshot?.description || latest.url.split('/').at(-2);
+    const purpose = face.querySelector('[data-kind]');
+    purpose.textContent = purpose.title = toolPurpose(latest);
+    face.querySelector('[data-technical]').textContent = technicalFinding(latest.history);
+    face.querySelector('[data-decision]').textContent = decisionLabel(latest);
     if (JSON.stringify([...tags]) !== JSON.stringify([...entry.tags])) {
       entry.tags = tags;
       face.querySelector('.bench-tags').innerHTML = tagButtons(tags);

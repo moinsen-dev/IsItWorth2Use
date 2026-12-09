@@ -215,6 +215,30 @@ function practiceEvidence(job, historical, scoreLink, decision) {
     </section>${decision}`;
 }
 
+function environmentPanel(job) {
+  const env = job.environment;
+  if (!env || !active(job.status) || !['checking', 'preparing', 'waiting'].includes(env.state)) return '';
+  const waiting = env.state === 'waiting';
+  const blocker = { images: 'Test images missing', docker: 'Docker is unavailable', inspect: 'Cannot inspect test images' };
+  const heading = waiting ? blocker[env.issue] || 'Set up this trial' : env.state === 'checking' ? 'Checking the test environment' : 'Preparing the test environment';
+  return `<section class="card environment-panel" aria-labelledby="environment-heading">
+    <h2 id="environment-heading">${heading}</h2>
+    ${waiting ? `<p>${env.issue === 'images' ? 'Prepare the images to continue this trial, or review the source without running tests.' : esc(env.message)}</p>
+      ${env.missing?.length ? `<p>Required images · <code>${esc(env.missing.join(', '))}</code></p>` : ''}
+      ${env.error ? `<p role="alert" class="error">${esc(env.error)}</p>` : ''}
+      <div class="environment-actions">
+        ${env.issue === 'images' ? '<button data-environment="prepare">Prepare environment and run</button>' : '<button data-environment="recheck">Check Docker again</button>'}
+        <button class="save-only" data-environment="sources">Analyze sources only</button>
+      </div>
+      <small>${env.issue === 'images' ? 'Preparation builds or downloads the listed images. ' : ''}No repository code has run. Source analysis leaves the personal score open.</small>
+      <div class="environment-options">
+        ${env.issue === 'images' ? '<button class="subtle" data-environment="recheck">Recheck images</button>' : ''}
+        <button class="subtle" data-environment="stop">Stop trial</button>
+      </div>
+      <p class="error" role="alert" data-environment-error hidden></p>`
+      : `<p role="status">${env.state === 'preparing' ? 'Preparing ' + esc(env.image) + ' before testing.' : 'Checking Docker and the images for this repository.'}</p>`}
+    </section>`;
+}
 function report(job, example, repo) {
   const a = job.assessment,
     t = job.trial,
@@ -232,7 +256,7 @@ function report(job, example, repo) {
     main.innerHTML = practiceEvidence(job, historical, scoreLink, decision);
     return;
   }
-  if (['neon-season', 'neon-official'].includes(job.followup?.kind)) {
+  if (job.environment?.state !== 'sources' && ['neon-season', 'neon-official'].includes(job.followup?.kind)) {
     const review = a
       ? `<section class="card section"><h2>Practice season assessment</h2>
         <p>${esc(a.summary)}</p>${ratingDetails(a, job)}
@@ -258,7 +282,7 @@ function report(job, example, repo) {
     ${decision}
     ${followupHeading(job)}
     ${revisitReport(job, inProgress, repo)}
-    ${inProgress ? `<section class="card"><h2>${esc(words[job.status])}</h2><ol class="stage">${phases.map((p, i) => `<li class="${p === job.status ? 'current' : ''}">${i + 1}. ${['Check out', 'Test', 'Assess'][i]}</li>`).join('')}</ol><small>This report updates automatically.</small></section>` : ''}
+    ${inProgress && !['checking', 'waiting', 'preparing'].includes(job.environment?.state) ? `<section class="card"><h2>${esc(words[job.status])}</h2><ol class="stage">${phases.map((p, i) => `<li class="${p === job.status ? 'current' : ''}">${i + 1}. ${['Check out', 'Test', 'Assess'][i]}</li>`).join('')}</ol><small>This report updates automatically.</small></section>` : ''}
     <div class="grid section"><section class="card verdict"><h3>${historical?'Original trial assessment':'AI assessment'}</h3><h2>${historical && a ? 'Trial findings' : esc(localStatus(a?.verdict) || (inProgress ? 'In progress' : 'Verdict pending'))}</h2>
     ${historical && a ? `<p class="need-caption">Recorded verdict · ${esc(localStatus(a.verdict))}. This is evidence for the original task only.</p>`:''}
     ${job.need?.text?`<p>Tested need · ${esc(job.need.text)}</p>`:''}
@@ -374,7 +398,7 @@ async function render() {
       if (!current()) return;
       const repo = space.repositories.find((r) => r.id === job.repositoryId);
       report(job, route === 'beispiel', repo);
-      main.querySelector('.report-head').insertAdjacentHTML('afterend', reportBrief(job, repo, route === 'beispiel'));
+      main.querySelector('.report-head').insertAdjacentHTML('afterend', environmentPanel(job) + reportBrief(job, repo, route === 'beispiel'));
       bindNeeds(main.querySelector('[data-needs]'),repo,render);
       bindReportDecision(job, render, current);
       bindFollowup(job.id, current);
@@ -388,7 +412,35 @@ async function render() {
             say(e.message);
           }
         };
-      if (active(job.status)) timer = setTimeout(render, 1800);
+      if (active(job.status) && job.environment?.state === 'waiting') {
+        const panel = main.querySelector('.environment-panel');
+        const refreshChoice = async () => {
+          if (!current()) return;
+          const updated = await api('/api/runs/' + encodeURIComponent(id)).catch(() => null);
+          if (!current()) return;
+          if (updated && (!active(updated.status) || updated.environment?.token !== job.environment.token)) return render();
+          timer = setTimeout(refreshChoice, 2000);
+        };
+        panel.onclick = async (event) => {
+          const choice = event.target.closest('[data-environment]');
+          if (!choice || choice.disabled) return;
+          clearTimeout(timer);
+          const controls = panel.querySelectorAll('button');
+          controls.forEach(button => button.disabled = true);
+          try {
+            await api('/api/runs/' + encodeURIComponent(id) + '/environment', 'POST', { action: choice.dataset.environment, token: job.environment.token });
+            if (current()) await render();
+          } catch (error) {
+            if (!current()) return;
+            controls.forEach(button => button.disabled = false);
+            const message = panel.querySelector('[data-environment-error]');
+            message.textContent = error.message;
+            message.hidden = false;
+            timer = setTimeout(refreshChoice, 2000);
+          }
+        };
+        timer = setTimeout(refreshChoice, 2000);
+      } else if (active(job.status)) timer = setTimeout(render, 1800);
       else if (job.community?.state === 'pending' && !job.community.reason) {
         const receipt = main.querySelector('.pool-receipt');
         const refresh = async () => {

@@ -9,6 +9,10 @@ export function nakamaImage(tag) {
   return version ? 'registry.heroiclabs.com/heroiclabs/nakama:' + version : null;
 }
 const postgres = 'postgres:17-alpine';
+export function nakamaImages(tag) {
+  const image = nakamaImage(tag);
+  return image ? [image, postgres, client] : [];
+}
 export async function nakamaDemo(id, tag, season) {
   const image = nakamaImage(tag);
   if (!image)
@@ -64,7 +68,7 @@ export async function nakamaDemo(id, tag, season) {
     throw new Error('Service readiness timed out.');
   }
   try {
-    for (const ref of [image, postgres, client]) {
+    for (const ref of nakamaImages(tag)) {
       const digest = await must(['image', 'inspect', '--format', '{{.Id}}', ref]);
       if (ref === image) base.imageId = digest;
     }

@@ -419,7 +419,7 @@ export function repositoryView(space, repo, profile, current, render) {
     };
   onForm('start', async (_, form) => {
     const projectIds = new FormData(form).getAll('projectId');
-    const j = await api('/api/runs', 'POST', { url: repo.url, locale, projectIds, decisionId:repo.archived?.id, reviewed:repo.need.since });
+    const j = await api('/api/runs', 'POST', { interactiveEnvironment: true, url: repo.url, locale, projectIds, decisionId:repo.archived?.id, reviewed:repo.need.since });
     location.hash = 'probe/' + j.id;
   });
   repo.links.forEach((l, i) =>

@@ -44,7 +44,7 @@ export function bindFollowup(id, current) {
     if (button.disabled) return;
     button.disabled = true;
     try {
-      const result = await api('/api/runs/' + id + '/followup', 'POST', { locale, requestId });
+      const result = await api('/api/runs/' + id + '/followup', 'POST', { locale, requestId, interactiveEnvironment: true });
       if (current()) location.hash = 'probe/' + result.id;
     } catch (error) {
       if (current()) button.parentElement.querySelector('[role=alert]').textContent = error.message;

@@ -106,6 +106,14 @@ export function createLibrary(db, normalizeUrl) {
     json_extract(data,'$.trial.official.outcome') AS officialOutcome, json_extract(data,'$.trial.season.outcome') AS seasonOutcome,
     json_extract(data,'$.trial.practice.referenceId') AS practiceReference,
     json_extract(data,'$.assessment.followupCheck.explanation') AS followupFinding,
+    json_extract(data,'$.readme.purpose') AS purpose,
+    json_extract(data,'$.trial.scope') AS testScope,
+    json_extract(data,'$.environment.state') AS environmentState,
+    CASE
+      WHEN data ->> '$.trial.state' = 'ungeprüft' AND instr(data ->> '$.trial.log','No such image:') > 0 THEN 'images'
+      WHEN data ->> '$.trial.state' = 'ungeprüft' AND instr(data ->> '$.trial.log','Docker or the trial environment is unavailable') > 0 THEN 'docker'
+      ELSE data ->> '$.environment.issue'
+    END AS environmentIssue,
     json_extract(data,'$.trial.command') AS command, json_extract(data,'$.need.text') AS needText,
     json_extract(data,'$.trial.scenario.scope') AS scenarioScope,
     (SELECT json_group_array(p.value ->> 'name') FROM json_each(runs.data,'$.assessment.projects') p

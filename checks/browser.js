@@ -548,6 +548,7 @@ try {
         {
           ...job,
           status: 'fertig',
+          readme: { purpose: 'Compare game standings across clients.' },
           trial: { state: 'bestanden' },
           assessment: {
             verdict: 'Ausprobieren',
@@ -593,6 +594,9 @@ try {
     assert.ok(stats.count >= expectedRows, `Only ${stats.count} complete rows at ${width}px`);
   };
   await complete.waitFor();
+  await complete.getByText('Compare game standings across clients.', {exact: true}).first().waitFor();
+  assert.equal(await complete.locator('[data-technical]').innerText(), 'Software test · passed');
+  assert.equal(await complete.locator('[data-decision]').innerText(), 'Need unconfirmed');
   const screenSize = page.viewportSize();
   await layout(1280, 720, 3);
   await layout(390, 844, 1);
@@ -1013,7 +1017,7 @@ try {
   await page.getByRole('searchbox').fill('one-click');
   const start = page.waitForRequest((r) => r.url().endsWith('/api/runs') && r.method() === 'POST');
   await page.locator('.bench-row:visible').getByRole('button', { name: 'Run trial' }).click();
-  assert.deepEqual((await start).postDataJSON(), {url: single, projectIds: []});
+  assert.deepEqual((await start).postDataJSON(), {url: single, projectIds: [], interactiveEnvironment: true});
   assert.equal((await (await start).response()).status(), 202);
   await page.waitForURL('**/#probe/*');
   await page.getByRole('heading', { name: 'one-click' }).waitFor();

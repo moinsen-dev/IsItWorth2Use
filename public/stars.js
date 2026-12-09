@@ -492,7 +492,7 @@ export async function starsView(main, space, profile, current, projectId, say, b
     b.disabled = true;
     try {
       if (action === 'run') {
-        const job = await api('/api/runs', 'POST', { url: r.url, projectIds: project ? [project] : [] });
+        const job = await api('/api/runs', 'POST', { interactiveEnvironment: true, url: r.url, projectIds: project ? [project] : [] });
         if (current()) location.hash = 'probe/' + job.id;
       } else if (action === 'save') {
         const repo = await api('/api/repositories', 'POST', { url: r.url });

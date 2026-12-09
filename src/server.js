@@ -7,6 +7,7 @@ import { openStore } from './store.js';
 import { repositoryContext, searchStars } from './mcp-library.js';
 import { githubUpdates, inspectArchiveChanges, inspectGithub } from './github.js';
 import { followupPlan } from './followup.js';
+import { trialEnvironment } from './trial-environment.js';
 import { evaluate } from './evaluate.js';
 import { savedReadme } from './checkout.js';
 import { readKajuto } from './kajuto.js';
@@ -113,10 +114,11 @@ async function body(req, limit = 64_000) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 let active;
-function launch(job) {
+function launch(job, interactive = false) {
   const controller = new AbortController();
-  active = { id: job.id, controller };
-  void evaluate(store, home, job, controller.signal)
+  const environment = interactive ? trialEnvironment(store.save, controller.signal) : null;
+  active = { id: job.id, controller, environment };
+  void evaluate(store, home, job, controller.signal, environment)
     .then(() => { void community.flush(); })
     .catch((e) => console.error('Speichern der Probe fehlgeschlagen:', e.message))
     .finally(() => {
@@ -253,10 +255,16 @@ const server = http.createServer(async (req, res) => {
     const parts = path.split('/');
     const [, api, collection, id, action] = parts;
     if (api === 'api' && /^[a-f0-9-]{36}$/.test(id)) {
+      if (collection === 'runs' && parts.length === 5 && action === 'environment' && req.method === 'POST') {
+        const input = await body(req);
+        if (active?.id !== id || !active.environment) return json({ error: 'This trial is no longer waiting.' }, 409);
+        active.environment.choose(input?.action, input?.token);
+        return json({ accepted: true });
+      }
       if (collection === 'runs' && parts.length === 5 && action === 'followup' && req.method === 'POST') {
         const data = await body(req);
         const { job, started } = store.startFollowup(id, data?.locale, data?.requestId);
-        if (started) launch(job);
+        if (started) launch(job, data?.interactiveEnvironment === true);
         return json({ id: job.id, status: job.status }, started ? 202 : 200);
       }
       if (
@@ -375,7 +383,7 @@ const server = http.createServer(async (req, res) => {
         data?.initialProfile,
         { needText: data?.needText, reviewed: data?.reviewed },
       );
-      launch(job);
+      launch(job, data?.interactiveEnvironment === true);
       return json({ id: job.id, status: job.status }, 202);
     }
     json({ error: 'Not found.' }, 404);

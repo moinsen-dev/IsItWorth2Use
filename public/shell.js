@@ -144,7 +144,7 @@ export function updateShell(route, section, workspace, settings, system, id) {
   }
   const running = space.repositories.flatMap((r) => r.history).find(active);
   const live = document.getElementById('running-link');
-  live.hidden = !running;
+  live.hidden = !running || (route === 'probe' && running.id === id);
   if (running) {
     live.href = '#probe/' + running.id;
     live.textContent = 'View active trial →';
@@ -250,7 +250,7 @@ export function bindIntake(say) {
         const initialProfile = profile
           ? undefined
           : { interests: form.elements.interests.value.trim(), provider: form.elements.provider.value };
-        const run = await api('/api/runs', 'POST', {
+        const run = await api('/api/runs', 'POST', { interactiveEnvironment: true,
           url,
           initialProfile,
           needText: form.elements.needText.value.trim(),

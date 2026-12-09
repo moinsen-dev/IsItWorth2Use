@@ -109,7 +109,7 @@ Click a repository row to expand **Key questions**, even after **Save only**. Th
 
 Trial reports open with three of these questions: what the tool is, which problem it solves and what this particular trial verified. Expand the other six for the audience, workflow, owner, cost, maturity and potential project fit. New assessments can explain a use case in plain English and cite an excerpt from a sampled file at the trial revision. The report retains the README findings after cleanup. For an older trial it can recover the original README from the retained Git checkout. Missing sources and blocked tests remain open.
 
-Each library row starts with your decision. **Set need** records a concrete problem, also available in the URL form. A deliberately linked, unanswered project question can also confirm a need. An AI-selected project, a star or a passing demo alone leaves the need open. You can still explore a new tool and collect technical evidence.
+Each library row shows the repository's purpose, the latest local trial result or blocker, and your decision. A missing test image can appear alongside **No current need**. **Set need** records a concrete problem, also available in the URL form. A deliberately linked, unanswered project question can also confirm a need. An AI-selected project, a star or a passing demo alone leaves the need open. You can still explore a new tool and collect technical evidence.
 
 **Use tested need** connects a project-specific follow-up to the exact question it tested and opens a new scoring preview. It requires a named project and a verified result in its trial log. Editing the question breaks the link to that evidence. A Neon Coil practice score covers the two independent Nakama leaderboard reads. The separate City League report shows whether a bot-free ranked duel actually occurred. Empty standings alone cannot establish that.
 
@@ -178,6 +178,8 @@ The passive security review compares up to 100 pinned package versions in suppor
 ## Trial execution
 
 The Node service binds to loopback. SQLite stores profiles and reports. Each checkout and source archive has a dedicated directory under `.labor/proben`. Optional local `.env` settings include `LAB_HOME`, `LAB_PORT` and `LAB_DOCKER_CONTEXT`. A remote Docker context receives the source archive. Preparing the image downloads the pinned test tools. The provider CLI runs on the local host.
+
+When a trial started in the app needs containers, its report checks Docker and the images for that specific trial. **Prepare environment and run** builds or downloads missing images, checks them again and continues the same trial. If Docker is unavailable, start it or reconnect the selected context and choose **Check Docker again**. **Analyze sources only** saves a report without installation or runtime tests. The personal score stays open. **Stop trial** keeps a record of the interrupted attempt.
 
 Repository code runs as an unprivileged user in a temporary Linux container with limits on memory, time and filesystem access. Generic test containers have networking disabled. The host reads Git objects and supplies bounded text excerpts to the AI. Command results are recorded independently of the assessment.
 

@@ -1,4 +1,4 @@
-import { nakamaDemo } from './nakama.js';
+import { nakamaDemo, nakamaImages } from './nakama.js';
 import { nodeBundle } from './npm-packages.js';
 import { readFile } from 'node:fs/promises';
 import { run } from './process.js';
@@ -123,11 +123,19 @@ export function requestedTrial(files, question) {
   }
   return null;
 }
-export async function tryRepository(source, id, revisit, url, releaseTag, question, automation) {
+function plansFor(source, url, question, overrideDemo) {
   const nakama = url?.toLowerCase() === 'https://github.com/heroiclabs/nakama';
   const requested = requestedTrial(source.files, question);
-  const demo = requested || automation?.demo || documentedDemo(source.files, source.evidence.docs);
-  const trial = recipe(source.files, source.evidence.docs);
+  const demo = requested || overrideDemo || documentedDemo(source.files, source.evidence.docs);
+  return { nakama, requested, demo, trial: recipe(source.files, source.evidence.docs) };
+}
+
+export function requiredImages(source, job, releaseTag) {
+  const { trial, requested, nakama, demo } = plansFor(source, job.url, job.followup?.question);
+  return [trial?.image, ...(nakama && !requested ? nakamaImages(releaseTag) : [demo?.image])].filter(Boolean);
+}
+export async function tryRepository(source, id, revisit, url, releaseTag, question, automation) {
+  const { nakama, requested, demo, trial } = plansFor(source, url, question, automation?.demo);
   if (automation?.tests?.length && trial?.command.includes('pytest')) {
     trial.title = 'Selected Python tests';
     trial.command = [

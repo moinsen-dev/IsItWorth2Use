@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+9. Dezember 2026 · **Das [GitHub-Repository](https://github.com/moinsen-dev/IsItWorth2Use) ist öffentlich.** Die [Startseite](https://isitworth2use.moinsen.dev/) verlinkt es unter „GitHub repository“.
+
+1. Vor dem Sichtbarkeitswechsel hat Gitleaks alle 39 auf GitHub veröffentlichten Commits geprüft und keine Zugangsdaten gemeldet.
+2. Ohne Anmeldung antworteten Repository, API und README mit HTTP 200. Git meldete den Hauptbranch auch ohne Zugangsdaten zurück.
+3. Die Startseite ist aktualisiert. 125 Tests und die Browserprüfung bestanden.
+
+## Vorheriger Stand zur Produktseite
+
 9. Dezember 2026 · **Die [öffentliche Startseite](https://isitworth2use.moinsen.dev/) erklärt IsItWorth2Use als lokale Werkbank für GitHub-Proben.** Eine Beispielfrage zur Multiplayer-Rangliste führt zu den [öffentlichen Nakama-Ergebnissen](https://isitworth2use.moinsen.dev/?q=heroiclabs%2Fnakama#community). Besucher können den [Installer](https://isitworth2use.moinsen.dev/install) gleich öffnen. Der verlinkte [Projektcode auf GitHub](https://github.com/moinsen-dev/IsItWorth2Use) erfordert Repository-Zugriff.
 
 1. **Umgesetzt.** Die englische Seite führt von der Projektfrage über Testbericht und begründeten Score zur Entscheidung. Das Beispiel zeigt erwartete Werte. Den aktuellen Befund liefert die Suche. Die Installationsanleitung nennt Voraussetzungen und beschreibt den Start der ersten lokalen Probe.

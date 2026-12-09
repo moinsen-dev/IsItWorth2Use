@@ -145,7 +145,7 @@ try {
   const visitor = await browser.newPage({ viewport: { width: 320, height: 780 } });
   await visitor.goto(communityUrl);
   await visitor.getByRole('heading', { level: 1, name: 'Is this repo worth using?' }).waitFor();
-  assert.equal(await visitor.getByRole('link', { name: /GitHub.*private repo/ }).getAttribute('href'),
+  assert.equal(await visitor.getByRole('link', { name: 'GitHub repository', exact: true }).getAttribute('href'),
     'https://github.com/moinsen-dev/IsItWorth2Use');
   assert.equal(await visitor.getByRole('link', { name: 'Install the workbench' }).getAttribute('href'), '/install');
   await visitor.getByRole('link', { name: 'Community results' }).click();

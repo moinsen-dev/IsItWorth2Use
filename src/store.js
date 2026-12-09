@@ -321,6 +321,10 @@ export function openStore(home, { communityUrl } = {}) {
       const row = db.prepare('SELECT data,repo_id FROM runs WHERE id=?').get(id);
       return row ? { ...JSON.parse(row.data), repositoryId: row.repo_id } : null;
     },
+    rememberReadme(id, readme) {
+      db.prepare(`UPDATE runs SET data=json_set(data,'$.readme',json(?))
+        WHERE id=? AND owner IS NULL AND json_type(data,'$.readme.format') IS NULL`).run(JSON.stringify(readme), id);
+    },
     list() {
       return db
         .prepare(

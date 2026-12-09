@@ -8,6 +8,7 @@ import { repositoryContext, searchStars } from './mcp-library.js';
 import { githubUpdates, inspectArchiveChanges, inspectGithub } from './github.js';
 import { followupPlan } from './followup.js';
 import { evaluate } from './evaluate.js';
+import { savedReadme } from './checkout.js';
 import { readKajuto } from './kajuto.js';
 import { tr } from '../public/language.js';
 import { availability } from './assess.js';
@@ -169,6 +170,13 @@ const server = http.createServer(async (req, res) => {
       if (/^\/api\/runs\/[\da-f-]{36}$/.test(path)) {
         const job = store.get(path.split('/').pop());
         if (!job) return json({ error: 'Trial not found.' }, 404);
+        if (job.finished && !job.example && job.readme !== null && !job.readme?.format && job.documents?.length) {
+          const readme = await savedReadme(home, job);
+          if (readme) {
+            job.readme = readme;
+            store.rememberReadme(job.id, readme);
+          }
+        }
         job.community = store.community.receipt(job.id);
         const plan = followupPlan(job);
         return json(

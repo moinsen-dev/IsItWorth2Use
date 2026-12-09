@@ -1,4 +1,5 @@
 import { inspectEngineering, isTest } from './engineering.js';
+import { readmeFacts } from './readme.js';
 import { mkdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { run } from './process.js';
@@ -13,6 +14,20 @@ const gitEnv = {
   GIT_ALLOW_PROTOCOL: 'https',
   GIT_LFS_SKIP_SMUDGE: '1',
 };
+
+const readmeName = /^readme(?:\.(?:md|rst|txt))?$/i;
+
+// Older reports kept the names of sampled documents. Recover facts only from the recorded Git object.
+export async function savedReadme(home, job) {
+  const path = job.documents?.find((name) => readmeName.test(name));
+  if (!path || !/^[a-f\d-]{36}$/i.test(job.id) || !/^[a-f\d]{40}$/i.test(job.commit)) return null;
+  const result = await run('git', [
+    '--no-replace-objects', '--git-dir', join(home, 'proben', job.id, 'repo', '.git'),
+    'cat-file', 'blob', job.commit + ':' + path,
+  ], { env: gitEnv, timeout: 3000, limit: 360_000 });
+  return result.code === 0 && !result.timedOut && !result.truncated
+    ? { format: 1, path, ...readmeFacts(result.stdout) } : null;
+}
 
 export async function checkout(url, dir, signal) {
   await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -56,6 +71,7 @@ export async function checkout(url, dir, signal) {
   await git(inRepo(['archive', '--format=tar.gz', '--output', archive, commit]));
   const top = [...files.keys()].filter((p) => !p.includes('/'));
   const docs = {};
+  let readme = null;
   for (const name of top
     .filter((p) =>
       /^(README(?:\.md|\.rst|\.txt)?|LICENSE(?:\.md|\.txt)?|pyproject\.toml|package\.json|Cargo\.toml|go\.mod)$/i.test(
@@ -66,6 +82,7 @@ export async function checkout(url, dir, signal) {
     const { oid, size } = files.get(name);
     if (size > 350_000) continue;
     const content = await git(inRepo(['cat-file', 'blob', oid]), { limit: 360_000 });
+    if (!readme && readmeName.test(name)) readme = { format: 1, path: name, ...readmeFacts(content) };
     if (name === 'package.json') {
       try {
         const { name: packageName, description, scripts, engines } = JSON.parse(content);
@@ -109,6 +126,7 @@ export async function checkout(url, dir, signal) {
   return {
     archive,
     files,
+    readme,
     evidence: {
       engineering,
       commit,

@@ -4,7 +4,7 @@ function plain(text) {
   return text
     .replace(/!\[[^\]]*]\([^)]*\)|<[^>]+>/g, ' ')
     .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
-    .replace(/[*`~]|^\s*[-+>]\s*/g, '')
+    .replace(/[*`]|~~|^\s*[-+>]\s*/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -88,7 +88,11 @@ export function readmeFacts(text) {
   const intro =
     prose.find((s) => /^(?:what is|overview|introduction|about\b)/i.test(s.heading)) ||
     prose.find((s) => /\b(?:is an?|provides|lets you|helps you|allows you)\b/i.test(s.body));
-  const purpose = pick(/\b(?:why|motivation|problem|use cases?|purpose|the idea)\b/i);
+  const tagline = prose.find((s) => !s.heading &&
+    /^(?:run|build|create|manage|record|share|track|search|compare|convert|automate)\b/i.test(s.body));
+  const purpose = sections.find((s) =>
+    /^(?:why\b(?! (?:is|does|are|do)\b)|motivation\b|(?:the )?problem\b|use cases?\b|purpose\b|the idea\b)/i.test(s.heading)
+    && s.body.length >= 30);
   const audience =
     pick(/who (?:is .*for|should use)|audience|who .*for/i) ||
     prose.find((s) =>
@@ -101,7 +105,11 @@ export function readmeFacts(text) {
     .map((s) => s.body.split(/\s+[-–—]\s+|:\s+/)[0])
     .filter((label) => label.length >= 3 && label.length <= 38)
     .slice(0, 7);
-  const mechanism = sections.find((s) => /\bhow it works\b/i.test(s.heading) && s.body.length >= 30);
+  const mechanism = sections.find((s) => /^(?:how it works\b|how does (?:it|this|[\w-]+) (?:work|run)\b)/i.test(s.heading) && s.body.length >= 30);
+  const toolName = intro?.body.match(/^([\w.-]+) is (?:a|an)\b/i)?.[1]?.toLowerCase();
+  const explanation = toolName && mechanism?.body.split(/(?<=[.!?])\s+/).find(
+    (sentence) => sentence.toLowerCase().includes(toolName) && sentence.length >= 30 && sentence.length <= 180,
+  );
   const usage = prose.find(
     (s) =>
       /^\W*(?:getting started|quick ?start|installation|setup|usage|requirements|deployment)\b/i.test(
@@ -111,14 +119,15 @@ export function readmeFacts(text) {
         s.body,
       ),
   );
-  const cost = pick(/\b(?:pricing|costs?|fees)\b/i);
+  const cost = pick(/\b(?:pricing|costs?|fees)\b|^is (?:it|this|[\w-]+) free\b/i);
   return Object.fromEntries(
     Object.entries({
       intro: intro?.body,
-      purpose: purpose?.body || (features.length ? 'Features include ' + features.join(', ') + '.' : null),
+      purpose: (!purpose?.list && purpose?.body) || tagline?.body || purpose?.body ||
+        (features.length ? 'Features include ' + features.join(', ') + '.' : null),
       audience: audience?.body,
-      usage: mechanism?.body || (setup.size ? 'Setup mentions ' + [...setup].join(', ') + '.' : usage?.body),
-      cost: cost?.body,
+      usage: explanation || mechanism?.body || (setup.size ? 'Setup mentions ' + [...setup].join(', ') + '.' : usage?.body),
+      cost: cost?.body.replace(/^Yes[.!]\s+/i, ''),
     })
       .filter(([, value]) => value)
       .map(([k, v]) => [k, excerpt(v)]),

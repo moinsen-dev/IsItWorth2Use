@@ -1,4 +1,5 @@
 import { updateShell, bindIntake, historyView } from './shell.js';
+import { reportBrief } from './repository-brief.js';
 import { needActions,bindNeeds } from './needs.js';
 import { currentAssessment,paused } from './need-options.js';
 import { nextStep, bindFollowup, followupHeading, seasonReport } from './followup.js';
@@ -371,12 +372,10 @@ async function render() {
     if (route === 'beispiel' || route === 'probe') {
       const job = await api(route === 'beispiel' ? '/mimvox.json' : '/api/runs/' + encodeURIComponent(id));
       if (!current()) return;
-      report(
-        job,
-        route === 'beispiel',
-        space.repositories.find((r) => r.id === job.repositoryId),
-      );
-      bindNeeds(main.querySelector('[data-needs]'),space.repositories.find(r=>r.id===job.repositoryId),render);
+      const repo = space.repositories.find((r) => r.id === job.repositoryId);
+      report(job, route === 'beispiel', repo);
+      main.querySelector('.report-head').insertAdjacentHTML('afterend', reportBrief(job, repo, route === 'beispiel'));
+      bindNeeds(main.querySelector('[data-needs]'),repo,render);
       bindReportDecision(job, render, current);
       bindFollowup(job.id, current);
       const keep = document.getElementById('keep-example');

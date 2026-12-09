@@ -286,11 +286,14 @@ export function historyView(main, space) {
     const type = run.example ? 'Example' : run.parentId ? 'Follow-up' : 'Trial';
     const question = tr(run.followupQuestion);
     const repository = repo.url.slice('https://github.com/'.length);
-    const search = [repository, finding(run), ...projects, question, type, localStatus(run.status)]
+    const verdict = finding(run);
+    const findingText = verdict === 'Open' && run.test === 'ungeprüft' && !run.scenario
+      ? 'No software test result · Fit open' : verdict;
+    const search = [repository, findingText, ...projects, question, type, localStatus(run.status)]
       .filter(Boolean)
       .join(' ');
     return `<a href="#probe/${esc(run.id)}" data-search="${esc(normalize(search))}"><div><small>${esc(repository)} · ${type} #${number}${project ? ' · ' + esc(project) : ''}${repo.archived ? ' · Archived' : ''}</small>
-      <strong>${esc(finding(run))}</strong>${question ? `<span>${esc(question)}</span>` : ''}</div>
+      <strong>${esc(findingText)}</strong>${question ? `<span>${esc(question)}</span>` : ''}</div>
       <div><small>${esc(when(run.created))}</small><span>${esc(localStatus(run.status))} →</span></div></a>`;
   };
   main.innerHTML = `<h1>Trial history</h1><p class="lede">Reports from your library and archive, newest first.</p>${entries.length ? `<label class="history-filter">Find a report<input type="search" placeholder="Repository, project or finding"></label><div class="history-list">${entries.map(row).join('')}</div><p id="no-reports" hidden>No matching reports.</p>` : '<p>Your first trial report will appear here.</p>'}`;

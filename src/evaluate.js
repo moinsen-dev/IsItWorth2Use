@@ -57,6 +57,7 @@ export async function evaluate(store, home, job, signal) {
     signal?.throwIfAborted();
     job.commit = source.evidence.commit;
     job.files = source.evidence.files;
+    job.readme = source.readme;
     job.documents = [...Object.keys(source.evidence.docs), ...Object.keys(source.evidence.excerpts)];
     job.status = 'test';
     store.save(job);

@@ -437,6 +437,12 @@ body {
   margin: 10px 0 0;
   overflow-wrap: anywhere;
 }
+.report-brief {
+  margin-bottom: 20px;
+}
+.report-brief details {
+  margin-top: 8px;
+}
 .brief-questions > div {
   padding-block: 12px;
   border-top: 1px solid var(--line);

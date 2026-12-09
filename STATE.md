@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+9. Dezember 2026 · **Die lokale Werkbank zeigt die neun W-Fragen auch direkt im Prüfbericht.**
+
+1. Wer einen Bericht öffnet, sieht sofort Zweck, Problem und tatsächlichen Testumfang. Sechs weitere Fragen sind aufklappbar. Die Antworten beziehen sich auf die Quellen und Ergebnisse dieser Probe. Neue KI-Einschätzungen können die Antworten mit einem überprüfbaren wörtlichen Beleg aus README oder Quellcode erläutern.
+2. Der Magnitude-Bericht zeigt den dokumentierten Nutzen für lokale KI-Inferenz und das fehlende Docker-Prüfimage. Die bestehende Bewertung und die restlichen Berichtsdaten blieben beim Nachlesen der historischen README anhand ihres Commits identisch.
+3. 127 Tests, der Browserlauf und der Installertest bestanden. Den vorhandenen Bericht aus der Historie der lokal installierten Fassung auf Desktop, Mobilgerät und mit großer Schrift geöffnet. Alle neun Fragen und der Quellenlink zur geprüften Revision waren erreichbar. Die Änderung ist lokal installiert. Der öffentliche Installer ist weiterhin die bisherige 0.1.1.
+
+## Vorheriger Stand zur Erklärung des Prüfablaufs
+
 9. Dezember 2026 · **Die [Startseite](https://isitworth2use.moinsen.dev/) erklärt, was eine Probe vom öffentlichen GitHub-Link bis zur Projektentscheidung tatsächlich übernimmt.**
 
 1. **Ablauf.** Nach der einmaligen Vorbereitung startet „Run trial“ den Checkout, die Sichtung von README und Quellcode, unterstützte Installationen und praktische Tests oder Demos. Für die zusätzliche Einschätzung von Qualität und Projekteignung braucht es eine angemeldete Anbieter-CLI. Eine belegte Projektfrage ermöglicht einen Score. Bei fehlender Evidenz bleibt er offen.

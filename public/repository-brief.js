@@ -49,6 +49,12 @@ function seasonFit({ practice, official }) {
 
 function projectFit(repo, hint, checks) {
   const season = seasonFit(checks);
+  if (repo.report) {
+    if (season) return season;
+    const uses = repo.report.assessment?.projects || [];
+    return uses.map((p) => open(p.name + (p.reason ? ' · ' + p.reason : ''))).join('') ||
+      open('This trial established no fit with a specific project.');
+  }
   if (repo.inboxMatches) {
     const matches = repo.inboxMatches.filter((m) => !(season && /^neon[ _-]?coil$/i.test(m.name)));
     return (
@@ -107,7 +113,8 @@ function completedChecks(repo) {
 }
 
 function tests(repo, { runs, official, practice, software, scenario }) {
-  const result = (run, text) => answer('tested', text, '#probe/' + run.id, 'Report · ' + date(run.created));
+  const result = (run, text) => repo.report ? answer('tested', text)
+    : answer('tested', text, '#probe/' + run.id, 'Report · ' + date(run.created));
   const lines = [];
   if (official)
     lines.push(result(official, 'Neon Coil · City League · ' + leagueVerdict(official.officialOutcome)));
@@ -133,6 +140,15 @@ function tests(repo, { runs, official, practice, software, scenario }) {
         ? 'Example report only. No local trial yet.'
         : 'No trial yet. Setup and behavior remain unverified.',
     );
+  if (repo.report?.trial?.state === 'ungeprüft') {
+    const trial = repo.report.trial;
+    const reason = trial.log?.trim().split('\n').find(Boolean)?.slice(0, 250);
+    const missingImage = trial.image && reason?.includes('No such image: ' + trial.image);
+    lines.push(open(missingImage
+      ? 'The lab’s Docker test image was missing, so ' + (trial.command || 'the software test') + ' could not start.'
+      : (trial.command ? 'Planned check: ' + trial.command + '. ' : '') +
+        'No software test result.' + (reason ? ' ' + tr(reason) : '')));
+  }
   if (!lines.length) lines.push(open('No completed software test or functional check recorded.'));
   if (official && official.officialOutcome !== 'match') {
     lines.push(
@@ -175,6 +191,21 @@ export function inboxBrief(row, matches, synced) {
   });
 }
 
+export function reportBrief(job, repo, example = false) {
+  const recorded = job.maturity?.unavailable ? {} : job.maturity;
+  const readme = job.readme || (job.commit && repo?.snapshot?.head === job.commit ? repo.snapshot.readme : null);
+  const history = [{
+    id: job.id, created: job.created, status: job.status, example: example || job.example,
+    test: job.trial?.state, command: job.trial?.command, scenario: job.trial?.scenario?.state,
+    scenarioScope: job.trial?.scenario?.scope, officialOutcome: job.trial?.official?.outcome,
+    seasonOutcome: job.trial?.season?.outcome, practiceReference: job.trial?.practice?.referenceId,
+  }];
+  return repositoryBrief({
+    url: job.url, history, report: job,
+    snapshot: { ...recorded, latestRelease: recorded?.release, head: job.commit, readme },
+  });
+}
+
 export function repositoryBrief(repo, hint) {
   const checks = completedChecks(repo);
   const previous = !repo.insight?.example && repo.insight?.maturity;
@@ -202,9 +233,11 @@ export function repositoryBrief(repo, hint) {
     s.license && !['NOASSERTION', 'OTHER', 'NONE'].includes(s.license)
       ? github('License · ' + s.license)
       : '';
-  const cost =
-    license +
-    excerpt(readme?.cost, (license ? '' : 'License unknown. ') + 'Pricing and operating costs unverified.');
+  const costMentionsLicense = license && readme?.cost?.toLowerCase().replace(/[- ]/g, '')
+    .includes(s.license.toLowerCase().replace(/[- ]/g, ''));
+  const cost = (costMentionsLicense ? '' : license) +
+    excerpt(readme?.cost, (license ? '' : 'License unknown. ') + 'Pricing and operating costs unverified.') +
+    (repo.report?.trial?.state === 'ungeprüft' && readme?.cost ? open('Operating costs were not measured in this trial.') : '');
   const status = [
     repo.error && 'GitHub refresh failed',
     s.checkedAt &&
@@ -234,16 +267,30 @@ export function repositoryBrief(repo, hint) {
     /\b(?:built|designed|intended|made) for (?:[\w-]+ ){0,4}(?:developers|engineers|agents|teams|designers|artists|creators|students|researchers|companies|studios|professionals|users)\b/i,
   )?.[0];
   const purpose = readme?.purpose || (s.description && readme?.intro !== s.description ? readme?.intro : '');
+  const sourced = (key) => {
+    const item = repo.report?.assessment?.keyQuestions?.[key];
+    if (!item || !s.head) return '';
+    const url = repo.url + '/blob/' + s.head + '/' + item.path.split('/').map(encodeURIComponent).join('/');
+    return answer('documented', item.text, url, item.path + ' ↗') +
+      `<details class="brief-quote"><summary>Source excerpt</summary><blockquote>${esc(item.quote)}</blockquote></details>`;
+  };
+  const what = question('What is it?', description);
+  const problem = question('What problem does it solve?', sourced('problem') ||
+    (!purpose && possibleUse && description !== possibleUse ? possibleUse : excerpt(purpose, 'No clear use case found in the saved README evidence.')));
+  const evidence = question('What have we actually tested?', tests(repo, checks));
+  const rest = [
+    question('Who’s behind it?', answer('documented', 'Repository owner · ' + owner, 'https://github.com/' + owner, 'GitHub ↗')),
+    question('Who is it for?', sourced('audience') || (!readme?.audience && audience ? github(audience.trim()) : excerpt(readme?.audience, 'Intended users still need to be confirmed.'))),
+    question('How does it work?', sourced('usage') || excerpt(readme?.usage, 'Setup and usage still need to be checked.')),
+    question('What does it cost?', cost),
+    question('How mature is it?', stats.length ? github(stats.join(' · ')) : open('Project history and activity unavailable.')),
+    question('Where could we use it?', projectFit(repo, hint, checks)),
+  ].join('');
+  if (repo.report) return `<section class="card report-brief" aria-labelledby="report-questions">
+    <h2 id="report-questions">Key questions</h2>
+    <dl class="brief-questions">${what}${problem}${evidence}</dl>
+    <details><summary>Six more questions about this repository</summary>
+      <dl class="brief-questions">${rest}</dl></details></section>`;
   return `<div class="brief-heading"><h3>Key questions</h3><small role="status">${esc(status)}</small></div>
-    <dl class="brief-questions">
-      ${question('What is it?', description)}
-      ${question('Who’s behind it?', answer('documented', 'Repository owner · ' + owner, 'https://github.com/' + owner, 'GitHub ↗'))}
-      ${question('What problem does it solve?', !purpose && possibleUse && description !== possibleUse ? possibleUse : excerpt(purpose, 'No clear use case found in the README.'))}
-      ${question('Who is it for?', !readme?.audience && audience ? github(audience.trim()) : excerpt(readme?.audience, 'Intended users still need to be confirmed.'))}
-      ${question('How does it work?', excerpt(readme?.usage, 'Setup and usage still need to be checked.'))}
-      ${question('What does it cost?', cost)}
-      ${question('How mature is it?', stats.length ? github(stats.join(' · ')) : open('Project history and activity unavailable.'))}
-      ${question('Where could we use it?', projectFit(repo, hint, checks))}
-      ${question('What have we actually tested?', tests(repo, checks))}
-    </dl>`;
+    <dl class="brief-questions">${what}${problem}${rest}${evidence}</dl>`;
 }

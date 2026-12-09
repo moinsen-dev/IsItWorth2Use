@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+9. Dezember 2026 · **Werkbank 0.1.2 ist über den [öffentlichen Installer](https://isitworth2use.moinsen.dev/install) verfügbar und lokal installiert.**
+
+1. Der öffentliche Installer enthält die neun W-Fragen im Prüfbericht, die Prüfung der Docker-Umgebung vor der Ausführung und die Werkzeugzeilen mit Zweck, Testergebnis und persönlicher Entscheidung. Installationsseite, Startseite und die Meldung im Terminal erklären die Vorbereitung direkt im Bericht.
+2. 131 automatisierte Tests, Browserprüfung und lokaler Installertest bestanden. Zwei Builds erzeugten identische Prüfsummen. Das [Archiv 0.1.2](https://isitworth2use.moinsen.dev/downloads/isitworth2use-0.1.2.tar.gz) hat SHA-256 `2a04a5c372e3e8cbd8134aa4cb646e315ca0e7e646fc41fefe8b56836a950762`. Der öffentliche Download war von zwei Rechnern bytegleich. Neuinstallation, MCP-Verbindung und Update von 0.1.1 erfolgreich. Im Update-Test blieben Datenbank und Beispielbericht identisch. Auch der gespeicherte Bericht der lokal laufenden Werkbank blieb beim Update inhaltsgleich.
+3. Der Pooldienst nutzt weiterhin sein Datenvolume und den bestehenden Tunnel. Datenbankprüfung erfolgreich, zwei Repositories und sechs gespeicherte Beiträge vor und nach dem Wechsel. Die vorherige Serverfassung und ihre Auslieferungsdateien sind auf dem Betriebshost gesichert.
+
+## Vorheriger Stand zur lokalen Werkbank
+
 9. Dezember 2026 · **Die lokale Werkbank prüft vor der Ausführung die Testumgebung und zeigt Zweck, Praxisergebnis und persönliche Entscheidung in der Werkzeugzeile.**
 
 1. Nach dem Checkout prüft eine in der App gestartete Probe die für ihr Testverfahren benötigten Docker-Images. Bei fehlenden Images kann man die Umgebung vorbereiten und denselben Lauf fortsetzen, nur die Quellen analysieren oder die Probe beenden. Ist Docker unerreichbar, lässt sich die Verbindung erneut prüfen. Der Bericht hält die Wahl fest.

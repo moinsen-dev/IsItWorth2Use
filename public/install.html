@@ -21,7 +21,7 @@
       <section class="card install-start">
         <h2>Run in Terminal</h2>
         <p>macOS and Linux · x64 or ARM64 · Version @VERSION@</p>
-        <p>To run a trial, you’ll also need Git, Python 3 and Docker.</p>
+        <p>Install Git and Python 3 for trials. Start Docker when you want to run the repository’s tests or demos.</p>
         <div class="install-command">
           <code>curl -fsSL https://isitworth2use.moinsen.dev/install.sh | sh</code>
           <button type="button">Copy command</button>
@@ -46,11 +46,11 @@
         <ol>
           <li><strong>Open your local workbench.</strong> The installer starts it and opens the community pool.
             If the browser stays closed, use the local address printed in Terminal. Keep the process running.</li>
-          <li><strong>Prepare Docker.</strong> Start Docker, then run
-            <code>~/.local/bin/isitworth2use prepare</code> in another terminal. This downloads and builds the test environment.
-            For an AI assessment, sign in to your preferred CLI and choose it in Settings.</li>
+          <li><strong>Choose your AI.</strong> For an assessment of quality and project fit, sign in to your preferred CLI and choose it in Settings.</li>
           <li><strong>Run a trial.</strong> Open Workbench and paste a public GitHub repository URL.
-            Choose <strong>Run trial</strong>, set up your trial profile if prompted, and read the results in the report.</li>
+            Choose <strong>Run trial</strong> and set up your profile if prompted. If a Docker image is missing, choose
+            <strong>Prepare environment and run</strong> in the report to continue, or <strong>Analyze sources only</strong>
+            to skip installation and tests.</li>
         </ol>
         <details>
           <summary>Connect your GitHub account or share results</summary>

@@ -100,7 +100,7 @@ LAUNCH
   rm -rf "$stage"
   trap - EXIT HUP INT TERM
   printf 'Installed. Start again with: ~/.local/bin/isitworth2use\n'
-  printf 'For trials, install Git, Python 3 and Docker, then run: ~/.local/bin/isitworth2use prepare\n'
+  printf 'For trials, install Git and Python 3. Start Docker for practical tests and prepare missing images from the trial report.\n'
   printf 'Sharing is optional. Review Settings → Community sharing before contributing.\n'
   if [ "${1:-}" != --no-start ]; then
     printf 'Press Ctrl+C to stop the local workbench.\n'

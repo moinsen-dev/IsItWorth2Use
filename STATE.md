@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+10. Dezember 2026 · **Die lokale Werkbank 0.1.4 zeigt in jedem Prüfbericht Nutzen, Installation und Nutzenmessung vor der Projektentscheidung.**
+
+1. Der Einstieg funktioniert mit leerem Portfolio. README und belegte KI-Antworten erklären Nutzen und Installation. Befehle sind kopierbar, ihr Quellenlink führt zum geprüften Stand. Für alte Berichte werden neue README-Felder aus dem gespeicherten Git-Objekt gelesen. Fehlende Angaben bleiben sichtbar.
+2. Der Messvorschlag nennt Aufgabe und Erfolgskriterium. Eine in der Probe beobachtete Wirkung braucht einen Beleg im ausgeführten Test. Separate lokale Messungen werden beim passenden abgeschlossenen Bericht gespeichert, mit Datum, Revision, Methode, erwartetem Ergebnis, Ausgabe und Grenze. Sie verändern weder ursprüngliche Bewertung noch Community-Beitrag.
+3. Die lokale SleepyToken-Probe verwendete das Linux-ARM64-Release 1.0.4 mit geprüfter Prüfsumme, zwei künstliche deutsche Notizen und null eigene Projekte. Zwei von drei Ideen erkannt, doppelte Aufgabe auf Platz eins. Ein kurzer Lauf mit fest programmiertem Testagenten erzeugte die geprüfte CSV-Datei und einen Morgenbericht. Reale Zeitersparnis und Verbrauch eines KI-Kontingents bleiben offen. Ein gesonderter Codex-Lauf lieferte eine quellengestützte Anleitung und eine messbare Aufgabe. 134 Tests, Installer und Browserprüfung bestanden. Kopieren, Beleganzeige und Darstellung bei großer Schrift wurden im installierten Bericht geprüft. Der öffentliche Installer ist weiter 0.1.2.
+
+## Vorheriger Stand zur Kommandozeile
+
 10. Dezember 2026 · **Der lokal installierte Befehl `isitworth2use` unterstützt in Version 0.1.3 Repository-Verwaltung, Proben und eine englische Agentenhilfe.**
 
 1. `repo add/list/get/update/delete/restore` verwendet dieselben Daten und Entscheidungen wie die Werkbank. `delete` und `archive` archivieren mit Grund. Berichte und Prüfdateien bleiben erhalten. `project list` liefert die Projekt-IDs für die Zuordnung.

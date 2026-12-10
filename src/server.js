@@ -10,6 +10,7 @@ import { followupPlan } from './followup.js';
 import { trialEnvironment } from './trial-environment.js';
 import { evaluate } from './evaluate.js';
 import { savedReadme } from './checkout.js';
+import { readmeFormat } from './readme.js';
 import { readKajuto } from './kajuto.js';
 import { tr } from '../public/language.js';
 import { availability } from './assess.js';
@@ -172,7 +173,7 @@ const server = http.createServer(async (req, res) => {
       if (/^\/api\/runs\/[\da-f-]{36}$/.test(path)) {
         const job = store.get(path.split('/').pop());
         if (!job) return json({ error: 'Trial not found.' }, 404);
-        if (job.finished && !job.example && job.readme !== null && !job.readme?.format && job.documents?.length) {
+        if (job.finished && !job.example && job.readme !== null && (job.readme?.format ?? 0) < readmeFormat && job.documents?.length) {
           const readme = await savedReadme(home, job);
           if (readme) {
             job.readme = readme;
@@ -180,6 +181,8 @@ const server = http.createServer(async (req, res) => {
           }
         }
         job.community = store.community.receipt(job.id);
+        const checks = store.benefitChecks(job.id);
+        if (checks.length) job.benefitChecks = checks;
         const plan = followupPlan(job);
         return json(
           plan
@@ -255,6 +258,8 @@ const server = http.createServer(async (req, res) => {
     const parts = path.split('/');
     const [, api, collection, id, action] = parts;
     if (api === 'api' && /^[a-f0-9-]{36}$/.test(id)) {
+      if (collection === 'runs' && parts.length === 5 && action === 'benefit-checks' && req.method === 'POST')
+        return json(store.recordBenefitCheck(id, await body(req)));
       if (collection === 'runs' && parts.length === 5 && action === 'environment' && req.method === 'POST') {
         const input = await body(req);
         if (active?.id !== id || !active.environment) return json({ error: 'This trial is no longer waiting.' }, 409);

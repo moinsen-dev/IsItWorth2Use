@@ -3,7 +3,7 @@ import { locale, localStatus, number, tr } from './language.js';
 import { leagueVerdict, practiceVerdict } from './followup.js';
 import { projectIndex } from './project-matches.js';
 
-const labels = { documented: 'Documented', tested: 'Tested here', open: 'Open' };
+const labels = { documented: 'Documented', tested: 'Tested here', open: 'Open', proposed: 'Proposed check', recorded: 'Measured separately' };
 const date = (iso) => new Date(iso).toLocaleDateString(locale, { dateStyle: 'medium' });
 
 function answer(kind, text, href, label) {
@@ -14,6 +14,29 @@ function answer(kind, text, href, label) {
 }
 const open = (text) => answer('open', text);
 const question = (title, body) => `<div><dt>${title}</dt><dd>${body}</dd></div>`;
+
+function benefitEvidence(job, example) {
+  const plan = job.assessment?.benefitPlan;
+  const proposed = plan && answer('proposed', plan.task + ' ' + plan.criterion);
+  if (!example && job.benefitChecks?.length) {
+    return job.benefitChecks.map(check =>
+      answer('recorded', check.result) +
+      `<p class="benefit-limit">${esc(check.limit)}</p>
+        <details><summary>Check evidence</summary><p>${esc(check.subject)} · ${esc(when(check.testedAt))}</p>
+        <p>${esc(check.method)} ${esc(check.criterion)}</p>
+        <code>${esc(check.command)}</code><pre>${esc(check.output)}</pre></details>`
+    ).join('') + (proposed ? `<details><summary>Another way to measure it</summary>${proposed}</details>` : '');
+  }
+  const observed = job.assessment?.benefitObservation;
+  if (!example && observed?.quote) return answer('tested', observed.explanation) +
+    `<blockquote>${esc(observed.quote)}</blockquote>` + (proposed || '');
+  const demo = job.trial?.scenario;
+  const target = demo?.scope && demo.state !== 'ungeprüft'
+    ? 'Repeat “' + tr(demo.scope) + '” on one known input. Compare its output with the expected result and time the same task by hand.'
+    : 'Choose one typical task and write down the expected output. Do it once manually and once with the tool. Compare correct results and hands-on time, including corrections.';
+  return (proposed || answer('proposed', target)) +
+    open(example ? 'Example report. A local benefit measurement is still needed.' : 'No benefit measurement recorded for this trial.');
+}
 
 export function projectHints(projects) {
   const active = projects.filter(
@@ -269,13 +292,13 @@ export function repositoryBrief(repo, hint) {
     /\b(?:built|designed|intended|made) for (?:[\w-]+ ){0,4}(?:developers|engineers|agents|teams|designers|artists|creators|students|researchers|companies|studios|professionals|users)\b/i,
   )?.[0];
   const purpose = readme?.purpose || (s.description && readme?.intro !== s.description ? readme?.intro : '');
-  const sourced = (key) => {
-    const item = repo.report?.assessment?.keyQuestions?.[key];
+  const sourceAnswer = (item) => {
     if (!item || !s.head) return '';
     const url = repo.url + '/blob/' + s.head + '/' + item.path.split('/').map(encodeURIComponent).join('/');
     return answer('documented', item.text, url, item.path + ' ↗') +
       `<details class="brief-quote"><summary>Source excerpt</summary><blockquote>${esc(item.quote)}</blockquote></details>`;
   };
+  const sourced = (key) => sourceAnswer(repo.report?.assessment?.keyQuestions?.[key]);
   const what = question('What is it?', description);
   const problem = question('What problem does it solve?', sourced('problem') ||
     (!purpose && possibleUse && description !== possibleUse ? possibleUse : excerpt(purpose, 'No clear use case found in the saved README evidence.')));
@@ -288,11 +311,30 @@ export function repositoryBrief(repo, hint) {
     question('How mature is it?', stats.length ? github(stats.join(' · ')) : open('Project history and activity unavailable.')),
     question('Where could we use it?', projectFit(repo, hint, checks)),
   ].join('');
-  if (repo.report) return `<section class="card report-brief" aria-labelledby="report-questions">
-    <h2 id="report-questions">Key questions</h2>
-    <dl class="brief-questions">${what}${problem}${evidence}</dl>
-    <details><summary>Six more questions about this repository</summary>
-      <dl class="brief-questions">${rest}</dl></details></section>`;
+  if (repo.report) {
+    const install = readme?.installation;
+    const doc = s.head && readme?.path && repo.url + '/blob/' + s.head + '/' + readme.path.split('/').map(encodeURIComponent).join('/');
+    let setup = sourceAnswer(repo.report.assessment?.installation);
+    if (doc && install) {
+      const brew = install.commands?.find(command => command.startsWith('brew install '));
+      setup += answer('documented', install.instruction || (brew ? 'With Homebrew installed, run the command below.' : install.heading), doc + '#L' + install.line, 'README ↗');
+      if (install.commands?.length) {
+        const commands = install.commands.map(command => command.replace(/^([\w./:@= \t-]+?)\s+#\s*or:.*$/i, '$1'));
+        setup += `<pre class="install-command"><code>${esc(commands.join('\n'))}</code></pre><button type="button" class="subtle copy-install" data-copy-install>Copy command${commands.length > 1 ? 's' : ''}</button><span class="copy-status" role="status"></span>`;
+      }
+    }
+    if (!setup) setup = answer('open', 'No supported installation steps found in the saved evidence.', doc || (s.head && repo.url + '/tree/' + s.head), 'Inspect source ↗');
+    const benefit = sourced('problem') || (purpose ? excerpt(purpose, '') : description);
+    return `<section class="card report-brief" aria-labelledby="report-questions">
+      <h2 id="report-questions">Using this tool</h2>
+      <dl class="brief-questions tool-questions">
+      ${question('What can I use it for?', benefit)}
+      ${question('How do I install it?', setup)}
+      ${question('How do we measure its value?', benefitEvidence(repo.report, repo.history[0]?.example))}
+      </dl>
+      <details class="other-questions"><summary>More about this repository and its tests</summary>
+      <dl class="brief-questions">${what}${rest}${evidence}</dl></details></section>`;
+  }
   return `<div class="brief-heading"><h3>Key questions</h3><small role="status">${esc(status)}</small></div>
     <dl class="brief-questions">${what}${problem}${rest}${evidence}</dl>`;
 }

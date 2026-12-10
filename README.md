@@ -20,7 +20,7 @@ The installer verifies the release archive and uses Node.js 22.18+ if available.
 
 ## Terminal and agent commands
 
-The CLI in version 0.1.3 works with the same local collection as the web app. Run `isitworth2use start` in one terminal and use the following commands in another. If the launcher directory is outside your PATH, use `~/.local/bin/isitworth2use`. From a checkout, use `npm run --silent cli --` followed by the same arguments.
+The CLI works with the same local collection as the web app. Run `isitworth2use start` in one terminal and use the following commands in another. If the launcher directory is outside your PATH, use `~/.local/bin/isitworth2use`. From a checkout, use `npm run --silent cli --` followed by the same arguments.
 
 ```sh
 isitworth2use --help
@@ -46,6 +46,8 @@ npm start
 ```
 
 Paste a GitHub URL or `owner/repository` and press **Enter** or **Run trial**. This saves the repository and opens its live report. On your first trial, the focus and provider are editable in the same form. **Save only** adds a repository without a profile or checkout. Use **Settings** to change the profile or CLI later. The provider receives your trial interests, relevant project descriptions, selected source excerpts and trial log through your existing account. [Open Workbench](http://127.0.0.1:4382/#repos) · [Read the MimVox example](http://127.0.0.1:4382/#beispiel)
+
+Every trial report opens with **Using this tool**. It shows the claimed benefit, installation instructions linked to the inspected revision, and a way to measure the benefit without assigning a project. A proposed check describes a task and its success criterion. An observed outcome cites the actual test output. **Check evidence** opens the command and captured output of a separately recorded local check.
 
 ## Community pool
 

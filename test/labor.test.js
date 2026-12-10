@@ -10,6 +10,30 @@ import { openStore, repoUrl } from '../src/store.js';
 import { planPackages } from '../src/npm-packages.js';
 import { recipe } from '../src/trial.js';
 
+test('Separate benefit observations survive reopening and belong only to their completed revision', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'worth-benefit-'));
+  const db = openStore(dir);
+  try {
+    db.setProfile({ interests: 'Tool use', projects: [], provider: 'codex' });
+    const job = db.start('sample/tool');
+    const check = { id: crypto.randomUUID(), commit: 'a'.repeat(40), testedAt: new Date().toISOString(),
+      subject: 'Packaged tool', method: 'Use three inputs.', criterion: 'All three match.',
+      result: 'Two matched.', limit: 'One sample.', command: 'tool scan', output: 'Matched A and B' };
+    assert.throws(() => db.recordBenefitCheck(job.id, check), /completed/);
+    db.save({ ...job, commit: check.commit, finished: check.testedAt, status: 'fertig' }, null);
+    assert.throws(() => db.recordBenefitCheck(job.id, { ...check, commit: 'b'.repeat(40) }), /same revision/);
+    db.recordBenefitCheck(job.id, check);
+    db.recordBenefitCheck(job.id, check);
+    assert.throws(() => db.recordBenefitCheck(job.id, { ...check, result: 'Something else' }), /different evidence/);
+    const other = openStore(dir);
+    try { assert.deepEqual(other.benefitChecks(job.id), [check]); } finally { other.close(); }
+    assert.equal(db.get(job.id).assessment, undefined);
+  } finally {
+    db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('Nur öffentliche GitHub-Adressen in normalisierter Kurzform', () => {
   assert.equal(repoUrl('https://github.com/tarpetos/mimvox.git/'), 'https://github.com/tarpetos/mimvox');
   for (const raw of ['tarpetos/mimvox', 'github.com/tarpetos/mimvox/', '  tarpetos/mimvox.git  '])

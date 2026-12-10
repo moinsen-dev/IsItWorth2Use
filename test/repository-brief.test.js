@@ -27,7 +27,7 @@ const readme = [
   '~~~',
 ].join('\n');
 
-test('A saved report answers the nine questions at its own revision and explains a blocked trial', () => {
+test('A saved report leads with standalone tool questions at its own revision and explains a blocked trial', () => {
   const job = {
     ...run, url: repo.url, commit: head,
     maturity: { description: 'Records audio on a laptop.' },
@@ -37,8 +37,11 @@ test('A saved report answers the nine questions at its own revision and explains
   const latest = { snapshot: { head: 'later', readme: { path: 'NEW.md', purpose: 'A later purpose' } },
     history: [run], insight: { rating: 100 } };
   const html = reportBrief(job, latest);
-  assert.equal(html.match(/<dt>/g).length, 9);
-  assert.match(html.split('<details>')[0], /Records audio on a laptop/);
+  assert.equal(html.match(/<dt>/g).length, 11);
+  assert.match(html, /Records audio on a laptop/);
+  assert.match(html.split('class="other-questions"')[0], /How do I install it\?.*How do we measure its value\?/s);
+  assert.match(html, /No supported installation steps/);
+  assert.match(html, /No benefit measurement recorded/);
   assert.match(html, /Meetings can be hard to follow/);
   assert.match(html, /No software test result.*Missing runner &lt;image&gt;/);
   assert.ok(html.includes('/blob/' + head + '/README.md'));
@@ -54,13 +57,35 @@ test('AI answers require a quote from the named source and never count as a loca
   const result = await assess(job, { docs: { 'README.md': 'Used by researchers to compare recordings.' } }, async (_, format) =>
     format.parse({ verdict: 'Offen', summary: 'Overview', category: 'Audio', tags: [], rating: null,
       ratingGap: 'No trial', projects: [], engineeringReview: { quality: 'Open', security: 'Open', outlook: 'Open' },
-      limits: [], next: 'Try a recording', keyQuestions: { audience: citation, problem: { ...citation, path: 'wrong' },
+      limits: [], next: 'Try a recording', installation: { ...citation, path: 'wrong' },
+      benefitPlan: { task: 'Record a known phrase.', criterion: 'Count the correctly transcribed words.' },
+      benefitObservation: { outcome: 'resolved', source: 'trial', quote: 'All words matched', explanation: 'Perfect score' },
+      keyQuestions: { audience: citation, problem: { ...citation, path: 'wrong' },
         usage: { ...citation, quote: 'Not in the README' } } }));
   assert.deepEqual(result.keyQuestions, { audience: citation, problem: null, usage: null });
+  assert.equal(result.installation, null);
+  assert.equal(result.benefitObservation, null);
   const html = reportBrief({ ...job, assessment: result });
   assert.match(html, /Documented<\/span> Researchers can compare recordings\./);
   assert.match(html, /<blockquote>Used by researchers<\/blockquote>/);
   assert.doesNotMatch(html, /Tested here|Not in the README/);
+  assert.match(html, /Proposed check.*Record a known phrase/);
+});
+
+test('Installation retains its platform and steps and separately recorded observations keep their scope', () => {
+  const markdown = '# Example\n## Installation\n### Linux\n```sh\ngit clone https://example.com/tool\ncd tool\nnpm install\ntool run\n```';
+  const facts = readmeFacts(markdown);
+  assert.deepEqual(facts.installation, { heading: 'Installation / Linux', commands: ['git clone https://example.com/tool', 'cd tool', 'npm install'], line: 4 });
+  assert.equal(readmeFacts('## Example\n```sh\npip install other\n```').installation, undefined);
+  assert.equal(readmeFacts('## Install\nDownload the desktop app for macOS.').installation.instruction, 'Download the desktop app for macOS.');
+  const job = { ...run, url: repo.url, commit: head, readme: { ...facts, path: 'README.md' },
+    benefitChecks: [{ result: '2 of 3 items found', output: '<script>fake</script>', testedAt: created, limit: 'One sample only.' }] };
+  const html = reportBrief(job);
+  assert.match(html, /README.md#L4/);
+  assert.match(html, /Measured separately.*2 of 3/);
+  assert.match(html, /&lt;script&gt;fake/);
+  assert.doesNotMatch(html, /tool run|<script>|No benefit measurement/);
+  assert.doesNotMatch(reportBrief(job, null, true), /2 of 3/);
 });
 
 test('Before the first trial, all nine questions show sources or gaps even if GitHub is offline', () => {

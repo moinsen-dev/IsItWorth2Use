@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { atomic, createLibrary } from './library.js';
 import { createArchive } from './archive.js';
 import { createStars } from './stars.js';
@@ -16,12 +17,22 @@ import { communityStore } from './community.js';
 
 export { repoUrl };
 
+const checkText = z.string().trim().min(1).max(600);
+const benefitCheck = z.strictObject({
+  id: z.uuid(), commit: z.string().regex(/^[a-f0-9]{40}$/), testedAt: z.iso.datetime(),
+  subject: checkText, method: checkText, criterion: checkText, result: checkText,
+  limit: checkText, command: checkText, output: z.string().trim().min(1).max(6500),
+});
+
 export function openStore(home, { communityUrl } = {}) {
   mkdirSync(home, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(resolve(home, 'labor.sqlite'));
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, created TEXT NOT NULL, owner INTEGER, data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS benefit_checks (
+      run_id TEXT NOT NULL REFERENCES runs(id), id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(run_id, id)
+    );
     CREATE TABLE IF NOT EXISTS mcp_tasks (
       id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE REFERENCES runs(id), updated TEXT NOT NULL
     );
@@ -321,9 +332,27 @@ export function openStore(home, { communityUrl } = {}) {
       const row = db.prepare('SELECT data,repo_id FROM runs WHERE id=?').get(id);
       return row ? { ...JSON.parse(row.data), repositoryId: row.repo_id } : null;
     },
+    benefitChecks(id) {
+      return db.prepare('SELECT data FROM benefit_checks WHERE run_id=? ORDER BY data ->> \'testedAt\' DESC, id').all(id)
+        .map(row => JSON.parse(row.data));
+    },
+    recordBenefitCheck(runId, input) {
+      const check = benefitCheck.parse(input);
+      return atomic(db, () => {
+        const job = this.get(runId);
+        if (!job) throw Object.assign(Error('Trial not found.'), { status: 404 });
+        if (job.example || !job.finished || check.commit !== job.commit)
+          throw Object.assign(Error('A completed local trial at the same revision is required.'), { status: 409 });
+        const data = JSON.stringify(check);
+        const existing = db.prepare('SELECT data FROM benefit_checks WHERE run_id=? AND id=?').get(runId, check.id);
+        if (existing && existing.data !== data) throw Object.assign(Error('This observation already exists with different evidence.'), { status: 409 });
+        if (!existing) db.prepare('INSERT INTO benefit_checks(run_id,id,data) VALUES(?,?,?)').run(runId, check.id, data);
+        return check;
+      });
+    },
     rememberReadme(id, readme) {
       db.prepare(`UPDATE runs SET data=json_set(data,'$.readme',json(?))
-        WHERE id=? AND owner IS NULL AND json_type(data,'$.readme.format') IS NULL`).run(JSON.stringify(readme), id);
+        WHERE id=? AND owner IS NULL AND coalesce(json_extract(data,'$.readme.format'), 0) < ?`).run(JSON.stringify(readme), id, readme.format);
     },
     list() {
       return db

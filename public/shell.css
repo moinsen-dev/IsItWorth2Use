@@ -443,6 +443,28 @@ body {
 .report-brief details {
   margin-top: 8px;
 }
+.tool-questions pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+  max-height: 16rem;
+  overflow: auto;
+}
+.tool-questions .install-command {
+  padding: 10px 12px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.tool-questions .benefit-limit {
+  margin: 5px 0;
+  font-size: .92rem;
+}
+.tool-questions .copy-install { margin: 0; min-height: 32px; }
+.tool-questions .copy-status { margin-inline-start: 6px; font-size: .85rem; }
+.tool-questions [data-evidence='recorded'] span { color: var(--green); }
+.report-brief .other-questions { border-top: 1px solid var(--line); padding-top: 12px; }
 .brief-questions > div {
   padding-block: 12px;
   border-top: 1px solid var(--line);

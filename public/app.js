@@ -398,7 +398,20 @@ async function render() {
       if (!current()) return;
       const repo = space.repositories.find((r) => r.id === job.repositoryId);
       report(job, route === 'beispiel', repo);
-      main.querySelector('.report-head').insertAdjacentHTML('afterend', environmentPanel(job) + reportBrief(job, repo, route === 'beispiel'));
+      main.querySelector('.report-head').insertAdjacentHTML('afterend', reportBrief(job, repo, route === 'beispiel') + environmentPanel(job));
+      const copyInstall = main.querySelector('[data-copy-install]');
+      if (copyInstall) copyInstall.onclick = async () => {
+        const code = copyInstall.parentElement.querySelector('.install-command code');
+        const status = copyInstall.nextElementSibling;
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          status.textContent = 'Copied.';
+        } catch {
+          const selection = window.getSelection();
+          selection.selectAllChildren(code);
+          status.textContent = 'Command selected. Use your device’s copy action.';
+        }
+      };
       bindNeeds(main.querySelector('[data-needs]'),repo,render);
       bindReportDecision(job, render, current);
       bindFollowup(job.id, current);

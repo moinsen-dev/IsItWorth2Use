@@ -1,5 +1,7 @@
 // Select attributed excerpts from the pinned README. Never interpret HTML, run
 // installation commands, or treat a repository's claims as local test results.
+export const readmeFormat = 2;
+
 function plain(text) {
   return text
     .replace(/!\[[^\]]*]\([^)]*\)|<[^>]+>/g, ' ')
@@ -15,6 +17,64 @@ function excerpt(text, max = 190) {
   if (text.length <= max) return text;
   const start = text.slice(0, max);
   return start.slice(0, Math.max(start.lastIndexOf(' '), max - 24)) + '…';
+}
+
+// Recognize installation steps in documentation. They are never executed.
+const installLine = /^(?:(?:sudo|python3? -m|corepack) )?(?:(?:brew|cargo|pip3?|pipx|uv tool|go|npm|pnpm|yarn|bun|gem|apt(?:-get)?|winget|scoop|conda) (?:install|add|i)\b|npm ci\b|docker(?:-| )compose (?:up|build)\b|docker (?:run|pull)\b|make install\b|\.\/(?:install|setup)\b)/i;
+const setupHeading = /\b(?:installation|install(?:ing)?|set[ -]?up|quick[ -]?start|getting started|deployment)\b/i;
+
+function installSteps(lines) {
+  const first = lines.findIndex(command => installLine.test(command));
+  if (first < 0) return;
+  let end = first + 1;
+  while (end < lines.length && (installLine.test(lines[end]) || /^(?:(?:npm run|pnpm|yarn|cargo) build|make(?: |$)|cmake |\.\/configure\b)/.test(lines[end]))) end++;
+  const commands = lines.slice(0, end);
+  if (!commands.some(s => /[\\|&]$|^(?:if |for |while |case |export .*[$(])/.test(s))) return commands;
+}
+
+function installation(text) {
+  const headings = [];
+  let fence, route, prose;
+  for (const [index, raw] of text.split(/\r?\n/).entries()) {
+    const line = raw.trim();
+    const marker = /^(`{3,}|~{3,})([\w+-]*)\s*$/.exec(line);
+    if (fence) {
+      if (marker && marker[1][0] === fence.marker[0] && marker[1].length >= fence.marker.length && !marker[2]) {
+        fence = null;
+      } else if (fence.shell && route) {
+        const command = line.replace(/^\$\s+/, '');
+        if (command && !command.startsWith('#')) {
+          if (route.lines.length < 16 && command.length <= 420) route.lines.push(command);
+          else route.overflow = true;
+        }
+      }
+      if (!fence && route) {
+        const commands = !route.overflow && installSteps(route.lines);
+        if (commands) return { heading: route.heading, commands, line: route.line };
+        route = null;
+      }
+      continue;
+    }
+    const heading = /^(#{1,6})\s+(.+)/.exec(line);
+    if (heading) {
+      headings.length = heading[1].length - 1;
+      headings.push(plain(heading[2]));
+      continue;
+    }
+    const setupIndex = headings.findIndex(h => h && setupHeading.test(h));
+    const setup = setupIndex >= 0 && !headings.some(h => /\b(?:uninstall|contributing|testing|troubleshooting)\b/i.test(h));
+    const section = headings.slice(setupIndex).filter(Boolean).join(' / ');
+    if (marker) {
+      fence = { marker: marker[1], shell: /^(?:|sh|shell|bash|zsh|console|powershell|ps1)$/i.test(marker[2]) };
+      route = setup ? { heading: section, lines: [], line: index + 1 } : null;
+    } else if (setup && line.length <= 420) {
+      const inline = line.match(/`([^`]+)`/)?.[1] || line;
+      if (installLine.test(inline)) return { heading: section, commands: [inline], line: index + 1 };
+      if (!prose && /^(?:[-*]\s+|\d+\.\s+)?(?:download|install|open|extract|unpack|copy|enable|follow|use)\b/i.test(line))
+        prose = { heading: section, instruction: plain(line), line: index + 1 };
+    }
+  }
+  return prose;
 }
 
 export function readmeFacts(text) {
@@ -120,7 +180,7 @@ export function readmeFacts(text) {
       ),
   );
   const cost = pick(/\b(?:pricing|costs?|fees)\b|^is (?:it|this|[\w-]+) free\b/i);
-  return Object.fromEntries(
+  const facts = Object.fromEntries(
     Object.entries({
       intro: intro?.body,
       purpose: (!purpose?.list && purpose?.body) || tagline?.body || purpose?.body ||
@@ -132,6 +192,9 @@ export function readmeFacts(text) {
       .filter(([, value]) => value)
       .map(([k, v]) => [k, excerpt(v)]),
   );
+  const install = installation(text.slice(0, 150000).replace(/<!--[\s\S]*?(?:-->|$)/g, m => m.replace(/[^\n]/g, ' ')));
+  if (install) facts.installation = install;
+  return facts;
 }
 
 export async function readmeAt(get, path, head) {

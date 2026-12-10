@@ -287,8 +287,8 @@ export function historyView(main, space) {
     const question = tr(run.followupQuestion);
     const repository = repo.url.slice('https://github.com/'.length);
     const verdict = finding(run);
-    const findingText = verdict === 'Open' && run.test === 'ungeprüft' && !run.scenario
-      ? 'No software test result · Fit open' : verdict;
+    const findingText = verdict !== 'Open' ? verdict : run.test === 'ungeprüft' && !run.scenario
+      ? 'No software test result' : 'Recommendation still open';
     const search = [repository, findingText, ...projects, question, type, localStatus(run.status)]
       .filter(Boolean)
       .join(' ');

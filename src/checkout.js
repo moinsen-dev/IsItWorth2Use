@@ -1,5 +1,5 @@
 import { inspectEngineering, isTest } from './engineering.js';
-import { readmeFacts } from './readme.js';
+import { readmeFacts, readmeFormat } from './readme.js';
 import { mkdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { run } from './process.js';
@@ -26,7 +26,7 @@ export async function savedReadme(home, job) {
     'cat-file', 'blob', job.commit + ':' + path,
   ], { env: gitEnv, timeout: 3000, limit: 360_000 });
   return result.code === 0 && !result.timedOut && !result.truncated
-    ? { format: 1, path, ...readmeFacts(result.stdout) } : null;
+    ? { format: readmeFormat, path, ...readmeFacts(result.stdout) } : null;
 }
 
 export async function checkout(url, dir, signal) {
@@ -82,7 +82,7 @@ export async function checkout(url, dir, signal) {
     const { oid, size } = files.get(name);
     if (size > 350_000) continue;
     const content = await git(inRepo(['cat-file', 'blob', oid]), { limit: 360_000 });
-    if (!readme && readmeName.test(name)) readme = { format: 1, path: name, ...readmeFacts(content) };
+    if (!readme && readmeName.test(name)) readme = { format: readmeFormat, path: name, ...readmeFacts(content) };
     if (name === 'package.json') {
       try {
         const { name: packageName, description, scripts, engines } = JSON.parse(content);

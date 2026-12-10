@@ -86,20 +86,15 @@ umask 077
 app="$HOME/.isitworth2use/releases/$release"
 if [ -x "$app/node/bin/node" ]; then PATH="$app/node/bin:$PATH"; export PATH; fi
 export LAB_HOME="${LAB_HOME:-$HOME/.isitworth2use/lab}"
-case "${1:-start}" in
-  start) exec node "$app/src/server.mjs" ;;
-  --open-community) exec node "$app/src/server.mjs" --open-community ;;
-  prepare) shift; exec node "$app/runner/prepare.mjs" "$@" ;;
-  mcp) exec node "$app/src/mcp.mjs" ;;
-  --version) cat "$app/VERSION" ;;
-  *) echo 'Usage: isitworth2use [start | prepare [--nakama] | mcp | --version]' >&2; exit 1 ;;
-esac
+if [ "$#" -eq 1 ] && [ "$1" = --version ]; then cat "$app/VERSION"; exit; fi
+exec node "$app/src/cli.mjs" "$@"
 LAUNCH
   chmod 700 "$tmp"
   mv -f "$tmp" "$launcher"
   rm -rf "$stage"
   trap - EXIT HUP INT TERM
   printf 'Installed. Start again with: ~/.local/bin/isitworth2use\n'
+  printf 'Show commands: ~/.local/bin/isitworth2use --help | Agent guide: ~/.local/bin/isitworth2use help agent\n'
   printf 'For trials, install Git and Python 3. Start Docker for practical tests and prepare missing images from the trial report.\n'
   printf 'Sharing is optional. Review Settings → Community sharing before contributing.\n'
   if [ "${1:-}" != --no-start ]; then

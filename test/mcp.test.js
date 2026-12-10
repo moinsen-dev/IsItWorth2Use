@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -121,6 +121,28 @@ async function untilDone(read, inProgress) {
   }
   assert.fail('Trial did not reach a terminal state.');
 }
+
+test('CLI starts, follows and cancels an isolated trial without invoking an external provider', async (t) => {
+  const { port } = await isolatedLab(t);
+  const cli = (args, status = 0) => {
+    const result = spawnSync(process.execPath, ['src/cli.js', ...args, '--json'], {
+      env: { ...process.env, LAB_PORT: String(port) }, encoding: 'utf8', timeout: 8000,
+    });
+    assert.equal(result.status, status, result.stderr);
+    return JSON.parse(status ? result.stderr : result.stdout);
+  };
+  const run = cli(['trial', 'start', 'example/slow']);
+  assert.ok(run.cancellationKey && run.id !== run.cancellationKey);
+  assert.equal(cli(['trial', 'get', run.id]).id, run.id);
+  assert.equal(cli(['trial', 'list'])[0].id, run.id);
+  assert.equal(cli(['trial', 'cancel', run.id], 1).error.status, 404);
+  assert.equal(cli(['trial', 'cancel', run.cancellationKey]).requested, true);
+  const done = await untilDone(() => cli(['trial', 'get', run.id]), job => !job.finished);
+  assert.equal(done.cancelled, true);
+  cli(['repo', 'archive', 'example/slow', '--reason', 'none']);
+  assert.equal(cli(['repo', 'get', 'example/slow']).history[0].id, run.id);
+  assert.equal(cli(['trial', 'get', run.id]).finished, done.finished);
+});
 
 test('Tasks survive stdio reconnect, enforce per-request capabilities and cancel only the owning trial', async (t) => {
   const { port } = await isolatedLab(t);

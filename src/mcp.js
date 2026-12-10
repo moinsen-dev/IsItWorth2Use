@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { readFile } from 'node:fs/promises';
 import { registerTasks, toolResult } from './mcp-tasks.js';
+import { lab, labOrigin } from './lab-client.js';
 import { fitSchema } from './portfolio.js';
 import { profileSchema } from './profile.js';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +14,7 @@ try {
 } catch (error) {
   if (error.code !== 'ENOENT') throw error;
 }
-const base = 'http://127.0.0.1:' + Number(process.env.LAB_PORT || 4382);
+const base = labOrigin();
 const root = new URL('../skills/', import.meta.url);
 const catalog = await loadSkills(fileURLToPath(root), { strict: true });
 const workflows = new Map();
@@ -25,26 +26,6 @@ const workflowGuide = catalog.entries
   .map(({ frontmatter }) => frontmatter.name + ' — ' + frontmatter.description)
   .join('\n');
 
-async function lab(path, method = 'GET', payload) {
-  try {
-    const res = await fetch(base + path, {
-      method,
-      headers: payload ? { 'Content-Type': 'application/json' } : {},
-      body: payload ? JSON.stringify(payload) : undefined,
-      redirect: 'error',
-      signal: AbortSignal.timeout(
-        path.endsWith('/import') ? 85_000 : path.endsWith('/updates') ? 55_000 : 10_000,
-      ),
-    });
-    const data = await res.json();
-    return { ok: res.ok, status: res.status, data };
-  } catch {
-    return {
-      ok: false,
-      data: { error: 'The local lab is unavailable. Run npm start from the project directory.' },
-    };
-  }
-}
 async function request(...args) {
   const { ok, data } = await lab(...args);
   return toolResult(data, !ok);
@@ -120,7 +101,7 @@ serveStdio(() => {
   );
   tool(
     'cancel_evaluation',
-    'Request cancellation of a trial started through MCP. Only use when the user asks to stop it. Check get_evaluation for the final state.',
+    'Request cancellation of a CLI or MCP trial using its cancellation key. Only use when the user asks to stop it. Check get_evaluation for the final state.',
     z.object({ cancellationKey: z.uuid() }),
     false,
     ({ cancellationKey }) => request('/api/mcp/tasks/' + cancellationKey + '/cancel', 'POST', {}),

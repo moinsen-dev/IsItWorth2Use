@@ -12,11 +12,28 @@ curl -fsSL https://isitworth2use.moinsen.dev/install.sh | sh
 
 The installer verifies the release archive and uses Node.js 22.18+ if available. Otherwise it downloads a pinned, checksum-verified Node.js runtime into the release directory. The Linux fallback requires glibc. A normal installation starts the workbench in the foreground and opens its community view where possible. Use `sh install.sh --no-start` after downloading the script to install only. Press Ctrl+C to stop the server. No shell profile changes or administrator access are needed.
 
-- Start or restart with `~/.local/bin/isitworth2use`. To use another port, set `LAB_PORT` when starting the workbench and MCP.
+- Start or restart with `~/.local/bin/isitworth2use`. To use another port, set `LAB_PORT` for the workbench, CLI and MCP.
 - Install Git and Python 3. Start Docker for practical tests. The trial report offers to prepare missing test images or continue with source analysis only. To prepare images in advance, run `~/.local/bin/isitworth2use prepare` (add `--nakama` for Nakama). Choose your signed-in AI CLI in Settings for assessments. Connect your GitHub CLI in Settings for private stars and higher API limits during trials.
 - Connect MCP with the absolute path to the launcher as the command and `mcp` as its argument. Start the workbench first. The installed version connects to the public pool by default. Sharing requires a separate opt-in in Settings.
 - To update, stop the workbench and repeat the installation. Releases live in `~/.isitworth2use/releases`. The lab is separate at `~/.isitworth2use/lab` unless `LAB_HOME` overrides it. To uninstall, remove the managed launcher and the releases directory. Keep your lab to preserve your history. Docker images are separate.
 - Developer-only match adapters, the local preview pool and private evidence import are excluded from the public package. The browser assets, bundled Node runtime code and required trial scripts are inspectable. [Release instructions](deploy/pool/README.md).
+
+## Terminal and agent commands
+
+The CLI in version 0.1.3 works with the same local collection as the web app. Run `isitworth2use start` in one terminal and use the following commands in another. If the launcher directory is outside your PATH, use `~/.local/bin/isitworth2use`. From a checkout, use `npm run --silent cli --` followed by the same arguments.
+
+```sh
+isitworth2use --help
+isitworth2use help agent --json
+isitworth2use repo add heroiclabs/nakama
+isitworth2use repo update heroiclabs/nakama --need "Compare season standings across two clients"
+isitworth2use repo get heroiclabs/nakama --json
+isitworth2use repo list
+```
+
+`repo delete` (alias `repo archive`) removes a repository from the active collection and records your reason. Reports and files stay available. Use `repo list --archived` to find the entry and `repo restore OWNER/NAME` to return it. For example, `repo delete OWNER/NAME --reason workflow --note "Requires a second editor"` records a workflow mismatch.
+
+With an assessment profile configured, `trial start OWNER/NAME --json` returns immediately with a run ID. Use `trial get RUN_ID --json` to read progress and evidence. `project list` returns IDs for the optional `--project` argument. Each data command supports `--help` and `--json`. The agent guide lists side effects, exit codes, cancellation and terminal states. Set `LAB_PORT` to the same port for client and server when using another workspace.
 
 ## Open from a development checkout
 

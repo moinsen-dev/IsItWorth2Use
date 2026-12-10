@@ -56,6 +56,7 @@ async function bundle(entry, output, browser = false) {
 try {
   await bundle('src/server.js', 'src/server.mjs');
   await bundle('src/mcp.js', 'src/mcp.mjs');
+  await bundle('src/cli.js', 'src/cli.mjs');
   await bundle('runner/prepare.js', 'runner/prepare.mjs');
   await bundle('public/app.js', 'public/app.js', true);
   for (const name of [

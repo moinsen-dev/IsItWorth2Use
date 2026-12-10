@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+10. Dezember 2026 · **Der lokal installierte Befehl `isitworth2use` unterstützt in Version 0.1.3 Repository-Verwaltung, Proben und eine englische Agentenhilfe.**
+
+1. `repo add/list/get/update/delete/restore` verwendet dieselben Daten und Entscheidungen wie die Werkbank. `delete` und `archive` archivieren mit Grund. Berichte und Prüfdateien bleiben erhalten. `project list` liefert die Projekt-IDs für die Zuordnung.
+2. `trial start/list/get/cancel` verwendet den bestehenden lokalen Probendienst. `help agent --json` beschreibt Eingaben, Schreibwirkungen, Rückgabecodes und die Abfrage laufender Proben. Befehls- und Gruppenhilfe funktionieren ohne Server. [Anleitung](README.md#terminal-and-agent-commands).
+3. 132 Tests, der Browserlauf und der Installertest bestanden. Ein isolierter CLI-Lauf prüfte Start, Abbruch, Berichtsabruf und Erhalt des Berichts beim Archivieren. Der installierte Launcher zeigte die Agentenhilfe und las zwei vorhandene Repositories. Die laufende persönliche Probe wurde beim lokalen Update nicht unterbrochen. Der öffentliche Installer liefert weiterhin 0.1.2.
+
+## Vorheriger Stand zum öffentlichen Installer 0.1.2
+
 9. Dezember 2026 · **Werkbank 0.1.2 ist über den [öffentlichen Installer](https://isitworth2use.moinsen.dev/install) verfügbar und lokal installiert.**
 
 1. Der öffentliche Installer enthält die neun W-Fragen im Prüfbericht, die Prüfung der Docker-Umgebung vor der Ausführung und die Werkzeugzeilen mit Zweck, Testergebnis und persönlicher Entscheidung. Installationsseite, Startseite und die Meldung im Terminal erklären die Vorbereitung direkt im Bericht.

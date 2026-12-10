@@ -63,6 +63,17 @@ try {
   assert.equal(first.status, 0, first.stderr);
   assert.equal((await stat(launcher)).mode & 0o777, 0o700);
   assert.equal(spawnSync(launcher, ['--version'], { env, encoding: 'utf8' }).stdout.trim(), release.version);
+  function cli(args, status = 0) {
+    const result = spawnSync(launcher, [...args, '--json'], { env, cwd: home, encoding: 'utf8', timeout: 8000 });
+    assert.equal(result.status, status, result.stderr);
+    assert.equal(status ? result.stdout : result.stderr, '');
+    return JSON.parse(status ? result.stderr : result.stdout);
+  }
+  assert.ok(cli(['help', 'agent']).workflow.length);
+  assert.ok(cli(['repo', 'delete', '--help']).options['--reason']);
+  assert.ok(cli(['prepare', '--help']).commands.prepare);
+  assert.ok(cli(['repo', 'list'], 1).error.message.includes('start'));
+  assert.ok(cli(['repo', 'delete', 'example/tool'], 2).error.message.includes('--reason'));
   child = spawn(launcher, [], { env, cwd: home, stdio: ['ignore', 'pipe', 'pipe'] });
   const errors = [];
   child.stderr.on('data', (v) => errors.push(v.toString().slice(-800)));
@@ -108,6 +119,23 @@ try {
     assert.equal((await api('community')).enabled, true);
   }
   assert.deepEqual(issues, []);
+  await page.close();
+  const saved = cli(['repo', 'add', 'example/cli-tool']);
+  assert.equal(cli(['repo', 'add', 'example/cli-tool']).id, saved.id);
+  assert.equal(cli(['repo', 'update', saved.id, '--need', 'Index my notes']).need.text, 'Index my notes');
+  assert.equal(cli(['repo', 'get', 'EXAMPLE/CLI-TOOL']).need.text, 'Index my notes');
+  assert.ok(cli(['repo', 'list']).some(repo => repo.id === saved.id));
+  assert.equal(cli(['repo', 'update', saved.id, '--clear-need']).need.mode, 'unknown');
+  const archived = cli(['repo', 'delete', saved.id, '--reason', 'workflow', '--note', 'Requires another editor']);
+  assert.ok(archived.archived);
+  assert.match(archived.reason, /Requires another editor/);
+  assert.ok(!cli(['repo', 'list']).some(repo => repo.id === saved.id));
+  assert.ok(cli(['repo', 'list', '--archived']).some(repo => repo.id === saved.id));
+  assert.ok(cli(['repo', 'list', '--all']).some(repo => repo.id === saved.id));
+  assert.equal(cli(['trial', 'start', saved.id], 1).error.status, 409);
+  assert.equal(cli(['repo', 'restore', saved.id]).id, saved.id);
+  assert.equal(cli(['repo', 'get', saved.id]).archived, null);
+  assert.deepEqual(cli(['trial', 'list']), []);
   await client.close();
   client = null;
   const stopped = once(child, 'exit');
@@ -148,7 +176,7 @@ printf 'HTTP/2.0 200 OK\\nX-Ratelimit-Limit: 5000\\n\\n%s' "$body"
   await writeFile(launcher, 'unrelated file');
   assert.match(install().stderr, /unrelated file/);
   assert.equal(await readFile(launcher, 'utf8'), 'unrelated file');
-  console.log(origin, 'verified release, fresh lab, MCP, browser, reinstall, checksum failure and file conflicts');
+  console.log(origin, 'verified release, fresh lab, CLI help and repository lifecycle, MCP, browser, reinstall, checksum failure and file conflicts');
 } finally {
   await browser?.close();
   await client?.close();

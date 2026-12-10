@@ -1,6 +1,6 @@
 {
   "name": "isitworth2use",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,6 +11,7 @@
     "start:local": "node --env-file-if-exists=.env src/server.js --local-pool",
     "pool": "node src/pool-server.js",
     "mcp": "node --env-file-if-exists=.env src/mcp.js",
+    "cli": "node --env-file-if-exists=.env src/cli.js",
     "import:practice": "node --env-file-if-exists=.env runner/import-practice.js",
     "runner:prepare": "node --env-file-if-exists=.env runner/prepare.js",
     "test": "node --test",

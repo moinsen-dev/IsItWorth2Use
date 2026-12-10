@@ -81,7 +81,7 @@ export async function evaluate(store, home, job, signal, environment) {
   if (signal?.aborted) {
     job.status = 'abgebrochen';
     job.cancelled = true;
-    job.error = 'Trial cancelled by the MCP client.';
+    job.error = 'Trial cancelled by the requesting client.';
     delete job.assessment;
   }
   job.finished = new Date().toISOString();

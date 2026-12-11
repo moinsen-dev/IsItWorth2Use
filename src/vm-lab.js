@@ -4,10 +4,17 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 import { run } from './process.js';
 import { repoUrl } from './repository-url.js';
+import { z } from 'zod';
+import { atomic } from './library.js';
 
 const conflict = message => Object.assign(new Error(message), { status: 409 });
 const now = () => new Date().toISOString();
 const nameOf = id => 'lab-' + id.replaceAll('-', '').slice(0, 16);
+const followupInput = z.strictObject({
+  key: z.uuid(), question: z.string().trim().min(1).max(1600),
+  criterion: z.string().trim().min(1).max(1600),
+  command: z.string().trim().min(1).max(8000).refine(value => !value.includes('\0')),
+});
 
 async function localPort() {
   const socket = createServer();
@@ -84,6 +91,37 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}) {
     return JSON.parse(row.data);
   };
   const lima = (args, options) => execute('limactl', args, { env, ...options });
+  async function runFollowup(id, check) {
+    const shell = ['shell', '--workdir=/', nameOf(id), ...guest];
+    try {
+      const revision = await lima([...shell, 'git', '-C', repoDir, 'rev-parse', 'HEAD'], { timeout: 10000 });
+      if (revision.code !== 0 || revision.stdout.trim() !== check.commit)
+        throw Error('Could not verify the saved revision in this VM. The command was not run.');
+      const result = await lima([...shell, 'timeout', '--kill-after=5s', '120s', 'bash', '-ec',
+        'cd /srv/trial/repo\n' + check.command], { timeout: 135000, limit: 6000 });
+      check.code = result.code;
+      const output = [result.stdout, result.stderr].filter(Boolean).join('\n');
+      check.output = output.slice(-6500).trim();
+      check.seconds = Math.round(result.ms / 1000);
+      check.truncated = !!result.truncated || output.length > 6500;
+      if (result.timedOut || [124,137].includes(result.code)) throw Error('Guest check timed out.');
+      if (result.code == null) throw Error('Guest check was interrupted.');
+      check.state = 'complete';
+    } catch (error) {
+      check.state = 'interrupted';
+      check.error = error.message;
+    }
+    check.finished = now();
+    atomic(db, () => {
+      const job = get(id);
+      if (job.activeFollowup !== check.key) return;
+      Object.assign(job.followups.find(f => f.key === check.key), check);
+      delete job.activeFollowup;
+      delete job.followupOwner;
+      save(job);
+    });
+    if (check.state === 'complete') afterTrial(id);
+  }
   async function available() {
     const result = await lima(['--version'], { timeout: 5000 });
     const version = /version (\d+)\.(\d+)/.exec(result.stdout);
@@ -192,8 +230,20 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}) {
     },
     recover() {
       for (const row of this.list()) {
-        if (!['running', 'deleting'].includes(row.state)) continue;
         const job = get(row.id);
+        if (job.activeFollowup) {
+          try { process.kill(job.followupOwner, 0); }
+          catch (error) {
+            if (error.code !== 'ESRCH') throw error;
+            Object.assign(job.followups.find(f => f.key === job.activeFollowup), {
+              state:'interrupted', finished:now(), error:'The workbench stopped before saving the result.',
+            });
+            delete job.activeFollowup;
+            delete job.followupOwner;
+            save(job);
+          }
+        }
+        if (!['running', 'deleting'].includes(row.state)) continue;
         if (job.owner) {
           try { process.kill(job.owner, 0); continue; }
           catch (error) { if (error.code !== 'ESRCH') throw error; }
@@ -223,9 +273,30 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}) {
       void provision(job, controller.signal).finally(() => controllers.delete(job.id));
       return get(job.id);
     },
+    followup(id, input, review) {
+      const data = followupInput.parse(input);
+      atomic(db, () => {
+        const job = get(id);
+        const existing = job.followups?.find(f => f.key === data.key);
+        if (existing) {
+          if (Object.keys(data).some(k => existing[k] !== data[k])) throw conflict('Follow-up identifier already used.');
+          return;
+        }
+        if (job.state !== 'ready' || job.deleted || !job.commit || job.activeFollowup || review?.state === 'working')
+          throw conflict('A retained, idle VM is required. Wait for any active check or assessment.');
+        const check = { ...data, commit:job.commit, created:now(), state:'running',
+          before:review?.result || null };
+        (job.followups ??= []).push(check);
+        job.activeFollowup = check.key;
+        job.followupOwner = process.pid;
+        save(job);
+        previews.delete(id);
+        queueMicrotask(() => runFollowup(id, check));
+      });
+    },
     continueTrial(id, test = '') {
       const job = get(id);
-      if (job.state !== 'ready' || job.deleted || !job.commit || job.port || job.steps.some(s => s.label === 'Run check'))
+      if (job.state !== 'ready' || job.deleted || !job.commit || job.port || job.followups?.length || job.steps.some(s => s.label === 'Run check'))
         throw conflict('This VM is not awaiting a first functional check.');
       if (typeof test !== 'string' || test.length > 2000 || test.includes('\0')) throw Error('Invalid guest command.');
       job.commands.test = test.trim();
@@ -250,7 +321,7 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}) {
     },
     async preview(id) {
       const job = get(id);
-      if (job.deleted || ['running', 'deleting'].includes(job.state)) throw conflict('Finish or stop the trial first.');
+      if (job.deleted || job.activeFollowup || ['running', 'deleting'].includes(job.state)) throw conflict('Finish or stop the trial first.');
       const data = await inventory(join(root, nameOf(id)));
       const token = randomUUID();
       previews.set(id, token);
@@ -259,12 +330,12 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}) {
     async cleanup(id, token) {
       const job = get(id);
       if (job.deleted) return job;
-      if (!token || previews.get(id) !== token || ['running', 'deleting'].includes(job.state)) throw conflict('Review the VM cleanup preview first.');
+      if (!token || previews.get(id) !== token || job.activeFollowup || ['running', 'deleting'].includes(job.state)) throw conflict('Review the VM cleanup preview first.');
       previews.delete(id);
       const before = job.state;
       job.state = 'deleting';
       job.owner = process.pid;
-      const lock = db.prepare("UPDATE vm_trials SET data=? WHERE id=? AND data ->> '$.state'=? AND data ->> '$.deleted' IS NULL")
+      const lock = db.prepare("UPDATE vm_trials SET data=? WHERE id=? AND data ->> '$.state'=? AND data ->> '$.deleted' IS NULL AND data ->> '$.activeFollowup' IS NULL")
         .run(JSON.stringify(job), id, before);
       if (!lock.changes) throw conflict('VM cleanup is already in progress.');
       try {

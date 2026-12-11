@@ -1297,3 +1297,13 @@ body:has(.review-dialog[open]) { overflow: hidden; }
 .report-chat .chat-turn > b:first-child, .chat-turn > b:first-child + p { color: var(--muted); }
 .chat-turn > b + p { margin-block-start: .2rem; }
 [data-advisor] [data-vm-controls] { margin-block-start: 1rem; }
+.chat-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.report-chat [data-plan-form], .report-chat [data-followups]:not(:empty) { border-top: 1px solid var(--line); margin-block-start: 1rem; padding-block-start: 1rem; }
+.report-chat [data-plan-form] fieldset { display: grid; min-width: 0; gap: .8rem; border: 0; padding: 0; margin: 0; }
+.report-chat [name="command"] { font-family: monospace; font-weight: 400; }
+.report-chat:has([data-plan-form]:not([hidden])) [data-plan-turn] { display: none; }
+.report-chat [data-followups] h4 { margin: .45rem 0; overflow-wrap: anywhere; }
+.report-chat [data-followups] summary { padding-block: .6rem; }
+[data-review] samp, .report-chat samp { font: inherit; }
+.report-chat [data-followups] pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-chat [data-plan-turn] { display: block; margin-block-start: .5rem; }

@@ -70,7 +70,7 @@ export async function vmReportView(main, id, current) {
       : `${job.state === 'ready' && job.port ? `<p>HTTP check passed on guest port 8080. <a href="${path}/demo" target="_blank" rel="noreferrer">Open demo in browser ↗</a></p>` : ''}
       ${job.state === 'running' ? '<button data-action="cancel" class="subtle">Stop trial</button>' : job.state === 'deleting' ? '' : '<button data-action="preview" class="subtle">Preview VM cleanup</button>'}`}
     <div id="vm-preview"></div>${errorBox}</section>
-    ${job.state === 'ready' && !job.deleted && job.commit && !job.port && !job.steps.some(s => s.label === 'Run check') ? `<form class="card section" data-practice><h2>Try the checked-out tool</h2><p>Run a functional check at the saved revision, then assess its results.</p>
+    ${job.state === 'ready' && !job.deleted && job.commit && !job.port && !job.followups?.length && !job.steps.some(s => s.label === 'Run check') ? `<form class="card section" data-practice><h2>Try the checked-out tool</h2><p>Run a functional check at the saved revision, then assess its results.</p>
       <details><summary>Customize the check</summary><label>Guest test command<textarea name="test" maxlength="2000" rows="2" placeholder="Detect a supported project test"></textarea></label></details>
       <button>Run practical check</button><p class="error" role="alert" hidden></p></form>` : ''}
     ${['ready','failed'].includes(job.state) ? '<div data-advisor></div>' : ''}

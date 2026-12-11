@@ -28,6 +28,8 @@ After a VM trial, the workbench sends the tested revision, a README excerpt, com
 
 **Ask Codex about this trial** is available in completed VM and standard reports. Questions use your local Codex CLI login, this report’s evidence and recent turns in its conversation. Codex answers from the saved evidence with its tools disabled. Chats and assessments are stored in the local database, remain readable after VM cleanup and are excluded from community sharing.
 
+In a retained VM report, enter a question and select **Plan a follow-up**, or plan a test from an earlier chat answer. Review the proposed success criterion and guest command, then select **Run in this VM**. The workbench verifies the saved Git revision and runs the check in the existing checkout for up to two minutes. The report keeps the output, previous recommendation and the AI’s explanation of what the new evidence changes.
+
 Open **Preview VM cleanup** to inspect the instance files and their allocated size. **Delete this VM** stops the demo and deletes that instance. The SQLite report, Lima runtime and reusable base image remain. Storage lists undeleted instances, including interrupted attempts. Shared blocks and filesystem snapshots can affect the actual space reclaimed.
 
 ## Terminal and agent commands

@@ -72,3 +72,31 @@ test('a later practical run supersedes a pending review of the original checkout
   replies[0](result); await flush();
   assert.equal(lab.read('vm',job.id).review.result.decision,'Try for this use');
 });
+
+test('reassessing uses the follow-up output, persists the comparison and retries AI alone', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const job = {...vm,steps:[{label:'Run check',command:'lookup A',code:0,output:'A found'}]};
+  const key = crypto.randomUUID();
+  let citations = ['E2'], calls = 0;
+  const advisor = createReportAdvisor(db, () => job, () => 'codex', async (p, format, prompt) => {
+    calls++;
+    if (calls === 1) return format.parse(result);
+    assert.match(prompt,/Lindnemuseum/);
+    return format.parse({...result,comparison:'Restrict the trial to exact names.',sources:citations});
+  });
+  advisor.review(job.id); await flush();
+  job.followups = [{key,question:'Do typos work?',criterion:'Same place',command:'lookup Lindnemuseum',output:'Lindnemuseum: no match',code:1,state:'complete',before:result}];
+  advisor.review(job.id); await flush();
+  assert.equal(advisor.read('vm',job.id).review.state,'error');
+  citations = ['F-' + key];
+  advisor.review(job.id); await flush();
+  advisor.review(job.id); await flush();
+  const data = advisor.read('vm',job.id);
+  assert.equal(calls,3);
+  assert.equal(data.outcome,'Check failed');
+  assert.equal(data.followups[0].assessment.result.comparison,'Restrict the trial to exact names.');
+  job.deleted = 'removed';
+  assert.equal(advisor.read('vm',job.id).canFollowup,false);
+  assert.equal(advisor.read('vm',job.id).followups[0].before.use,result.use);
+});

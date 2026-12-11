@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+11. Dezember 2026 · **Die lokale Werkbank 0.1.7 startet Folgeproben aus dem Berichtschat in derselben VM.** [Tachyon mit Folgeprobe und aktualisierter Empfehlung](http://127.0.0.1:4382/#vm/041b8737-421f-400b-a5ca-4435d2ea9f11).
+
+1. Aus einer neuen Frage oder einer früheren Antwort schlägt Codex ein Erfolgskriterium und einen editierbaren Gastbefehl vor. Erst der Startknopf führt ihn unter dem vorhandenen Gastkonto an der gespeicherten Revision aus. Frühere Schritte, Prüfergebnis und Empfehlung bleiben erhalten. Die Folgeprobe speichert Frage, Befehl, Ausgabe und begründeten Vorher-nachher-Vergleich. Das erneute Anfordern einer fehlgeschlagenen Auswertung wiederholt nur den KI-Aufruf.
+2. Der Test lief aus dem Chat im Browser auf der vorhandenen Tachyon-VM an Revision `92d08459fb`. Der Entwurf wurde vor dem Start auf den tatsächlich vorhandenen Zweizeilenindex festgelegt. Bei beiden exakten Kontrollen und allen sechs Varianten stimmten erster Treffer und Koordinaten. Pro Name wurden Auslassung, Ersetzung und Vertauschung benachbarter Buchstaben geprüft. Codex behält die Empfehlung für einen Pilotversuch bei und erweitert sie auf diese Fälle. Ähnliche Namen in einem größeren Index bleiben offen.
+3. 142 automatisierte Tests, Installerprüfung und Browserablauf bestanden. Die neue Empfehlung, der alte Entscheid und die Gastprotokolle blieben nach Neuladen und lokalem Update abrufbar. Die Bildprüfung führte zu kürzeren Überschriften, sichtbaren Trefferzahlen, Zeitangaben und einer verständlichen Anzeige bei gleichbleibendem Urteil. Fragen und Gastprotokolle behalten ihre Originalsprache, die Bedienelemente sind englisch. Öffentlicher Installer unverändert.
+
+## Vorheriger Stand zum Berichtschat
+
 11. Dezember 2026 · **Die lokal installierte Werkbank 0.1.6 bewertet praktische VM-Proben und bietet einen auf den jeweiligen Bericht begrenzten Codex-Chat.** [Tachyon-Bericht mit Prüfausgabe und Gespräch](http://127.0.0.1:4382/#vm/041b8737-421f-400b-a5ca-4435d2ea9f11).
 
 1. Neue VM-Proben erfassen README und ausgeführte Schritte. Rust-Projekte erhalten einen Cargo-Test und Python-Pakete mit erkannten Tests einen pytest-Lauf. Eine aufbewahrte VM mit reinem Checkout kann direkt im Bericht praktisch geprüft werden. Der gewählte KI-Anbieter beurteilt danach anhand der gespeicherten Belege den geprüften Einsatz, Grenzen und die nächste geeignete Probe. Alte Berichte können einzeln bewertet werden.

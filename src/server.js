@@ -264,7 +264,7 @@ const server = http.createServer(async (req, res) => {
       const repo = store.library.repository(input.repoId);
       return json(await store.vm.start(repo, input.commands), 202);
     }
-    const advisor = /^\/api\/(vms|runs)\/([a-f0-9-]{36})\/advisor(?:\/(review|ask))?$/.exec(path);
+    const advisor = /^\/api\/(vms|runs)\/([a-f0-9-]{36})\/advisor(?:\/(review|ask|plan|followup))?$/.exec(path);
     if (advisor) {
       const [, collection, id, action] = advisor;
       const kind = collection === 'vms' ? 'vm' : 'run';
@@ -272,7 +272,9 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && action) {
         const input = await body(req);
         if (action === 'ask') store.advisor.ask(kind, id, input);
-        else if (kind === 'vm') store.advisor.review(id);
+        else if (kind === 'vm' && action === 'plan') return json(await store.advisor.plan(id, input));
+        else if (kind === 'vm' && action === 'followup') store.vm.followup(id, input, store.advisor.read(kind, id).review);
+        else if (kind === 'vm' && action === 'review') store.advisor.review(id);
         else return json({error: 'Use the saved trial assessment.'}, 400);
         return json(store.advisor.read(kind, id), 202);
       }

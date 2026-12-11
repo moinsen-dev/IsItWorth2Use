@@ -92,3 +92,46 @@ test('restart leaves another live owner alone and recovers interrupted trials fo
     assert.equal(lab.get('interrupted').state, 'failed');
   } finally { db.close(); }
 });
+
+test('a chat follow-up reuses the guest and preserves the baseline, including on mismatch', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const id = '1cfd751c-d209-4a14-95ce-4baefe605e0f', commit = 'a'.repeat(40);
+  let revision = commit, complete, evaluations = 0;
+  const calls = [];
+  const lab = createVmLab(db, '/unused', async (cmd, args) => {
+    assert.equal(cmd, 'limactl');
+    assert.deepEqual(args.slice(0,8), ['shell','--workdir=/','lab-1cfd751cd2094a14','sudo','-n','-H','-u','trial']);
+    calls.push(args);
+    if (args.at(-1) === 'HEAD') return ok(revision);
+    return new Promise(resolve => { complete = resolve; });
+  }, () => evaluations++);
+  const original = {id, commit, state:'ready', finished:'baseline', steps:[{label:'Run check',code:0}], commands:{test:'original'}};
+  db.prepare('INSERT INTO vm_trials VALUES(?,?,?)').run(id,'repo',JSON.stringify(original));
+  const check = {key:crypto.randomUUID(),question:'Can it find a typo?',criterion:'Same first hit',command:'check-typo'};
+  const review = {result:{decision:'Try for this use',use:'Exact lookups'}};
+  lab.followup(id, check, review);
+  lab.followup(id, check, review);
+  assert.throws(() => lab.followup(id,{...check,key:crypto.randomUUID()},review), /idle VM/);
+  assert.throws(() => lab.followup(id,{...check,command:'other'},review), /already used/);
+  await assert.rejects(() => lab.preview(id), /Finish/);
+  await pause(1);
+  complete({...ok('1 of 2 found'),code:1});
+  await pause(1);
+  const saved = lab.get(id);
+  assert.equal(saved.followups.length,1);
+  assert.equal(saved.followups[0].output,'1 of 2 found');
+  assert.equal(saved.followups[0].code,1);
+  assert.deepEqual(saved.followups[0].before,review.result);
+  assert.deepEqual(saved.steps,original.steps);
+  assert.equal(saved.finished,original.finished);
+  assert.equal(saved.commands.test,'original');
+  assert.equal(evaluations,1);
+  revision = 'b'.repeat(40);
+  lab.followup(id,{...check,key:crypto.randomUUID()},review);
+  await pause(1);
+  assert.equal(lab.get(id).followups[1].state,'interrupted');
+  assert.equal(evaluations,1);
+  assert.equal(calls.length,3);
+  assert.equal(lab.get(id).state,'ready');
+});

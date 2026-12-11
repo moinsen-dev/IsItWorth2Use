@@ -228,6 +228,7 @@ export function projectView(space, id, selected, render) {
 }
 
 function changeSummary(repo) {
+  if (!repo.baseline && repo.vmTrial?.revision) return 'VM tested · update comparison needs a standard trial';
   const s = repo.snapshot,
     c = s?.comparison;
   if (!s)

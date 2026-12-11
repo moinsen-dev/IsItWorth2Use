@@ -9,6 +9,7 @@ import { createStars } from './stars.js';
 import { followupPlan } from './followup.js';
 import { profileSchema } from './profile.js';
 
+import { createReportAdvisor } from './report-advisor.js';
 import { createVmLab } from './vm-lab.js';
 import { repoUrl } from './repository-url.js';
 import { preparePreference } from './need.js';
@@ -75,11 +76,26 @@ export function openStore(home, { communityUrl } = {}) {
     const saved = JSON.parse(db.prepare('SELECT body FROM settings WHERE id=1').get()?.body ?? 'null');
     return saved && { ...saved, locale: 'en', projects: library.manualProjects() };
   }
-  return {
+  const vm = createVmLab(db, home, undefined, id => advisor.review(id));
+  const advisor = createReportAdvisor(db, (kind, id) => {
+    if (kind === 'vm') return vm.get(id);
+    const job = store.get(id);
+    return job && { ...job, benefitChecks: store.benefitChecks(id) };
+  }, () => profile()?.provider);
+  const store = {
     library,
     community,
     stars: createStars(db),
-    vm: createVmLab(db, home),
+    vm, advisor,
+    vmSummaries() {
+      const rows = db.prepare(`SELECT report, data ->> '$.finished' AS finished, data ->> '$.result.decision' AS decision,
+        data ->> '$.result.use' AS use FROM report_reviews WHERE kind='vm' AND data ->> '$.state'='ready'`).all();
+      const reviews = new Map(rows.map(row => [row.report, row]));
+      return vm.list().map(job => {
+        const review = reviews.get(job.id);
+        return review && job.finished === review.finished ? { ...job, decision: review.decision, use: review.use } : job;
+      });
+    },
     archive,
     profile,
     save,
@@ -368,4 +384,5 @@ export function openStore(home, { communityUrl } = {}) {
       db.close();
     },
   };
+  return store;
 }

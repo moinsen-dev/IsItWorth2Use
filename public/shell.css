@@ -1281,3 +1281,19 @@ body:has(.review-dialog[open]) { overflow: hidden; }
 #vm-preview:not(:empty) { border: 1px solid var(--line); border-left: 4px solid var(--rust); border-radius: 6px; margin-block: 1rem; padding: 1rem; }
 .vm-clean-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
 .vm-clean-actions button[data-action="cleanup"] { background: #882f27; color: white; }
+
+.report-chat textarea, [data-practice] textarea { width: 100%; font: inherit; }
+.report-chat form { display: grid; gap: .75rem; }
+.report-chat form button, [data-practice] button { justify-self: start; }
+.chat-turn { padding: .8rem 0; border-top: 1px solid var(--line); }
+.chat-turn p { white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0 .85rem; }
+[data-review] dt { font-weight: 650; }
+[data-review] dd { margin: .25rem 0 .9rem; }
+.advisor-ref { font-size: inherit; }
+
+.report-head time { white-space: nowrap; }
+.report-head a + a, .report-head button { margin-inline-start: .45rem; }
+.report-chat [data-turns]:not(:empty) { max-height: 55vh; overflow-y: auto; margin-block: .75rem; }
+.report-chat .chat-turn > b:first-child, .chat-turn > b:first-child + p { color: var(--muted); }
+.chat-turn > b + p { margin-block-start: .2rem; }
+[data-advisor] [data-vm-controls] { margin-block-start: 1rem; }

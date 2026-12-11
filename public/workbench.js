@@ -63,13 +63,13 @@ function comparePractice(list, expanded) {
 
 function toolPurpose(repo) {
   const previous = repo.history.find(run => !run.example && run.purpose);
-  return previous?.purpose || repo.snapshot?.readme?.purpose || repo.snapshot?.description ||
+  return repo.vmTrial?.use || previous?.purpose || repo.snapshot?.readme?.purpose || repo.snapshot?.description ||
     repo.insight?.maturity?.description || repo.snapshot?.readme?.intro || 'Purpose not documented yet';
 }
 
 function technicalFinding(history, vm) {
   const run = history.find(item => !item.example);
-  if (vm && (!run || vm.created > run.created)) return 'VM · ' + vm.phase;
+  if (vm && (!run || vm.created > run.created)) return 'VM · ' + (vm.decision || vm.phase);
   if (!run) return history.length ? 'Example only · No local trial' : 'No trial yet';
   if (active(run)) {
     if (run.environmentState === 'waiting') return 'Waiting for environment setup';
@@ -385,9 +385,9 @@ export function mountWorkbench(
   let workers = 0;
   function updateRow(el, entry, latest) {
     el.closest('[data-pick]').querySelector('[data-need-signal]').innerHTML = signalText(latest);
+    latest.vmTrial = entry.repo.vmTrial;
     el.textContent =
       changeSummary(latest) + (latest.error && latest.snapshot ? ' · Last refresh failed' : '');
-    latest.vmTrial = entry.repo.vmTrial;
     entry.repo = latest;
     showBrief(el.closest('[data-pick]'));
     const tags = tagsFor(latest);

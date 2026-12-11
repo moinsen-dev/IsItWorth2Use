@@ -1,3 +1,4 @@
+import { mountAdvisor } from './report-advisor.js';
 import { vmLabView, vmReportView } from './vm.js';
 import { updateShell, bindIntake, historyView } from './shell.js';
 import { reportBrief } from './repository-brief.js';
@@ -404,6 +405,19 @@ async function render() {
       report(job, route === 'beispiel', repo);
       main.querySelector('.report-head').insertAdjacentHTML('afterend', reportBrief(job, repo, route === 'beispiel') + environmentPanel(job));
       if (repo && route === 'probe') main.querySelector('.report-head').insertAdjacentHTML('beforeend', ` <a href="#vm-new/${esc(repo.id)}">Try in a local VM →</a>`);
+      if (route === 'probe' && !job.example && !active(job.status)) {
+        const panel = document.createElement('div');
+        const verdict = main.querySelector('.grid.section, .verdict');
+        if (verdict) verdict.insertAdjacentElement('afterend', panel);
+        else main.append(panel);
+        const ask = document.createElement('button');
+        ask.type = 'button';
+        ask.className = 'subtle';
+        ask.textContent = 'Ask Codex ↓';
+        ask.onclick = () => panel.querySelector('textarea').focus();
+        main.querySelector('.report-head').append(ask);
+        mountAdvisor(panel, '/api/runs/' + encodeURIComponent(id) + '/advisor', false);
+      }
       const copyInstall = main.querySelector('[data-copy-install]');
       if (copyInstall) copyInstall.onclick = async () => {
         const code = copyInstall.parentElement.querySelector('.install-command code');

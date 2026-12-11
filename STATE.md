@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+11. Dezember 2026 · **Die lokal installierte Werkbank 0.1.6 bewertet praktische VM-Proben und bietet einen auf den jeweiligen Bericht begrenzten Codex-Chat.** [Tachyon-Bericht mit Prüfausgabe und Gespräch](http://127.0.0.1:4382/#vm/041b8737-421f-400b-a5ca-4435d2ea9f11).
+
+1. Neue VM-Proben erfassen README und ausgeführte Schritte. Rust-Projekte erhalten einen Cargo-Test und Python-Pakete mit erkannten Tests einen pytest-Lauf. Eine aufbewahrte VM mit reinem Checkout kann direkt im Bericht praktisch geprüft werden. Der gewählte KI-Anbieter beurteilt danach anhand der gespeicherten Belege den geprüften Einsatz, Grenzen und die nächste geeignete Probe. Alte Berichte können einzeln bewertet werden.
+2. VM- und Standardberichte haben einen eigenen Codex-Chat. Empfehlungen, Quellen, Gespräch und Fehlversuche werden lokal gespeichert. Codex erhält Berichtsdaten und jüngste Gesprächsbeiträge und arbeitet ohne VM-Zugriff. Die Werkbank zeigt die KI-Empfehlung mit dem dazugehörigen Anwendungsfall. Die ältere Bewertungslogik für persönliche Projekte bleibt getrennt.
+3. Der laufende Tachyon-Checkout bestand bei Revision `92d08459fb` alle 38 Integrationstests. Ein eigener CLI-Test baute einen Index aus zwei CSV-Zeilen und fand für beide synthetischen Orte die erwarteten Namen und Koordinaten als ersten Treffer. Codex empfiehlt einen Pilotversuch für diesen Anwendungsfall. HTTP-Kompatibilität, Suchqualität auf echten Daten und Last blieben offen. Zwei echte deutsche Rückfragen mit Folgekontext, Quellen, Neuladen und getrenntem Standardbericht geprüft. Eine frische Python-VM installierte das PyPA-Beispielpaket, erkannte den Test und bestand ihn; anschließend aufgeräumt. Die Tachyon-VM bleibt verfügbar. 140 automatisierte Tests, Browser- und Installerprüfung bestanden. Bei der UI-Abnahme wurden Belegbeschriftungen, Markdown-Darstellung, mobile Gesprächslänge und Reihenfolge von Ergebnis und Aktionen verbessert. Lokale Installation, keine öffentliche Auslieferung in diesem Schritt.
+
+## Vorheriger Stand zum VM-Labor
+
 11. Dezember 2026 · **Werkbank 0.1.5 ist lokal installiert. Öffentliche Repositories lassen sich in einer eigenen Ubuntu-VM ausprobieren.** [VM-Labor](http://127.0.0.1:4382/#vm) · [gespeicherte MDN-Probe](http://127.0.0.1:4382/#vm/73b8d6e4-adfd-44a6-834b-6c091119ef76).
 
 1. „VM trial“ übernimmt eine GitHub-Adresse. Lima 2.3+ startet eine separate VM ohne Host-Verzeichnisse oder SSH-Agent. Die Werkbank klont im Gast und erkennt npm, installierbare Python-Projekte und statische HTML-Demos. Eigene Installations-, Prüf- und Demobefehle laufen unter einem unprivilegierten Gastkonto. HTTP-Demos erhalten einen lokalen Browserzugang. Die Berichte erscheinen bei Repository, Werkbank und Verlauf.

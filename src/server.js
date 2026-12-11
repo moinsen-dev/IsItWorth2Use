@@ -89,6 +89,7 @@ const assets = new Map([
   ['/shell.js', ['public/shell.js', 'text/javascript']],
   ['/shell.css', ['public/shell.css', 'text/css']],
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
+  ['/report-advisor.js', ['public/report-advisor.js', 'text/javascript']],
   ['/vm.js', ['public/vm.js', 'text/javascript']],
   ['/workbench.js', ['public/workbench.js', 'text/javascript']],
   ['/scoring.js', ['public/scoring.js', 'text/javascript']],
@@ -213,7 +214,7 @@ const server = http.createServer(async (req, res) => {
       return json(await kajutoSync);
     }
     if (req.method === 'GET' && path === '/api/workspace')
-      return json({ ...store.library.workspace(), vmTrials: store.vm.list(), stars: starStatus(),
+      return json({ ...store.library.workspace(), vmTrials: store.vmSummaries(), stars: starStatus(),
         ...(store.community.enabled() ? { sharing: store.community.status() } : {}) });
     if (req.method === 'POST' && path === '/api/reevaluations/preview')
       return json(store.library.previewReevaluation(await body(req)));
@@ -263,7 +264,20 @@ const server = http.createServer(async (req, res) => {
       const repo = store.library.repository(input.repoId);
       return json(await store.vm.start(repo, input.commands), 202);
     }
-    const vm = /^\/api\/vms\/([a-f0-9-]{36})(?:\/(cancel|preview|cleanup|demo))?$/.exec(path);
+    const advisor = /^\/api\/(vms|runs)\/([a-f0-9-]{36})\/advisor(?:\/(review|ask))?$/.exec(path);
+    if (advisor) {
+      const [, collection, id, action] = advisor;
+      const kind = collection === 'vms' ? 'vm' : 'run';
+      if (req.method === 'GET' && !action) return json(store.advisor.read(kind, id));
+      if (req.method === 'POST' && action) {
+        const input = await body(req);
+        if (action === 'ask') store.advisor.ask(kind, id, input);
+        else if (kind === 'vm') store.advisor.review(id);
+        else return json({error: 'Use the saved trial assessment.'}, 400);
+        return json(store.advisor.read(kind, id), 202);
+      }
+    }
+    const vm = /^\/api\/vms\/([a-f0-9-]{36})(?:\/(continue|cancel|preview|cleanup|demo))?$/.exec(path);
     if (vm) {
       const [, id, action] = vm;
       if (req.method === 'GET' && !action) return json(store.vm.get(id));
@@ -273,6 +287,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'POST') {
         const input = await body(req);
+        if (action === 'continue') return json(store.vm.continueTrial(id, input.test), 202);
         if (action === 'cancel') { store.vm.cancel(id); return json({ accepted: true }, 202); }
         if (action === 'preview') return json(await store.vm.preview(id));
         if (action === 'cleanup') return json(await store.vm.cleanup(id, input.token));

@@ -249,9 +249,11 @@ function changeSummary(repo) {
   return count(c.ahead, 'new commit', 'new commits') + ' · ' + releases;
 }
 export function repositoriesView(space, current, hasProfile, targetId, panel, render, say) {
-  const list = space.repositories.filter((r) => !r.archived);
+  const list = space.repositories.filter((r) => !r.archived).map(repo => ({ ...repo,
+    vmTrial: space.vmTrials?.find(job => job.repoId === repo.id) }));
   const archived = space.repositories.some((repo) => repo.archived);
-  const runs = list.reduce((count, repo) => count + repo.history.length, 0);
+  const activeIds = new Set(list.map(repo => repo.id));
+  const runs = list.reduce((count, repo) => count + repo.history.length, 0) + (space.vmTrials || []).filter(job => activeIds.has(job.repoId)).length;
   main.innerHTML = `<section class="workbench" aria-labelledby="bench-title"><div class="bench-heading"><div><h1 id="bench-title">Workbench</h1><p class="library-meta">${list.length} ${list.length === 1 ? 'repository' : 'repositories'} · ${runs} ${runs === 1 ? 'trial' : 'trials'}</p></div>
     <div class="bench-actions">
     ${list.some(r => r.reviewStatus !== 'unavailable') ? '<button type="button" class="subtle" data-reevaluate="" aria-haspopup="dialog">Re-evaluate all</button>' : ''}</div></div>
@@ -323,13 +325,14 @@ function trialProjectPicker(space, repo, profile) {
   <div class="project-choices">${available.map((p) => `<label class="trial-project"><input type="checkbox" name="projectId" value="${p.id}"><span>${esc(p.name)}</span></label>`).join('')}</div><p id="selected-projects" aria-live="polite"></p></details>`;
 }
 export function repositoryView(space, repo, profile, current, render) {
+  const vmTrials = (space.vmTrials || []).filter(job => job.repoId === repo.id);
   const insight = repo.insight;
   const activeRun = repo.history.find((r) => ['checkout', 'test', 'auswertung'].includes(r.status));
   main.innerHTML = `<a class="back" href="#${repo.archived ? 'archiv' : 'repos'}">${repo.archived ? '← Archive' : '← Saved repositories'}</a><div class="report-head"><p class="metadata">${esc(repoName(repo.url).split('/')[0])}</p><h1>${esc(repoName(repo.url).split('/')[1])}</h1>
   <p id="repo-description">${esc(repo.snapshot?.description)}</p><a href="${esc(repo.url)}" rel="noreferrer" target="_blank">Repository on GitHub ↗</a></div>
   ${needActions(repo)}
   ${decisionPanel(repo)}
-  <div class="repo-actions">${activeRun ? `<a href="#probe/${activeRun.id}">View active trial →</a>` : profile ? `<form id="start"><button class="${paused(repo)?'subtle':''}">${repo.archived ? 'Retest archived repository' : paused(repo) ? 'Run trial anyway' : repo.history.length ? 'Run another trial' : 'Run trial'}</button>${trialProjectPicker(space, repo, profile)}${formError}</form>` : '<button type="button" id="prepare-trial">Set up trial</button>'}
+  <div class="repo-actions"><a href="#vm-new/${repo.id}">Local VM trials →</a>${activeRun ? `<a href="#probe/${activeRun.id}">View active trial →</a>` : profile ? `<form id="start"><button class="${paused(repo)?'subtle':''}">${repo.archived ? 'Retest archived repository' : paused(repo) ? 'Run trial anyway' : repo.history.length ? 'Run another trial' : 'Run trial'}</button>${trialProjectPicker(space, repo, profile)}${formError}</form>` : '<button type="button" id="prepare-trial">Set up trial</button>'}
   ${repo.history.length ? `<a href="#probe/${repo.history[0].id}">Latest report · ${esc(finding(repo.history[0]))} →</a>` : ''}</div>
   ${maintenance(repo.insight?.maturity, repo.url)}
   ${
@@ -348,7 +351,8 @@ export function repositoryView(space, repo, profile, current, render) {
       : ''
   }
   <div class="grid"><section class="card"><div id="changes">${changes(repo)}</div><button id="refresh" class="subtle section">Refresh GitHub status</button></section>
-  <aside class="card aside"><h2>Trial history</h2>${repo.history.length ? `<ul class="rows">${repo.history.map((r) => `<li><a href="#probe/${r.id}"><strong>${esc(reportText(r))}</strong><small>${esc(when(r.created))}${r.sha ? ' · ' + esc(r.sha.slice(0, 10)) : ''}</small></a></li>`).join('')}</ul>` : `<p>This repository has not been tested yet.</p>`}
+  <aside class="card aside"><h2>Trial history</h2>${repo.history.length ? `<ul class="rows">${repo.history.map((r) => `<li><a href="#probe/${r.id}"><strong>${esc(reportText(r))}</strong><small>${esc(when(r.created))}${r.sha ? ' · ' + esc(r.sha.slice(0, 10)) : ''}</small></a></li>`).join('')}</ul>` : `<p>No standard trial yet.</p>`}
+  ${vmTrials.length ? `<h3>VM reports</h3><ul class="rows">${vmTrials.map(job => `<li><a href="#vm/${esc(job.id)}"><strong>${esc(job.phase)}</strong><small>${esc(when(job.created))}${job.deleted ? ' · VM removed' : ''}</small></a></li>`).join('')}</ul>` : ''}
   ${insight ? `<details class="hint"><summary>Latest AI assessment${insight.example ? ' (example profile)' : ''}</summary><p class="hint">${esc(insight.summary)}</p><p><strong>Suggested next trial</strong><br>${esc(insight.next)}</p></details>` : ''}
 
   <div class="divider"></div><h3>Project links</h3>${repo.links.length ? `<ul>${repo.links.map((l, i) => `<li><a href="#projekt/${l.projectId}/${l.questionId}">${esc(l.name)}${l.question ? ' · ' + esc(l.question) : ''}</a><form id="unlink-${i}"><button class="subtle">Remove link</button>${formError}</form></li>`).join('')}</ul>` : ''}

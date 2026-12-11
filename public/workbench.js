@@ -67,8 +67,9 @@ function toolPurpose(repo) {
     repo.insight?.maturity?.description || repo.snapshot?.readme?.intro || 'Purpose not documented yet';
 }
 
-function technicalFinding(history) {
+function technicalFinding(history, vm) {
   const run = history.find(item => !item.example);
+  if (vm && (!run || vm.created > run.created)) return 'VM · ' + vm.phase;
   if (!run) return history.length ? 'Example only · No local trial' : 'No trial yet';
   if (active(run)) {
     if (run.environmentState === 'waiting') return 'Waiting for environment setup';
@@ -124,7 +125,7 @@ function row(repo, tags, changeSummary, hasProfile) {
   return `<article class="bench-row" data-pick="${esc(id)}"><div class="bench-face">
     <div class="bench-tool"><h2><button class="bench-open" type="button" data-open="info" aria-expanded="false" aria-controls="info-${id}" aria-label="${esc(name)}" aria-describedby="brief-label-${id}" title="${esc(owner + '/' + name)}"><span>${esc(name)}</span><span class="brief-label" id="brief-label-${id}">Key questions <span class="bench-chevron" aria-hidden="true">⌄</span></span></button></h2>
     <p class="bench-purpose" data-kind title="${esc(purpose)}">${esc(purpose)}</p><div class="bench-tags">${tagButtons(tags)}</div></div>
-    <div class="bench-result"><div class="bench-fact"><small>Trial</small> <strong data-technical>${esc(technicalFinding(history))}</strong></div>
+    <div class="bench-result"><div class="bench-fact"><small>Trial</small> <strong data-technical>${esc(technicalFinding(history, repo.vmTrial))}</strong></div>
       <div class="bench-fact"><small>Decision</small> <strong data-decision>${esc(decisionLabel(repo))}</strong></div>
       ${personal && rated && !waiting && scope ? `<span>${esc(scope)}</span>` : ''}
       ${subtitle ? `<span class="need-description">${subtitle}</span>` : ''}<div data-need-signal>${signalText(repo)}</div>
@@ -133,6 +134,7 @@ function row(repo, tags, changeSummary, hasProfile) {
     <div class="bench-rating${rated && personal && repo.reviewStatus === 'current' ? ' rated' : ''}">
       ${rated && !personal && !waiting ? `<small>${esc(scoreHeading)}</small>` : ''}
       ${action}${reviewBadge(repo)}
+      ${repo.vmTrial ? `<a class="finding-link" href="#vm/${esc(repo.vmTrial.id)}">VM report →</a>` : ''}
       ${running || (first && !waiting) ? `<div class="score-help">${scoreAction(rated ? score.label : 'Why no score?')}</div>` : ''}
       ${latest && !running && !(leagueLink && subtitle === leagueLink && latest.id === repo.leagueFinding.runId) ? `<a class="finding-link" href="#probe/${esc(latest.id)}">${reportTitle} →</a>` : ''}
     </div>
@@ -141,7 +143,7 @@ function row(repo, tags, changeSummary, hasProfile) {
     </div>
     <p role="alert" class="error" data-trial-error hidden></p>
     <div class="bench-panel" id="actions-${id}" hidden>
-      <div class="bench-extra"><a href="${esc(repo.url)}" target="_blank" rel="noreferrer">${esc(owner + '/' + name)} ↗</a>
+      <div class="bench-extra"><a href="#vm-new/${id}">Try in a local VM</a><a href="${esc(repo.url)}" target="_blank" rel="noreferrer">${esc(owner + '/' + name)} ↗</a>
       ${!first && !waiting && !running ? trial : ''}</div>
       ${needActions(repo, true)}
     </div>
@@ -251,7 +253,7 @@ export function mountWorkbench(
         repo.need?.keyword,
         decisionLabel(repo),
         toolPurpose(repo),
-        technicalFinding(repo.history),
+        technicalFinding(repo.history, repo.vmTrial),
         repo.snapshot?.description,
         repo.snapshot?.language,
         ...tags.keys(),
@@ -385,13 +387,14 @@ export function mountWorkbench(
     el.closest('[data-pick]').querySelector('[data-need-signal]').innerHTML = signalText(latest);
     el.textContent =
       changeSummary(latest) + (latest.error && latest.snapshot ? ' · Last refresh failed' : '');
+    latest.vmTrial = entry.repo.vmTrial;
     entry.repo = latest;
     showBrief(el.closest('[data-pick]'));
     const tags = tagsFor(latest);
     const face = el.closest('.bench-face');
     const purpose = face.querySelector('[data-kind]');
     purpose.textContent = purpose.title = toolPurpose(latest);
-    face.querySelector('[data-technical]').textContent = technicalFinding(latest.history);
+    face.querySelector('[data-technical]').textContent = technicalFinding(latest.history, latest.vmTrial);
     face.querySelector('[data-decision]').textContent = decisionLabel(latest);
     if (JSON.stringify([...tags]) !== JSON.stringify([...entry.tags])) {
       entry.tags = tags;

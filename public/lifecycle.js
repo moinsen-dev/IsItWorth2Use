@@ -148,6 +148,19 @@ export async function storageView(repos, current) {
   main.innerHTML = `<h1>Lab storage</h1><p class="lede">Review local trial files and choose what to clean up.</p><section class="card"><small>Total estimated reclaimable space</small><h2 id="storage-total">…</h2>${repos.length ? repos.map((r) => `<article class="storage-row"><div><h3>${link(r)}</h3><small>${r.archived ? 'Archived' : 'In collection'}</small></div><div data-space="${r.id}">Measuring …</div></article>`).join('') : 'No saved tools yet.'}</section>`;
   let total = 0,
     unreadable = 0;
+  try {
+    const vms = await api('/api/vms/storage');
+    if (!current()) return;
+    if (vms.length) {
+      main.querySelector('.card').insertAdjacentHTML('beforeend', vms.map(vm =>
+        `<article class="storage-row"><div><h3>${esc(vm.url.slice('https://github.com/'.length))}</h3><small>VM disk and instance files</small></div><div>${bytes(vm.bytes)} · <a href="#vm/${vm.id}">Review VM cleanup →</a></div></article>`).join(''));
+      total += vms.reduce((sum, vm) => sum + vm.bytes, 0);
+    }
+  } catch (error) {
+    if (!current()) return;
+    unreadable++;
+    main.querySelector('.card').insertAdjacentHTML('beforeend', `<p>VM storage unavailable · ${esc(error.message)}</p>`);
+  }
   for (const r of repos) {
     if (!current()) return;
     const el = main.querySelector('[data-space="' + r.id + '"]');

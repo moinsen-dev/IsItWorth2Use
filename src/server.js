@@ -89,6 +89,7 @@ const assets = new Map([
   ['/shell.js', ['public/shell.js', 'text/javascript']],
   ['/shell.css', ['public/shell.css', 'text/css']],
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
+  ['/vm.js', ['public/vm.js', 'text/javascript']],
   ['/workbench.js', ['public/workbench.js', 'text/javascript']],
   ['/scoring.js', ['public/scoring.js', 'text/javascript']],
   ['/reevaluation.js', ['public/reevaluation.js', 'text/javascript']],
@@ -212,7 +213,7 @@ const server = http.createServer(async (req, res) => {
       return json(await kajutoSync);
     }
     if (req.method === 'GET' && path === '/api/workspace')
-      return json({ ...store.library.workspace(), stars: starStatus(),
+      return json({ ...store.library.workspace(), vmTrials: store.vm.list(), stars: starStatus(),
         ...(store.community.enabled() ? { sharing: store.community.status() } : {}) });
     if (req.method === 'POST' && path === '/api/reevaluations/preview')
       return json(store.library.previewReevaluation(await body(req)));
@@ -253,6 +254,29 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'PUT' && /^\/api\/stars\/\d+$/.test(path)) {
       const data = await body(req);
       return json(store.stars.dismiss(data.login, Number(path.split('/').pop()), data.dismissed));
+    }
+    if (path === '/api/vms/storage' && req.method === 'GET') return json(await store.vm.storage());
+    if (path === '/api/vms' && req.method === 'GET')
+      return json({ available: await store.vm.available(), trials: store.vm.list() });
+    if (path === '/api/vms' && req.method === 'POST') {
+      const input = await body(req);
+      const repo = store.library.repository(input.repoId);
+      return json(await store.vm.start(repo, input.commands), 202);
+    }
+    const vm = /^\/api\/vms\/([a-f0-9-]{36})(?:\/(cancel|preview|cleanup|demo))?$/.exec(path);
+    if (vm) {
+      const [, id, action] = vm;
+      if (req.method === 'GET' && !action) return json(store.vm.get(id));
+      if (req.method === 'GET' && action === 'demo') {
+        res.writeHead(302, { Location: await store.vm.demo(id), 'Referrer-Policy': 'no-referrer' });
+        return res.end();
+      }
+      if (req.method === 'POST') {
+        const input = await body(req);
+        if (action === 'cancel') { store.vm.cancel(id); return json({ accepted: true }, 202); }
+        if (action === 'preview') return json(await store.vm.preview(id));
+        if (action === 'cleanup') return json(await store.vm.cleanup(id, input.token));
+      }
     }
     if (req.method === 'GET' && path === '/api/repositories') return json(store.library.entries());
     const parts = path.split('/');
@@ -404,6 +428,7 @@ server.on('error', (error) => {
   process.exitCode = 1;
 });
 server.listen(port, '127.0.0.1', () => {
+  store.vm.recover();
   const openPool = process.argv.includes('--open-community');
   const url = 'http://127.0.0.1:' + port + (openPool ? '/#community' : '');
   console.log('IsItWorth2Use is running at ' + url);

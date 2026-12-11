@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+11. Dezember 2026 · **Werkbank 0.1.5 ist lokal installiert. Öffentliche Repositories lassen sich in einer eigenen Ubuntu-VM ausprobieren.** [VM-Labor](http://127.0.0.1:4382/#vm) · [gespeicherte MDN-Probe](http://127.0.0.1:4382/#vm/73b8d6e4-adfd-44a6-834b-6c091119ef76).
+
+1. „VM trial“ übernimmt eine GitHub-Adresse. Lima 2.3+ startet eine separate VM ohne Host-Verzeichnisse oder SSH-Agent. Die Werkbank klont im Gast und erkennt npm, installierbare Python-Projekte und statische HTML-Demos. Eigene Installations-, Prüf- und Demobefehle laufen unter einem unprivilegierten Gastkonto. HTTP-Demos erhalten einen lokalen Browserzugang. Die Berichte erscheinen bei Repository, Werkbank und Verlauf.
+2. Speicheransicht und Prüfbericht führen zur Dateivorschau mit belegten Blöcken. Löschen entfernt ausschließlich die zugehörige VM. Das Urteil über einen Test, Revision und Ausgabe bleiben gespeichert. Wiederverwendbare Basisdateien und Lima bleiben auf dem Rechner. Bei dieser Installation belegt der gemeinsame Lima-Cache rund 2,4 GiB. VM-Berichte erzeugen keinen KI-Score und werden nicht an den Community-Pool gesendet.
+3. Auf dem Apple-Silicon-Mac lief die MDN-Demo im Browser. Nach dem Aufräumen waren alle Instanzdateien entfernt, im installierten Lauf zuvor 1,84 GiB belegt. In einer getrennten VM wurde Click aus dem Quellcode installiert und über seinen CLI-Runner geprüft. Ein abgebrochener VM-Start ließ sich ebenfalls aufräumen. 137 Tests, Browsertest und Installertest bestanden. Browserabnahme führte zu Korrekturen bei Versuchszahl und Befund, Kompaktansicht und Löschbestätigung. Vorhandene Standardberichte waren nach dem lokalen Update inhaltsgleich. Der öffentliche Installer wurde in diesem Schritt nicht veröffentlicht.
+
+## Vorheriger Stand zur Nutzenprüfung
+
 10. Dezember 2026 · **Die lokale Werkbank 0.1.4 zeigt in jedem Prüfbericht Nutzen, Installation und Nutzenmessung vor der Projektentscheidung.**
 
 1. Der Einstieg funktioniert mit leerem Portfolio. README und belegte KI-Antworten erklären Nutzen und Installation. Befehle sind kopierbar, ihr Quellenlink führt zum geprüften Stand. Für alte Berichte werden neue README-Felder aus dem gespeicherten Git-Objekt gelesen. Fehlende Angaben bleiben sichtbar.

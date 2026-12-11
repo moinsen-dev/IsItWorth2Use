@@ -5,6 +5,7 @@ import { localStatus, tr } from './language.js';
 import { finding } from './followup.js';
 
 const paths = {
+  vm: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
   community: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
   stars: '<path d="m12 2 3 6.3 7 1-5 4.9 1.1 7-6.1-3.3-6.1 3.3 1.1-7-5-4.9 7-1Z"/>',
   repos: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M10 9v11"/>',
@@ -34,6 +35,7 @@ const sections = [
     'Manage',
     [
       ['archiv', 'Archive'],
+      ['vm', 'VM lab'],
       ['speicher', 'Storage'],
       ['profil', 'Settings'],
     ],
@@ -111,7 +113,7 @@ export function updateShell(route, section, workspace, settings, system, id) {
     form.elements.projectId.innerHTML = '<option value="">Linked projects or automatic selection</option>' +
       space.projects.map((p) => `<option value="${esc(p.id)}" ${p.id === previous ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   }
-  newTrial.hidden = home;
+  newTrial.hidden = home || section === 'vm';
   for (const button of form.querySelectorAll('button')) button.disabled = busy;
   menu.textContent = ['archiv', 'speicher', 'profil'].includes(section)
     ? 'Menu · ' + names.get(section)
@@ -119,6 +121,8 @@ export function updateShell(route, section, workspace, settings, system, id) {
   const title = names.get(section) || 'Workbench';
   const page =
     {
+      vm: id ? 'VM trial report' : 'Local VM lab',
+      'vm-new': 'Local VM lab',
       repo: 'Repository',
       probe: 'Trial report',
       beispiel: 'Example report',
@@ -132,7 +136,7 @@ export function updateShell(route, section, workspace, settings, system, id) {
   const counts = {
     stars: (space.stars?.total || 0).toLocaleString('en'),
     repos: space.repositories.filter((r) => !r.archived).length,
-    trials: space.repositories.reduce((n, r) => n + r.history.length, 0),
+    trials: (space.vmTrials?.length || 0) + space.repositories.reduce((n, r) => n + r.history.length, 0),
     projekte: space.projects.length,
     archiv: space.repositories.filter((r) => r.archived).length,
   };
@@ -198,6 +202,7 @@ function showPreviousDecision() {
     : running ? 'View trial →' : 'Run trial →';
   document.getElementById('quick-need').hidden = review;
   form.querySelector('.save-only').hidden = review;
+  form.querySelector('[value=vm]').hidden = review;
   firstProfile.hidden = !!profile || review;
   projectPicker.hidden = review || !!project || !!profile || !space?.projects.length;
   match.hidden = !review;
@@ -209,6 +214,7 @@ export function bindIntake(say) {
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (busy || !space) return;
+    const vm = event.submitter?.value === 'vm';
     const saveOnly = event.submitter?.value === 'save';
     error.hidden = true;
     try {
@@ -226,7 +232,7 @@ export function bindIntake(say) {
         showPreviousDecision();
         return;
       }
-      if (!saveOnly && !profile && !form.elements.interests?.value.trim()) {
+      if (!vm && !saveOnly && !profile && !form.elements.interests?.value.trim()) {
         form.elements.interests.focus();
         throw new Error('Enter a trial focus so the assessment can address your interests.');
       }
@@ -234,7 +240,10 @@ export function bindIntake(say) {
       for (const b of form.querySelectorAll('button')) b.disabled = true;
       form.setAttribute('aria-busy', 'true');
       const current = known?.history.find(active);
-      if (saveOnly) {
+      if (vm) {
+        const repo = known || await api('/api/repositories', 'POST', { url });
+        location.hash = 'vm-new/' + repo.id;
+      } else if (saveOnly) {
         const repo = await api('/api/repositories', 'POST', { url, projectId: project?.id, needText:form.elements.needText.value.trim() });
         say(
           repo.archived
@@ -278,9 +287,14 @@ export function bindIntake(say) {
   };
 }
 export function historyView(main, space) {
-  const entries = trialList(space);
+  const entries = [...trialList(space), ...(space.vmTrials || []).map(job => ({ vm: job }))]
+    .sort((a, b) => (b.run || b.vm).created.localeCompare((a.run || a.vm).created));
   const normalize = (value) => value.toLocaleLowerCase('en').replace(/[-_]+/g, ' ');
-  const row = ({ repo, run, number }) => {
+  const row = ({ repo, run, number, vm }) => {
+    if (vm) {
+      const repository = vm.url.slice('https://github.com/'.length);
+      return `<a href="#vm/${esc(vm.id)}" data-search="${esc(normalize([repository, 'VM trial', vm.phase].join(' ')))}"><div><small>${esc(repository)} · VM trial</small><strong>${esc(vm.phase)}</strong></div><div><small>${esc(when(vm.created))}</small>${vm.deleted ? 'VM removed' : 'View report'} →</div></a>`;
+    }
     const projects = [...new Set([run.followupProject, ...(run.assessedProjects || [])].filter(Boolean))];
     const project = projects.slice(0, 2).join(', ');
     const type = run.example ? 'Example' : run.parentId ? 'Follow-up' : 'Trial';

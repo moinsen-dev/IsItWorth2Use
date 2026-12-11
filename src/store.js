@@ -9,6 +9,7 @@ import { createStars } from './stars.js';
 import { followupPlan } from './followup.js';
 import { profileSchema } from './profile.js';
 
+import { createVmLab } from './vm-lab.js';
 import { repoUrl } from './repository-url.js';
 import { preparePreference } from './need.js';
 import { scoringNeed } from './reevaluation.js';
@@ -78,6 +79,7 @@ export function openStore(home, { communityUrl } = {}) {
     library,
     community,
     stars: createStars(db),
+    vm: createVmLab(db, home),
     archive,
     profile,
     save,

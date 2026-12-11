@@ -18,6 +18,14 @@ The installer verifies the release archive and uses Node.js 22.18+ if available.
 - To update, stop the workbench and repeat the installation. Releases live in `~/.isitworth2use/releases`. The lab is separate at `~/.isitworth2use/lab` unless `LAB_HOME` overrides it. To uninstall, remove the managed launcher and the releases directory. Keep your lab to preserve your history. Docker images are separate.
 - Developer-only match adapters, the local preview pool and private evidence import are excluded from the public package. The browser assets, bundled Node runtime code and required trial scripts are inspectable. [Release instructions](deploy/pool/README.md).
 
+## Disposable local VMs
+
+In the local workbench, select **VM trial** beside a GitHub URL or open **VM lab**. Install [Lima 2.3 or later](https://lima-vm.io/docs/installation/) once. On macOS with Homebrew, use `brew install lima`. Linux requires a working Lima hypervisor. Each attempt creates a fresh Ubuntu 24.04 VM with two CPUs, 2 GiB of RAM and a 10 GiB sparse disk. The first boot downloads the base image. Guest commands use a separate unprivileged account with internet access and no mounted host folders or forwarded SSH agent. This mode clones public repositories without account credentials.
+
+The lab detects npm projects, installable Python packages and static sites with a root `index.html`. An npm test or start script runs when present. You can specify install, test and demo commands before starting. A browser demo must serve HTTP on guest port 8080. The report records the revision, commands, exit codes and output. A checkout alone leaves functional verification open. These local reports appear in Trial history and do not produce an AI score.
+
+Open **Preview VM cleanup** to inspect the instance files and their allocated size. **Delete this VM** stops the demo and deletes that instance. The SQLite report, Lima runtime and reusable base image remain. Storage lists undeleted instances, including interrupted attempts. Shared blocks and filesystem snapshots can affect the actual space reclaimed.
+
 ## Terminal and agent commands
 
 The CLI works with the same local collection as the web app. Run `isitworth2use start` in one terminal and use the following commands in another. If the launcher directory is outside your PATH, use `~/.local/bin/isitworth2use`. From a checkout, use `npm run --silent cli --` followed by the same arguments.

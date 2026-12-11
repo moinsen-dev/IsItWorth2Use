@@ -1,3 +1,4 @@
+import { vmLabView, vmReportView } from './vm.js';
 import { updateShell, bindIntake, historyView } from './shell.js';
 import { reportBrief } from './repository-brief.js';
 import { needActions,bindNeeds } from './needs.js';
@@ -345,7 +346,10 @@ async function render() {
               ? 'archiv'
               : 'repos'
             : 'projekte';
-    updateShell(route, nav, space, profile, system, id);
+    updateShell(route, route === 'vm' || route === 'vm-new' ? 'vm' : nav, space, profile, system, id);
+    main.onclick = null;
+    if (route === 'vm' && id) return await vmReportView(main, id, current);
+    if (route === 'vm' || route === 'vm-new') return await vmLabView(main, space, id, current);
     if (route === 'community') return await communityView(main, space, current);
     if (route === 'stars') return await starsView(main, space, profile, current, id, say, question);
     if (route === 'trials') return historyView(main, space);
@@ -399,6 +403,7 @@ async function render() {
       const repo = space.repositories.find((r) => r.id === job.repositoryId);
       report(job, route === 'beispiel', repo);
       main.querySelector('.report-head').insertAdjacentHTML('afterend', reportBrief(job, repo, route === 'beispiel') + environmentPanel(job));
+      if (repo && route === 'probe') main.querySelector('.report-head').insertAdjacentHTML('beforeend', ` <a href="#vm-new/${esc(repo.id)}">Try in a local VM →</a>`);
       const copyInstall = main.querySelector('[data-copy-install]');
       if (copyInstall) copyInstall.onclick = async () => {
         const code = copyInstall.parentElement.querySelector('.install-command code');

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { atomic } from './library.js';
 import { z } from 'zod';
 import { requestAssessment } from './assess.js';
+import { measuredLine } from '../public/trial-evidence.js';
 
 const sentence = z.string().trim().min(1).max(1600);
 const sources = z.array(z.string()).max(6);
@@ -55,6 +56,25 @@ export function reportEvidence(kind, job) {
     outcome = job.trial?.state || job.status;
   }
   return { repository: job.url, revision: job.commit, created: job.created, finished: job.finished, outcome, followup, evidence };
+}
+
+// Return the reviewed evidence for this exact attempt, never the chat, shell commands or full logs.
+export function vmSummary(job, review) {
+  const { id, repoId, url, created, finished, state, phase, commit, deleted } = job;
+  const checks = (job.followups || []).filter(f => f.state === 'complete');
+  const latest = checks.at(-1);
+  const current = review?.finished === finished && review?.followupKey === latest?.key;
+  const result = current && review?.state === 'ready' ? review.result : null;
+  return {
+    id, repoId, url, created, finished, state, phase, revision:commit, deleted,
+    testedAt: latest?.finished || finished || created,
+    outcome: reportEvidence('vm', job).outcome,
+    question: latest?.question, measured: measuredLine(latest),
+    checking: !!job.activeFollowup, reviewing: current && review?.state === 'working',
+    decision: result?.decision, use: result?.use, finding: result?.finding,
+    limitation: result?.limitation, next: result?.next,
+    checks: checks.map(f => ({question:f.question, criterion:f.criterion, measured:measuredLine(f)})),
+  };
 }
 
 export function createReportAdvisor(db, load, selectedProvider, request = requestAssessment) {

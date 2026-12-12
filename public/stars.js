@@ -3,6 +3,7 @@ import { number } from './language.js';
 import { assessmentLinks } from './lifecycle.js';
 import { paused, decisionLabel } from './need-options.js';
 import { inboxBrief } from './repository-brief.js';
+import { latestVM, reportFields, searchIndex, searchTerms, shortQuestion, vmFinding } from './trial-evidence.js';
 
 const pageSize = 24;
 const normalize = (x) =>
@@ -21,7 +22,7 @@ function joinLibrary(rows, space) {
   for (const row of rows) {
     row.repo = library.get(row.url.toLowerCase());
     row.matches = row.matches.filter((m) => projects.has(m.id));
-    row.text = normalize(
+    row.text = searchIndex(
       [
         row.name,
         row.description,
@@ -34,7 +35,9 @@ function joinLibrary(rows, space) {
         row.license || '',
         ...row.topics,
         ...row.matches.map((m) => projects.get(m.id).name),
-      ].join(' '),
+        ...(row.repo?.history || []).flatMap(reportFields),
+        ...(row.repo?.vmTrials || []).flatMap(reportFields),
+      ],
     );
   }
 }
@@ -113,7 +116,7 @@ export async function starsView(main, space, profile, current, projectId, say, b
       ${
         data.login
           ? `<div class="star-filters">
-        <label>Search stars<input type="search" placeholder="Repo, topic, language or project" value="${esc(filters.query)}"></label>
+        <label>Search stars<input type="search" placeholder="Repo, task, topic or project" value="${esc(filters.query)}"></label>
         <button class="subtle star-expand" aria-expanded="${!!(filters.project || filters.view !== 'all' || filters.sort !== 'recent')}" aria-controls="star-project star-view star-sort">Filters</button>
         <label>Project<select id="star-project"><option value="">All projects</option>${options(sorted)}</select></label>
         <label>Show<select id="star-view"></select></label>
@@ -252,6 +255,11 @@ export async function starsView(main, space, profile, current, projectId, say, b
     );
   }
   function projectCell(r) {
+    if (!projects.size) {
+      const vm = r.repo && latestVM(r.repo);
+      return vm ? `<div class="star-fit"><small>VM trial</small><p>${esc(shortQuestion(vm.question) || vm.use || vm.phase)}</p></div>`
+        : '<div class="star-fit"><small>No projects linked</small><a href="#projekte">Add projects →</a></div>';
+    }
     const selected = selectedProject(r);
     const project = projects.get(selected);
     const match = r.matches.find((m) => m.id === selected);
@@ -332,10 +340,16 @@ export async function starsView(main, space, profile, current, projectId, say, b
   function line(r) {
     const [owner, name] = r.name.split('/');
     const known = r.repo;
+    const vm = known && latestVM(known);
+    const trial = known?.history.find(run => !run.example);
     const primary = known?.archived
       ? `<a href="#repo/${known.id}">Review archive →</a>`
       : paused(known)
         ? `<a href="#repo/${known.id}">${esc(decisionLabel(known))} · Review →</a>`
+      : vm
+        ? `<a href="#vm/${esc(vm.id)}">${esc(vmFinding(vm))} · VM report →</a>`
+      : trial?.measurements?.length
+        ? `<a href="#probe/${esc(trial.id)}">Measured separately · Report →</a>`
       : known?.insight?.rating
         ? `<div class="star-score">${assessmentLinks(known)}</div>`
         : profile
@@ -344,7 +358,7 @@ export async function starsView(main, space, profile, current, projectId, say, b
     return `<article class="star-row" data-star="${r.id}" aria-label="${esc(r.name)}">
       <div class="star-info"><div class="star-facts">${r.private ? '<strong class="star-private">Private</strong> · ' : ''}<span>★ ${number(r.stars)} GitHub ${r.stars === 1 ? 'star' : 'stars'}</span>${r.language ? ' · ' + esc(r.language) : ''} · Starred ${date(r.starred)}</div>
       <h2><button class="subtle star-open" aria-expanded="false" aria-controls="star-brief-${r.id}" aria-label="Key questions for ${esc(r.name)}"><span><span class="star-owner">${esc(owner)}/</span>${esc(name)}</span><span class="star-key">Key questions <span aria-hidden="true">⌄</span></span></button></h2>
-      <p>${esc(r.description || r.content?.intro || 'No description on GitHub.')}</p>
+      <p>${esc(vm?.use || r.description || r.content?.intro || 'No description on GitHub.')}</p>
       ${contentDetails(r)}
       <div class="star-tags"><a href="${esc(r.url)}" target="_blank" rel="noreferrer" aria-label="Open ${esc(r.name)} on GitHub">GitHub ↗</a>${r.archived ? '<b>Archived on GitHub</b>' : ''}${known ? `<a href="#repo/${known.id}">${known.archived ? 'In archive' : 'In Workbench'}</a>` : ''}${r.topics
         .slice(0, 3)
@@ -368,7 +382,7 @@ export async function starsView(main, space, profile, current, projectId, say, b
         <section data-star-brief id="star-brief-${r.id}" aria-label="Key questions for ${esc(r.name)}" hidden></section></article>`;
   }
   function draw() {
-    const words = normalize(filters.query).trim().split(/\s+/);
+    const words = searchTerms(filters.query);
     const test = viewOptions.find(([key]) => key === filters.view)[2];
     visible = data.rows.filter(
       (r) =>

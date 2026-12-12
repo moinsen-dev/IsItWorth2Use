@@ -1,4 +1,5 @@
 import { mountWorkbench } from './workbench.js';
+import { excerpt, latestVM, vmFinding } from './trial-evidence.js';
 import { finding } from './followup.js';
 import { prepareTrial } from './shell.js';
 import { bindReevaluation } from './reevaluation.js';
@@ -17,7 +18,7 @@ const reportText = (r) =>
   [
     r.parentId ? 'Follow-up' : null,
     r.example ? 'Example profile' : null,
-    r.test
+    r.collectionBlocked ? 'Tests blocked · Python imports' : r.test
       ? 'Test ' + localStatus(r.test)
       : {
           checkout: 'Checking out',
@@ -228,7 +229,8 @@ export function projectView(space, id, selected, render) {
 }
 
 function changeSummary(repo) {
-  if (!repo.baseline && repo.vmTrial?.revision) return 'VM tested · update comparison needs a standard trial';
+  if (!repo.baseline && repo.vmTrial?.revision)
+    return 'Revision ' + repo.vmTrial.revision.slice(0, 8) + (repo.vmTrial.deleted ? ' · VM removed' : '');
   const s = repo.snapshot,
     c = s?.comparison;
   if (!s)
@@ -250,8 +252,7 @@ function changeSummary(repo) {
   return count(c.ahead, 'new commit', 'new commits') + ' · ' + releases;
 }
 export function repositoriesView(space, current, hasProfile, targetId, panel, render, say) {
-  const list = space.repositories.filter((r) => !r.archived).map(repo => ({ ...repo,
-    vmTrial: space.vmTrials?.find(job => job.repoId === repo.id) }));
+  const list = space.repositories.filter((r) => !r.archived);
   const archived = space.repositories.some((repo) => repo.archived);
   const activeIds = new Set(list.map(repo => repo.id));
   const runs = list.reduce((count, repo) => count + repo.history.length, 0) + (space.vmTrials || []).filter(job => activeIds.has(job.repoId)).length;
@@ -290,15 +291,21 @@ function archiveComparison(repo) {
 function changes(repo) {
   const s = repo.snapshot,
     b = repo.baseline,
+    vm = !b && repo.vmTrial?.revision && repo.vmTrial,
     c = s?.comparison;
   const error = repo.error
     ? `<p class="error">${esc(tr(repo.error.message))}${s ? ' Showing the last successful refresh.' : ''}</p>`
     : '';
   const releases = s && b ? s.releases : s?.latestRelease ? [s.latestRelease] : [];
-  return `<h2>Since the last trial</h2>${b ? `<p class="metadata">Baseline · <a href="#probe/${b.id}">${esc(b.sha.slice(0, 10))}</a> · ${esc(when(b.finished || b.created))}${b.example ? ' · Example profile' : ''}</p>` : `<p>A completed test is needed for comparison.</p>`}
+  const baseline = b
+    ? `<p class="metadata">Baseline · <a href="#probe/${b.id}">${esc(b.sha.slice(0, 10))}</a> · ${esc(when(b.finished || b.created))}${b.example ? ' · Example profile' : ''}</p>`
+    : vm ? `<p>VM revision <a href="#vm/${esc(vm.id)}">${esc(vm.revision.slice(0, 10))}</a> · ${esc(when(vm.testedAt))}</p>
+        ${s?.head && s.head !== vm.revision ? `<a href="${esc(repo.url)}/compare/${esc(vm.revision)}...${esc(s.head)}" target="_blank" rel="noreferrer">Changes since this VM trial ↗</a>` : ''}`
+    : '<p>A completed test is needed for comparison.</p>';
+  return `<h2>${vm || !repo.history.length ? 'GitHub activity' : 'Since the last trial'}</h2>${baseline}
     ${archiveComparison(repo)}${error}${
       s
-        ? `<p class="hint"><strong>${esc(changeSummary(repo))}</strong></p><small>Checked ${esc(when(s.checkedAt))} · Branch ${esc(s.branch)}</small>
+        ? `${b ? `<p class="hint"><strong>${esc(changeSummary(repo))}</strong></p>` : ''}<small>Checked ${esc(when(s.checkedAt))} · Branch ${esc(s.branch)}</small>
     ${c?.status === 'unavailable' ? `<p>GitHub cannot compare the tested commit to the main branch. Releases are listed by date.</p>` : ''}
     ${
       c && c.status !== 'unavailable'
@@ -307,7 +314,7 @@ function changes(repo) {
     ${c.commits.length ? `<h3 class="section">Commits on the main branch</h3><ul>${c.commits.map((x) => `<li><a href="${esc(x.url)}" rel="noreferrer" target="_blank">${esc(x.title)}</a></li>`).join('')}</ul>${c.ahead > c.commits.length ? `<small>Excerpt. View the full history on GitHub.</small>` : ''}` : ''}`
         : ''
     }
-    ${releases.length ? `<h3 class="section">${b ? 'Released since the trial' : 'Latest release'}</h3>${releases.map((r) => `<article class="release"><a href="${esc(r.url)}" target="_blank" rel="noreferrer"><strong>${esc(r.title)}</strong></a><small>${esc(r.tag)} · ${esc(when(r.published))}${r.preview ? ' · Prerelease' : ''}</small>${r.notes ? `<p class="release-notes">${esc(r.notes)}</p>` : ''}</article>`).join('')}` : ''}
+    ${releases.length ? `<h3 class="section">${b ? 'Released since the trial' : 'Latest release'}</h3>${releases.map((r) => `<article class="release"><a href="${esc(r.url)}" target="_blank" rel="noreferrer"><strong>${esc(r.title || r.tag)} ↗</strong></a><small>${r.title && r.tag !== r.title ? esc(r.tag) + ' · ' : ''}${esc(when(r.published))}${r.preview ? ' · Prerelease' : ''}${vm && r.published > vm.testedAt ? ' · Published after the VM trial' : ''}</small>${r.notes ? `<p class="release-notes">${esc(excerpt(r.notes.replace(/[`*#]/g, '')))}</p>` : ''}</article>`).join('')}` : ''}
     ${s.releasesPartial || s.releaseCount > releases.length ? `<small>Showing a selection of releases. <a href="${esc(repo.url)}/releases">All releases on GitHub</a></small>` : ''}`
         : !repo.error
           ? `<small>Checking GitHub …</small>`
@@ -326,13 +333,13 @@ function trialProjectPicker(space, repo, profile) {
   <div class="project-choices">${available.map((p) => `<label class="trial-project"><input type="checkbox" name="projectId" value="${p.id}"><span>${esc(p.name)}</span></label>`).join('')}</div><p id="selected-projects" aria-live="polite"></p></details>`;
 }
 export function repositoryView(space, repo, profile, current, render) {
-  const vmTrials = (space.vmTrials || []).filter(job => job.repoId === repo.id);
+  const vmTrials = repo.vmTrials;
   const insight = repo.insight;
   const activeRun = repo.history.find((r) => ['checkout', 'test', 'auswertung'].includes(r.status));
   main.innerHTML = `<a class="back" href="#${repo.archived ? 'archiv' : 'repos'}">${repo.archived ? '← Archive' : '← Saved repositories'}</a><div class="report-head"><p class="metadata">${esc(repoName(repo.url).split('/')[0])}</p><h1>${esc(repoName(repo.url).split('/')[1])}</h1>
-  <p id="repo-description">${esc(repo.snapshot?.description)}</p><a href="${esc(repo.url)}" rel="noreferrer" target="_blank">Repository on GitHub ↗</a></div>
-  ${needActions(repo)}
+  <p id="repo-description">${esc(latestVM(repo)?.use || repo.snapshot?.description)}</p><a href="${esc(repo.url)}" rel="noreferrer" target="_blank">Repository on GitHub ↗</a></div>
   ${decisionPanel(repo)}
+  ${needActions(repo)}
   <div class="repo-actions"><a href="#vm-new/${repo.id}">Local VM trials →</a>${activeRun ? `<a href="#probe/${activeRun.id}">View active trial →</a>` : profile ? `<form id="start"><button class="${paused(repo)?'subtle':''}">${repo.archived ? 'Retest archived repository' : paused(repo) ? 'Run trial anyway' : repo.history.length ? 'Run another trial' : 'Run trial'}</button>${trialProjectPicker(space, repo, profile)}${formError}</form>` : '<button type="button" id="prepare-trial">Set up trial</button>'}
   ${repo.history.length ? `<a href="#probe/${repo.history[0].id}">Latest report · ${esc(finding(repo.history[0]))} →</a>` : ''}</div>
   ${maintenance(repo.insight?.maturity, repo.url)}
@@ -353,7 +360,7 @@ export function repositoryView(space, repo, profile, current, render) {
   }
   <div class="grid"><section class="card"><div id="changes">${changes(repo)}</div><button id="refresh" class="subtle section">Refresh GitHub status</button></section>
   <aside class="card aside"><h2>Trial history</h2>${repo.history.length ? `<ul class="rows">${repo.history.map((r) => `<li><a href="#probe/${r.id}"><strong>${esc(reportText(r))}</strong><small>${esc(when(r.created))}${r.sha ? ' · ' + esc(r.sha.slice(0, 10)) : ''}</small></a></li>`).join('')}</ul>` : `<p>No standard trial yet.</p>`}
-  ${vmTrials.length ? `<h3>VM reports</h3><ul class="rows">${vmTrials.map(job => `<li><a href="#vm/${esc(job.id)}"><strong>${esc(job.phase)}</strong><small>${esc(when(job.created))}${job.deleted ? ' · VM removed' : ''}</small></a></li>`).join('')}</ul>` : ''}
+  ${vmTrials.length ? `<h3>VM reports</h3><ul class="rows">${vmTrials.map(job => `<li><a href="#vm/${esc(job.id)}"><strong>${esc(vmFinding(job))}</strong><small>${esc(when(job.created))}${job.deleted ? ' · VM removed' : ''}</small></a></li>`).join('')}</ul>` : ''}
   ${insight ? `<details class="hint"><summary>Latest AI assessment${insight.example ? ' (example profile)' : ''}</summary><p class="hint">${esc(insight.summary)}</p><p><strong>Suggested next trial</strong><br>${esc(insight.next)}</p></details>` : ''}
 
   <div class="divider"></div><h3>Project links</h3>${repo.links.length ? `<ul>${repo.links.map((l, i) => `<li><a href="#projekt/${l.projectId}/${l.questionId}">${esc(l.name)}${l.question ? ' · ' + esc(l.question) : ''}</a><form id="unlink-${i}"><button class="subtle">Remove link</button>${formError}</form></li>`).join('')}</ul>` : ''}
@@ -450,8 +457,8 @@ export function repositoryView(space, repo, profile, current, render) {
       suggestProjects(latest);
       const signal=main.querySelector('[data-need-signal]');
       if(signal)signal.innerHTML=signalText(latest);
-      document.getElementById('changes').innerHTML = changes(latest);
-      document.getElementById('repo-description').textContent = latest.snapshot?.description || '';
+      document.getElementById('changes').innerHTML = changes({ ...latest, vmTrial:repo.vmTrial });
+      document.getElementById('repo-description').textContent = latestVM(repo)?.use || latest.snapshot?.description || '';
     } catch (e) {
       if (current())
         document

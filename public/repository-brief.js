@@ -2,6 +2,7 @@ import { esc, when } from './common.js';
 import { locale, localStatus, number, tr } from './language.js';
 import { leagueVerdict, practiceVerdict } from './followup.js';
 import { projectIndex } from './project-matches.js';
+import { latestVM, shortQuestion, vmFinding, vmLimit } from './trial-evidence.js';
 
 const labels = { documented: 'Documented', tested: 'Tested here', open: 'Open', proposed: 'Proposed check', recorded: 'Measured separately' };
 const date = (iso) => new Date(iso).toLocaleDateString(locale, { dateStyle: 'medium' });
@@ -130,7 +131,7 @@ function completedChecks(repo) {
   );
   const practice = finished.find((r) => ['match', 'different', 'missing'].includes(r.seasonOutcome));
   const checked = (state) => ['bestanden', 'fehlgeschlagen'].includes(state);
-  const software = finished.find((r) => !r.officialOutcome && !r.seasonOutcome && checked(r.test));
+  const software = finished.find((r) => !r.officialOutcome && !r.seasonOutcome && !r.collectionBlocked && checked(r.test));
   const scenario = finished.find((r) => checked(r.scenario));
   return { runs, official, practice, software, scenario };
 }
@@ -139,6 +140,20 @@ function tests(repo, { runs, official, practice, software, scenario }) {
   const result = (run, text) => repo.report ? answer('tested', text)
     : answer('tested', text, '#probe/' + run.id, 'Report · ' + date(run.created));
   const lines = [];
+  const vm = repo.vmTrial;
+  if (vm) {
+    const tested = ['Check passed', 'Check failed', 'HTTP demo responded'].includes(vm.outcome);
+    const evidence = [shortQuestion(vm.question), vm.measured || vm.finding || vmFinding(vm)].filter(Boolean).join(' · ');
+    lines.push(answer(tested ? 'tested' : 'open', evidence, '#vm/' + vm.id, 'VM report · ' + date(vm.testedAt)));
+    if (vmLimit(vm)) lines.push(open(vmLimit(vm)));
+  }
+  const measured = runs.find(r => r.measurements?.length);
+  if (measured) {
+    const check = measured.measurements[0];
+    lines.push(answer('recorded', check.subject + ' · ' + check.result, '#probe/' + measured.id,
+      'Report · ' + date(check.testedAt || measured.created)));
+    if (check.limitation) lines.push(open(check.limitation));
+  }
   if (official)
     lines.push(result(official, 'Neon Coil · City League · ' + leagueVerdict(official.officialOutcome)));
   if (practice) lines.push(result(practice, 'Neon Coil · ' + practiceVerdict(practice.seasonOutcome)));
@@ -157,13 +172,16 @@ function tests(repo, { runs, official, practice, software, scenario }) {
           (scenario.scenarioScope ? ' · ' + tr(scenario.scenarioScope) : ''),
       ),
     );
-  if (!runs.length)
+  if (!runs.length && !vm)
     return open(
       repo.history.length
         ? 'Example report only. No local trial yet.'
         : 'No trial yet. Setup and behavior remain unverified.',
     );
-  if (repo.report?.environment?.state === 'sources') {
+  if (runs[0]?.collectionBlocked) {
+    lines.push(answer('open', 'Python imports blocked test collection. The software tests did not run.',
+      repo.report ? null : '#probe/' + runs[0].id, 'Trial report'));
+  } else if (repo.report?.environment?.state === 'sources') {
     lines.push(open('Source analysis only. No installation, software test or demo was run.'));
   } else if (repo.report?.trial?.state === 'ungeprüft') {
     const trial = repo.report.trial;
@@ -221,7 +239,7 @@ export function reportBrief(job, repo, example = false) {
   const readme = job.readme || (job.commit && repo?.snapshot?.head === job.commit ? repo.snapshot.readme : null);
   const history = [{
     id: job.id, created: job.created, status: job.status, example: example || job.example,
-    test: job.trial?.state, command: job.trial?.command, scenario: job.trial?.scenario?.state,
+    test: job.trial?.state, collectionBlocked: job.trial?.collectionBlocked, command: job.trial?.command, scenario: job.trial?.scenario?.state,
     scenarioScope: job.trial?.scenario?.scope, officialOutcome: job.trial?.official?.outcome,
     seasonOutcome: job.trial?.season?.outcome, practiceReference: job.trial?.practice?.referenceId,
   }];
@@ -300,7 +318,12 @@ export function repositoryBrief(repo, hint) {
   };
   const sourced = (key) => sourceAnswer(repo.report?.assessment?.keyQuestions?.[key]);
   const what = question('What is it?', description);
-  const problem = question('What problem does it solve?', sourced('problem') ||
+  const vm = latestVM(repo);
+  const run = checks.runs.find(r => r.problem);
+  const use = vm?.use && vm.outcome === 'Check passed'
+    ? answer('tested', vm.use, '#vm/' + vm.id, 'VM report')
+    : run ? answer('documented', run.problem, '#probe/' + run.id, 'Trial report') : '';
+  const problem = question('What problem does it solve?', use || sourced('problem') ||
     (!purpose && possibleUse && description !== possibleUse ? possibleUse : excerpt(purpose, 'No clear use case found in the saved README evidence.')));
   const evidence = question('What have we actually tested?', tests(repo, checks));
   const rest = [
@@ -336,5 +359,5 @@ export function repositoryBrief(repo, hint) {
       <dl class="brief-questions">${what}${rest}${evidence}</dl></details></section>`;
   }
   return `<div class="brief-heading"><h3>Key questions</h3><small role="status">${esc(status)}</small></div>
-    <dl class="brief-questions">${what}${problem}${rest}${evidence}</dl>`;
+    <dl class="brief-questions">${what}${problem}${evidence}${rest}</dl>`;
 }

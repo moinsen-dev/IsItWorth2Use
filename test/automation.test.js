@@ -10,6 +10,8 @@ test('A plugin crash, collection error or all-skipped suite is not a completed t
   assert.ok(pytestNotRun(0, '3 skipped in 0.02s'));
   assert.equal(pytestNotRun(0, '33 passed, 1 skipped'), false);
   assert.equal(pytestNotRun(1, '1 failed'), false);
+  assert.equal(pytestNotRun(1, 'ERROR collecting tests/test_a.py\nImportError\n8 errors'), true);
+  assert.equal(pytestNotRun(1, 'ERROR collecting tests/test_a.py\nImportError\n1 failed, 8 errors'), false);
 });
 
 const game = {

@@ -3,6 +3,7 @@ import { nodeBundle } from './npm-packages.js';
 import { readFile } from 'node:fs/promises';
 import { run } from './process.js';
 import { runnerImage } from '../runner/image.js';
+import { pytestCollectionBlocked } from '../public/trial-evidence.js';
 
 function goImage(docs) {
   const version = /^go\s+(\d+\.\d+)(?:\.\d+)?\s*$/m.exec(docs['go.mod'] || '')?.[1] || '1.26';
@@ -232,6 +233,7 @@ async function runSuite(source, id, revisit, nakama, trial, execute) {
 
 export function pytestNotRun(code, log) {
   if ([3, 4, 5].includes(code)) return true;
+  if (code === 1 && pytestCollectionBlocked(log)) return true;
   if (code === 2 && /ModuleNotFoundError|ImportError|during collection/i.test(log)) return true;
   return code === 0 && /\d+ (?:skipped|xfailed)\b/.test(log) && !/\d+ (?:passed|xpassed)\b/.test(log);
 }

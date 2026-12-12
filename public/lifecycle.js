@@ -4,6 +4,7 @@ import { signalText } from './needs.js';
 import { number, bytes, localStatus } from './language.js';
 import { breakdown, rulesLabel } from './scoring.js';
 import { reviewHistory } from './reevaluation.js';
+import { latestVM, runLimit, runResult, runTask, shortQuestion, vmFinding, vmLimit } from './trial-evidence.js';
 const main = document.querySelector('#main');
 const name = (r) => r.url.replace('https://github.com/', '');
 const link = (r) => `<a href="#repo/${r.id}">${esc(name(r))}</a>`;
@@ -16,7 +17,7 @@ const tested = (run) =>
     .filter(Boolean)
     .join(' · ');
 const url = (id, action) => '/api/repositories/' + id + '/' + action;
-export function scoreInfo(assessment, run) {
+export function scoreInfo(assessment, run, vm) {
   const rating = assessment?.rating;
   const { criteria, total } = breakdown(assessment);
   const complete = total !== null;
@@ -25,6 +26,9 @@ export function scoreInfo(assessment, run) {
   if (complete) {
     label = (example ? 'Example score' : 'Score') + ' ' + total + '/100';
     reason = rating.evidence;
+  } else if (vm && !assessment && !run) {
+    label = 'Why no personal score?';
+    reason = 'VM trials record findings separately. A personal score requires a standard trial with a confirmed task and evidence for each criterion.';
   } else if (example) {
     label = 'Unscored example';
     reason = 'This imported example has no score. Run your own trial to assess the tool for your profile.';
@@ -58,7 +62,7 @@ export function scoreInfo(assessment, run) {
 export function assessmentFor(repo) {
   const source = repo.history.find((run) => run.id === repo.insight?.runId);
   const personal = currentAssessment(repo);
-  const score = scoreInfo(repo.insight, source || repo.history[0]);
+  const score = scoreInfo(repo.insight, source || repo.history[0], repo.vmTrial);
   const scope = source?.seasonOutcome || source?.followupKind === 'neon-season' || source?.practiceReference
     ? 'Neon Coil · Practice'
     : source?.example ? 'Example profile'
@@ -81,8 +85,8 @@ export function assessmentLinks(repo) {
   return [rating, leagueLink].filter(Boolean).join('<br>');
 }
 
-export function ratingDetails(assessment, run) {
-  const score = scoreInfo(assessment, run);
+export function ratingDetails(assessment, run, vm) {
+  const score = scoreInfo(assessment, run, vm);
   return `<details class="score-details"><summary>${score.label}</summary>${score.body}</details>`;
 }
 function receipt(event) {
@@ -94,6 +98,29 @@ function receipt(event) {
   if (!event.result.removed) return 'There were no local trial files to remove.';
   return 'Allocation of removed entries' + ' · ' + bytes(event.result.bytes);
 }
+function savedEvidence(repo) {
+  const vm = latestVM(repo);
+  const run = repo.history.find(r => !r.example);
+  if (!vm && !runResult(run)) return '';
+  const question = vm ? shortQuestion(vm.question) || vm.use : runTask(run);
+  const result = vm ? vm.measured || vm.finding : runResult(run);
+  const limit = vm ? vmLimit(vm) : runLimit(run);
+  const href = vm ? '#vm/' + vm.id : '#probe/' + run.id;
+  return `<div class="saved-evidence">
+    <h3>${esc(vm ? vmFinding(vm) : run.measurements?.length ? 'Measured separately' : 'Trial finding')}</h3>
+    ${question ? `<p>${esc(question)}</p>` : ''}
+    ${result ? `<p><b>Result</b> ${esc(result)}</p>` : ''}
+    ${limit ? `<p><b>Open</b> ${esc(limit)}</p>` : ''}
+    <a href="${esc(href)}">${vm ? 'VM report' : 'Trial report'} →</a>
+  </div>`;
+}
+
+function archivedEvidence(repo, run) {
+  if (run) return `<a href="#probe/${run.id}">Trial report · ${esc(tested(run) || localStatus(run.status))}</a>`;
+  const vm = repo.vmTrials?.find(job => job.created <= repo.archived.created);
+  return vm ? `<a href="#vm/${esc(vm.id)}">VM report · ${esc(vmFinding(vm))}</a>` : 'Archived without a trial';
+}
+
 export function decisionPanel(repo) {
   const e = repo.archived,
     events = repo.decisions || [],
@@ -104,11 +131,12 @@ export function decisionPanel(repo) {
   const run = e && repo.history.find((r) => r.id === e.runId);
   const { source, scope, leagueLink } = assessmentFor(repo);
   return `<section class="card decision section"><h2>${e ? 'Previously discarded' : 'Decision'}</h2>
- ${e ? `<small>Archived on ${esc(when(e.created))}</small><p class="archive-reason"><b>Reason · </b>${esc(e.reason)}</p><p>${run ? `<a href="#probe/${run.id}">Trial report · ${esc(tested(run) || localStatus(run.status))}</a>` : 'Archived before a trial was run.'}</p><small>${esc(receipt(e))}</small>` : ''}
+ ${e ? `<small>Archived on ${esc(when(e.created))}</small><p class="archive-reason"><b>Reason · </b>${esc(e.reason)}</p><p>${archivedEvidence(repo, run)}</p><small>${esc(receipt(e))}</small>` : ''}
+ ${savedEvidence(repo)}
  ${repo.archived?.result?.rule ? `<p>Reconsider · ${esc(watches[repo.need.condition])}</p>${signalText(repo)}` : ''}
  ${repo.insight?.rating && !currentAssessment(repo) ? '<small>Original trial score · Historical evidence only</small>' : ''}
  ${source ? `<small><a href="#probe/${source.id}">${esc(scope)} · Assessment report</a></small>` : ''}
- ${ratingDetails(repo.insight, source || repo.history[0])}
+ ${ratingDetails(repo.insight, source || repo.history[0], repo.vmTrial)}
  ${leagueLink}
  ${reviewHistory(repo)}
  <div class="decision-actions">${e ? `<button id="restore" class="subtle">Restore to collection</button>` : kept ? `<strong>Decision: keep</strong>` : `<button id="keep">Keep in collection</button>`}
@@ -138,7 +166,7 @@ export function archiveView(repos) {
     list
       .map((r) => {
         const run = r.history.find((j) => j.id === r.archived.runId);
-        return `<article class="card archive-card"><small>Archived on ${esc(when(r.archived.created))}</small><h2>${link(r)}</h2><p class="archive-reason"><b>Reason · </b>${esc(r.archived.reason)}</p><p>${run ? `<a href="#probe/${run.id}">Trial report · ${esc(tested(run) || localStatus(run.status))}</a>` : 'Archived without a trial'}</p><small>${esc(receipt(r.archived))}</small></article>`;
+        return `<article class="card archive-card"><small>Archived on ${esc(when(r.archived.created))}</small><h2>${link(r)}</h2><p class="archive-reason"><b>Reason · </b>${esc(r.archived.reason)}</p><p>${archivedEvidence(r, run)}</p><small>${esc(receipt(r.archived))}</small></article>`;
       })
       .join('') ||
     `<p class="card">Your archive is empty. Open a repository to review its files and record a reason for discarding it. The workbench will flag relevant changes.</p><a href="#repos">Go to workbench →</a>`
@@ -197,6 +225,7 @@ export async function cleanupView(repo, kind, current, runId) {
   if (!current()) return;
   const rows = scan.files,
     files = rows.filter((x) => x.type !== 'directory').length;
+  const vm = !runId && repo.vmTrials?.find(job => !job.deleted);
   main.innerHTML =
     back +
     `<h1>${archive ? 'Discard tool' : runId ? 'Clean up this trial' : 'Clean up trial files'}</h1>
@@ -204,6 +233,7 @@ export async function cleanupView(repo, kind, current, runId) {
  <p>${number(files)} files or links · ${number(rows.length - files)} folders</p><small>The estimate counts allocated blocks. Snapshots and filesystem clones can reduce actual free space.</small>
  ${rows.length ? `<button id="to-confirm" type="button" class="subtle jump-confirm">${runId ? 'Review deletion ↓' : 'Jump to decision ↓'}</button><label class="section">Search file list<input type="search" id="file-search"></label><p class="metadata" id="file-count"></p><ul class="file-list" id="file-list"></ul><button class="subtle" id="more-files">Show more</button>` : `<p class="section">${runId ? 'This trial has no remaining local files.' : 'There are no local trial files for this repository.'}</p>`}
  </section><aside id="confirm-panel" class="card aside"><h2>${archive ? 'Move to archive' : 'Confirm cleanup'}</h2><p>Trial reports, project links and decisions stay saved. Shared caches, Docker images and other projects are excluded.</p>
+ ${vm ? `<p>This keeps the local VM. <a href="#vm/${esc(vm.id)}">Review VM cleanup separately →</a></p>` : ''}
  <form id="discard" class="section">${archive ? `<label>Why are you discarding this tool? (required)<textarea name="reason" required maxlength="800"></textarea></label>` : ''}
  ${rows.length ? `<p class="cleanup-scope">To be deleted · <strong>${number(rows.length)} entries in total</strong></p>` : ''}
  ${archive || rows.length ? `<button class="confirm-cleanup">${archive ? (rows.length ? 'Archive and delete trial files' : 'Archive with reason') : 'Delete trial files'}</button>` : ''}

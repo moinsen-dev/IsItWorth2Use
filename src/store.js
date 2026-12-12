@@ -9,7 +9,7 @@ import { createStars } from './stars.js';
 import { followupPlan } from './followup.js';
 import { profileSchema } from './profile.js';
 
-import { createReportAdvisor } from './report-advisor.js';
+import { createReportAdvisor, vmSummary } from './report-advisor.js';
 import { createVmLab } from './vm-lab.js';
 import { repoUrl } from './repository-url.js';
 import { preparePreference } from './need.js';
@@ -87,14 +87,22 @@ export function openStore(home, { communityUrl } = {}) {
     community,
     stars: createStars(db),
     vm, advisor,
-    vmSummaries() {
-      const rows = db.prepare(`SELECT report, data ->> '$.finished' AS finished, data ->> '$.result.decision' AS decision,
-        data ->> '$.result.use' AS use FROM report_reviews WHERE kind='vm' AND data ->> '$.state'='ready'`).all();
-      const reviews = new Map(rows.map(row => [row.report, row]));
-      return vm.list().map(job => {
-        const review = reviews.get(job.id);
-        return review && job.finished === review.finished ? { ...job, decision: review.decision, use: review.use } : job;
-      });
+    workspace() {
+      const space = library.workspace();
+      const checks = db.prepare(`SELECT run_id AS runId, data ->> '$.testedAt' AS testedAt, data ->> '$.subject' AS subject,
+        data ->> '$.result' AS result, data ->> '$.limit' AS limitation, data ->> '$.criterion' AS criterion
+        FROM benefit_checks ORDER BY data ->> '$.testedAt' DESC, id`).all();
+      const byRun = Map.groupBy(checks, row => row.runId);
+      for (const repo of space.repositories) {
+        for (const run of repo.history) {
+          if (byRun.has(run.id)) run.measurements = byRun.get(run.id);
+        }
+      }
+      const trials = db.prepare(`SELECT vm.data AS job, review.data AS review FROM vm_trials vm
+        LEFT JOIN report_reviews review ON review.report=vm.id AND review.kind='vm'
+        ORDER BY vm.rowid DESC`).all();
+      space.vmTrials = trials.map(row => vmSummary(JSON.parse(row.job), JSON.parse(row.review)));
+      return space;
     },
     archive,
     profile,

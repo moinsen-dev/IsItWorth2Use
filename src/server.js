@@ -92,6 +92,7 @@ const assets = new Map([
   ['/report-advisor.js', ['public/report-advisor.js', 'text/javascript']],
   ['/vm.js', ['public/vm.js', 'text/javascript']],
   ['/workbench.js', ['public/workbench.js', 'text/javascript']],
+  ['/trial-evidence.js', ['public/trial-evidence.js', 'text/javascript']],
   ['/scoring.js', ['public/scoring.js', 'text/javascript']],
   ['/reevaluation.js', ['public/reevaluation.js', 'text/javascript']],
   ['/need-options.js', ['public/need-options.js', 'text/javascript']],
@@ -214,7 +215,7 @@ const server = http.createServer(async (req, res) => {
       return json(await kajutoSync);
     }
     if (req.method === 'GET' && path === '/api/workspace')
-      return json({ ...store.library.workspace(), vmTrials: store.vmSummaries(), stars: starStatus(),
+      return json({ ...store.workspace(), stars: starStatus(),
         ...(store.community.enabled() ? { sharing: store.community.status() } : {}) });
     if (req.method === 'POST' && path === '/api/reevaluations/preview')
       return json(store.library.previewReevaluation(await body(req)));

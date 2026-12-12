@@ -7,6 +7,7 @@ import { openStore } from '../src/store.js';
 import { createPool } from '../src/community-pool.js';
 import { communityClient } from '../src/community.js';
 import { createServer } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -1010,6 +1011,44 @@ try {
   assert.equal((await (await page.request.post(origin + '/api/reevaluations/preview', {data:{}})).json())
     .filter(item => item.token).length, 0);
   assert.deepEqual(await originalReport(), savedReport);
+  // Saved VM evidence must survive a metadata refresh, even without a standard trial.
+  const savedVm = await page.request.post(origin + '/api/repositories', {data:{url:'https://github.com/example/locator'}});
+  const locatorRepo = await savedVm.json();
+  const vmTrial = {
+    id:crypto.randomUUID(), repoId:locatorRepo.id, url:locatorRepo.url, commit:'f'.repeat(40),
+    created:'2026-12-10T12:00:00Z', finished:'2026-12-10T12:04:00Z', phase:'Trial complete', state:'ready', steps:[],
+    followups:[{key:crypto.randomUUID(), question:'Findet es Lindenmuseum mit Tippfehlern?',
+      state:'complete', finished:'2026-12-10T12:05:00Z', created:'2026-12-10T12:04:00Z', code:0, output:'6/6 first hits'}],
+  };
+  const next = 'Check similar place names in a larger index.';
+  const evidenceDb = new DatabaseSync(join(home, 'labor.sqlite'));
+  try {
+    evidenceDb.prepare('INSERT INTO vm_trials VALUES(?,?,?)').run(vmTrial.id, vmTrial.repoId, JSON.stringify(vmTrial));
+    evidenceDb.prepare('INSERT INTO report_reviews VALUES(?,?,?)').run('vm', vmTrial.id, JSON.stringify({
+      finished:vmTrial.finished, followupKey:vmTrial.followups[0].key, state:'ready', provider:'codex',
+      result:{decision:'Try for this use', use:'Find places by name.', finding:'All matched.',
+        limitation:'Only two places tested.', next, sources:[]},
+    }));
+  } finally { evidenceDb.close(); }
+  await page.reload();
+  const lookup = page.locator('#filter-tools');
+  for (const q of ['Lindenmuseum','Tippfehler','typo-tolerant place search']) {
+    await lookup.fill(q);
+    assert.equal(await page.locator('.bench-row:visible').count(), 1);
+    assert.match(await page.locator('.bench-row:visible').innerText(), /6\/6 first hits/);
+  }
+  const located = page.locator('.bench-row:visible');
+  await located.locator('.bench-open').click();
+  assert.match(await located.innerText(), /Only two places tested/);
+  assert.doesNotMatch(await located.innerText(), /No trial yet/);
+  await located.locator('[data-open=score]').click();
+  assert.match(await located.innerText(), /A personal score requires/);
+  await located.getByRole('link', {name:'Follow up', exact:true}).click();
+  await page.waitForFunction(value => document.querySelector('.report-chat textarea[name=question]')?.value === value, next);
+  assert.equal(await page.locator('[data-plan]').isEnabled(), true);
+  await page.goBack();
+  await lookup.waitFor();
+  assert.equal(await lookup.inputValue(), 'typo-tolerant place search');
   const single = 'https://github.com/example/one-click';
   const savedSingle = await page.request.post(origin + '/api/repositories', { data: { url: single } });
   assert.ok(savedSingle.ok());

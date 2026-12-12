@@ -11,7 +11,7 @@ const state = job => job.deleted ? 'VM removed' : ({ running: 'Running', ready: 
 const duration = seconds => seconds < 1 ? '&lt;1 s' : esc(seconds) + ' s';
 const errorBox = '<p class="error" data-vm-error role="alert" hidden></p>';
 
-export async function vmLabView(main, space, repoId, current) {
+export async function vmLabView(main, space, repoId, current, provider) {
   const { available, trials } = await api('/api/vms');
   if (!current()) return;
   const repo = space.repositories.find(r => r.id === repoId);
@@ -19,13 +19,14 @@ export async function vmLabView(main, space, repoId, current) {
   const existing = rows.find(job => !job.deleted);
   const paused = repo?.archived || ['watch', 'pass'].includes(repo?.need.mode);
   main.innerHTML = `<a class="back" href="#${repo ? 'repo/' + repo.id : 'repos'}">← ${repo ? 'Repository' : 'Workbench'}</a>
-    <div class="report-head"><h1>Local VM lab</h1><p>Try a public GitHub repository in a fresh Ubuntu VM. Its checkout, packages and demo stay on the VM disk. The workbench saves the test results and sends the report evidence to your selected AI for a recommendation.</p></div>
+    <div class="report-head"><h1>Local VM lab</h1><p>Try a public GitHub repository in a fresh Ubuntu VM. Its checkout, packages and demo stay on the VM disk. The workbench saves the test results and sends the report evidence to ${esc(provider || 'your selected AI')} for a recommendation.</p></div>
     ${!available ? '<section class="card section"><h2>Set up Lima</h2><p>Install Lima 2.3 or later on this computer, then refresh this page.</p><p>On macOS, run <code>brew install lima</code>. <a href="https://lima-vm.io/docs/installation/" target="_blank" rel="noreferrer">Installation instructions ↗</a></p><button id="vm-refresh" class="subtle">Check again</button></section>' : ''}
     ${repo && existing ? `<section class="card section"><h2>${esc(name(repo.url))}</h2><p>${esc(existing.phase)}</p><a href="#vm/${existing.id}">Open current VM report →</a></section>`
       : paused ? '<p class="card">Review your saved decision on the repository before starting another trial.</p>'
       : `<form class="card vm-form" id="vm-start"><h2>Start a VM trial</h2>
-      <label>Public repository<input name="url" required maxlength="250" placeholder="GitHub URL or owner/name" value="${esc(repo?.url || '')}"></label>
-      <details><summary>Automatic setup · customize commands</summary>
+      <label>Public repository<input name="url" required maxlength="250" placeholder="GitHub URL or owner/name" value="${esc(repo ? name(repo.url) : '')}"></label>
+      ${repo?.vmTrial?.next ? `<p><b>Suggested check from the last trial</b><br>${esc(repo.vmTrial.next)}<br><small>Automatic setup runs the detected tests. Customize commands to test this suggestion.</small></p>` : ''}
+      <details><summary>Customize commands</summary>
       <p>By default the lab installs npm or Python packages, runs detected npm, Python or Rust tests and starts an npm or static HTML demo. Your selected AI reviews the evidence after the trial. Override a step below. Commands run in the repository as an unprivileged Linux user.</p>
       <label>Install command<input name="install" maxlength="2000" spellcheck="false" placeholder="Automatic"></label>
       <label>Test command<input name="test" maxlength="2000" spellcheck="false" placeholder="Automatic"></label>
@@ -33,7 +34,7 @@ export async function vmLabView(main, space, repoId, current) {
       <small>2 CPUs · 2 GiB memory · up to 10 GiB disk. The first launch downloads a shared Ubuntu image. The guest has internet access.</small>
       <button ${available ? '' : 'disabled'}>Start VM trial</button>${errorBox}</form>`}
     <section class="card section"><h2>VM reports</h2>${rows.length ? `<ul class="rows">${rows.map(job => `<li><a href="#vm/${job.id}"><strong>${esc(name(job.url))}</strong><small>${esc(state(job))} · ${esc(when(job.created))} →</small></a></li>`).join('')}</ul>` : '<p>No VM trials yet.</p>'}</section>`;
-  main.querySelector('#vm-refresh')?.addEventListener('click', () => vmLabView(main, space, repoId, current));
+  main.querySelector('#vm-refresh')?.addEventListener('click', () => vmLabView(main, space, repoId, current, provider));
   const form = main.querySelector('#vm-start');
   if (form) form.onsubmit = async event => {
     event.preventDefault();
@@ -58,14 +59,15 @@ export async function vmLabView(main, space, repoId, current) {
   };
 }
 
-export async function vmReportView(main, id, current) {
+export async function vmReportView(main, id, current, followup = false) {
   const path = '/api/vms/' + encodeURIComponent(id);
   const job = await api(path);
   if (!current()) return;
   main.innerHTML = `<a class="back" href="#vm-new/${esc(job.repoId)}">← Repository VM trials</a>
     <div class="report-head"><p class="metadata">VM TRIAL REPORT · <time>${esc(when(job.created))}</time></p><h1>${esc(name(job.url))}</h1>
-    <a href="#repo/${esc(job.repoId)}">Repository details</a></div>
-    <section class="card" data-vm-controls><h2>${esc(job.phase)}</h2><p>${esc(state(job))}${job.commit ? ` · <a href="${esc(job.url)}/tree/${esc(job.commit)}" target="_blank" rel="noreferrer">Revision ${esc(job.commit.slice(0, 10))}</a>` : ''}</p>
+    <a href="#repo/${esc(job.repoId)}">Repository details</a>
+    ${job.commit ? ` · <a href="${esc(job.url)}/tree/${esc(job.commit)}" target="_blank" rel="noreferrer">Revision ${esc(job.commit.slice(0, 10))}</a>` : ''}</div>
+    <section class="card" data-vm-controls><h2>${esc(job.phase)}</h2><p>${esc(state(job))}</p>
     ${job.deleted ? `<p>VM files removed on ${esc(when(job.deleted))}. Their allocated size before removal was ${size(job.allocatedBytes)}. The report is saved here.</p>`
       : `${job.state === 'ready' && job.port ? `<p>HTTP check passed on guest port 8080. <a href="${path}/demo" target="_blank" rel="noreferrer">Open demo in browser ↗</a></p>` : ''}
       ${job.state === 'running' ? '<button data-action="cancel" class="subtle">Stop trial</button>' : job.state === 'deleting' ? '' : '<button data-action="preview" class="subtle">Preview VM cleanup</button>'}`}
@@ -78,7 +80,7 @@ export async function vmReportView(main, id, current) {
     ${job.steps.length ? job.steps.map((s, i) => `<details id="evidence-step-${i}"><summary>${esc(s.label)} · ${s.code === 0 ? 'Passed' : 'Failed'} · ${duration(s.seconds)}</summary><code>${esc(s.command)}</code>${s.output ? `<pre>${esc(s.output)}</pre>` : ''}</details>`).join('') : '<p>Waiting for the first step to finish.</p>'}</section>`;
   const advisor = main.querySelector('[data-advisor]');
   if (advisor) {
-    mountAdvisor(advisor, path + '/advisor', true);
+    mountAdvisor(advisor, path + '/advisor', true, followup);
     const controls = main.querySelector('[data-vm-controls]');
     advisor.querySelector('[data-review]').after(controls);
   }

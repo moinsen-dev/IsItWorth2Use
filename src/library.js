@@ -5,6 +5,7 @@ import { createPortfolio } from './portfolio.js';
 import { needFor, preparePreference } from './need.js';
 import { previewItem, reviewStatus, testedProjectNeed } from './reevaluation.js';
 import { practice } from './practice.js';
+import { pytestCollectionBlocked } from '../public/trial-evidence.js';
 
 const questionText = z.string().trim().min(1).max(600);
 const assignment = z.object({ projectId: z.uuid(), questionId: z.uuid().optional() });
@@ -23,6 +24,7 @@ export function atomic(db, task) {
 }
 
 export function createLibrary(db, normalizeUrl) {
+  db.function('collectionBlocked', log => Number(pytestCollectionBlocked(log)));
   const q = (sql) => db.prepare(sql);
   const loadRun = (id) => JSON.parse(q('SELECT data FROM runs WHERE id=?').get(id).data);
   function ensureRepository(url) {
@@ -106,8 +108,16 @@ export function createLibrary(db, normalizeUrl) {
     json_extract(data,'$.trial.official.outcome') AS officialOutcome, json_extract(data,'$.trial.season.outcome') AS seasonOutcome,
     json_extract(data,'$.trial.practice.referenceId') AS practiceReference,
     json_extract(data,'$.assessment.followupCheck.explanation') AS followupFinding,
+    data ->> '$.assessment.keyQuestions.problem.text' AS problem,
+    data ->> '$.assessment.benefitObservation.explanation' AS observation,
+    data ->> '$.assessment.benefitPlan.task' AS proposedTask,
+    data ->> '$.assessment.next' AS nextCheck,
+    data ->> '$.assessment.limits[0]' AS limitation,
+    data ->> '$.assessment.summary' AS summary,
     json_extract(data,'$.readme.purpose') AS purpose,
     json_extract(data,'$.trial.scope') AS testScope,
+    CASE WHEN instr(data ->> '$.trial.command', 'pytest') > 0 AND data ->> '$.trial.state' != 'bestanden'
+      THEN collectionBlocked(data ->> '$.trial.log') ELSE 0 END AS collectionBlocked,
     json_extract(data,'$.environment.state') AS environmentState,
     CASE
       WHEN data ->> '$.trial.state' = 'ungeprüft' AND instr(data ->> '$.trial.log','No such image:') > 0 THEN 'images'

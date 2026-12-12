@@ -8,6 +8,7 @@ import { projectHints, repositoryBrief } from './repository-brief.js';
 import { decisionLabel, paused } from './need-options.js';
 import { bindNeeds, needActions, needNote, signalText } from './needs.js';
 import { leagueContext, reviewBadge, reviewHistory } from './reevaluation.js';
+import { excerpt, latestVM, reportFields, runLimit, runResult, runTask, searchIndex, searchTerms, shortQuestion, vmFinding, vmLimit } from './trial-evidence.js';
 
 const key = (text) => text.trim().toLocaleLowerCase(locale);
 const filters = { term: '', tag: '' };
@@ -62,22 +63,25 @@ function comparePractice(list, expanded) {
 }
 
 function toolPurpose(repo) {
-  const previous = repo.history.find(run => !run.example && run.purpose);
-  return repo.vmTrial?.use || previous?.purpose || repo.snapshot?.readme?.purpose || repo.snapshot?.description ||
+  const vm = latestVM(repo);
+  const previous = repo.history.find(run => !run.example && runTask(run));
+  return vm?.use || shortQuestion(vm?.question) || previous?.problem || runTask(previous) || repo.snapshot?.description || repo.snapshot?.readme?.purpose ||
     repo.insight?.maturity?.description || repo.snapshot?.readme?.intro || 'Purpose not documented yet';
 }
 
 function technicalFinding(history, vm) {
   const run = history.find(item => !item.example);
-  if (vm && (!run || vm.created > run.created)) return 'VM · ' + (vm.decision || vm.phase);
+  if (vm) return vmFinding(vm);
   if (!run) return history.length ? 'Example only · No local trial' : 'No trial yet';
   if (active(run)) {
-    if (run.environmentState === 'waiting') return 'Waiting for environment setup';
+    if (run.environmentState === 'waiting') return run.environmentIssue === 'docker' ? 'Waiting for Docker' : 'Waiting for environment setup';
     if (run.environmentState === 'preparing') return 'Preparing test environment';
     if (run.environmentState === 'checking') return 'Checking test environment';
     return localStatus(run.status);
   }
   if (run.status === 'abgebrochen') return 'Trial interrupted';
+  if (run.measurements?.length) return 'Measured separately';
+  if (run.collectionBlocked) return 'Tests blocked · Python imports';
   if (run.environmentState === 'sources') return 'Sources reviewed · No runtime test';
   if (run.officialOutcome || run.seasonOutcome || run.practiceReference) return finding(run);
   const completed = state => ['bestanden', 'fehlgeschlagen'].includes(state);
@@ -90,6 +94,38 @@ function technicalFinding(history, vm) {
   return checks.join(' · ') || (run.status === 'fehlgeschlagen' ? 'Trial failed before a test result' : 'No runtime evidence');
 }
 
+function evidenceFor(repo) {
+  const vm = latestVM(repo);
+  const run = repo.history.find(r => !r.example);
+  const status = technicalFinding(repo.history, vm);
+  if (vm) return {
+    status, result: vm.measured || vm.finding, open: vm.next || vmLimit(vm), next: !!vm.next,
+    tone: vm.decision === 'Try for this use' ? 'positive' : vm.decision === 'Avoid for this use' ? 'attention' : '',
+  };
+  if (!run) return { status, open: 'Setup and behavior are unverified.' };
+  if (active(run)) return { status, tone:'attention', result: run.environmentState === 'waiting'
+    ? 'Open the trial to resume testing.' : '' };
+  if (run.collectionBlocked && !run.measurements?.length)
+    return { status, tone:'attention', open:'Install the missing dependencies before testing the tool.' };
+  return { status, result:runResult(run), open:runLimit(run) || repo.insight?.ratingGap,
+    tone:!run.measurements?.length && (run.environmentIssue || run.test === 'fehlgeschlagen') ? 'attention' : '' };
+}
+
+function searchEntry(repo) {
+  const text = searchIndex([
+    repo.url, tr(repo.insight?.category), repo.insight?.summary, repo.need?.project, repo.testedNeed?.project,
+    ...repo.links.flatMap(link => [link.name, link.question, link.answer]),
+    repo.need?.text, repo.need?.note, repo.need?.keyword, decisionLabel(repo),
+    toolPurpose(repo), evidenceFor(repo).status, repo.snapshot?.description, repo.snapshot?.language,
+    repo.snapshot?.readme?.purpose, ...tagsFor(repo).keys(),
+  ]);
+  const reports = [
+    ...repo.vmTrials.map(vm => ({href:'#vm/' + vm.id, date:vm.testedAt, text:searchIndex(reportFields(vm)), question:shortQuestion(vm.question)})),
+    ...repo.history.map(run => ({href:'#probe/' + run.id, date:run.created, text:searchIndex(reportFields(run)), question:run.followupQuestion})),
+  ].sort((a,b) => b.date.localeCompare(a.date));
+  return {text, reports};
+}
+
 function row(repo, tags, changeSummary, hasProfile) {
   const { id, insight, history, snapshot } = repo;
   const [owner, name] = repo.url.replace('https://github.com/', '').split('/');
@@ -97,17 +133,27 @@ function row(repo, tags, changeSummary, hasProfile) {
   const { source, score, scope, personal, heading: scoreHeading, leagueLink } = assessmentFor(repo);
   const running = history.find(active);
   const waiting = paused(repo);
-  const first = !history.some((run) => !run.example);
+  const vm = latestVM(repo);
+  const first = !repo.vmTrial && !history.some((run) => !run.example);
+  const evidence = evidenceFor(repo);
+  const vmLink = vm && `<a class="bench-report" href="#vm/${esc(vm.id)}">VM report →</a>`;
   const rated = score.complete;
   const blocked = !first && !rated && !insight?.technicalRating;
   const scoreLabel = waiting && rated ? 'Past score · ' + score.label.replace('Score ', '') : score.label;
-  const trial = `<button type="button" data-trial>${hasProfile ? (first ? 'Run trial' : 'Run again') : 'Set up trial'}</button>`;
+  const trialLabel = !hasProfile ? 'Set up trial' : vm ? 'Run standard trial' : first ? 'Run trial' : 'Run again';
+  const trial = `<button type="button" data-trial>${trialLabel}</button>`;
   const scoreAction = (text, label = 'Explain score') =>
     `<button type="button" data-open="score" aria-expanded="false" aria-controls="score-${id}" aria-label="${esc(label + ' for ' + name + ' · ' + scoreLabel)}">${esc(text)} <span class="bench-chevron" aria-hidden="true">⌄</span></button>`;
+  const primaryVM = vm && !running && !waiting;
+  const primaryMeasurement = !vm && !running && !waiting && latest?.measurements?.length;
   const action = running ? reportLink(running, 'View trial →')
     : waiting ? scoreAction('Review reason', 'Review reason')
+    : vm ? vmLink
     : first ? trial
+    : primaryMeasurement ? reportLink(latest, 'Open report →')
     : scoreAction(rated ? score.label.replace(/^Score /, '') : blocked ? 'Why no score?' : score.label);
+  const secondaryScore = running || (!waiting && (first || vm || latest?.measurements?.length));
+  const showDecision = repo.need.mode !== 'unknown' || rated || repo.testedNeed;
   const subtitle = repo.need.mode === 'pass' ? esc(repo.need.note)
     : waiting || repo.need.mode === 'confirmed' || repo.testedNeed ? needNote(repo)
     : leagueLink || (first ? esc(repo.links[0]?.name) : '');
@@ -124,21 +170,28 @@ function row(repo, tags, changeSummary, hasProfile) {
   const summary = insight?.summary?.replace(/^[^·\n]{1,90} · (?:Fertig|Läuft|Braucht dich|Blockiert) · /, '');
   return `<article class="bench-row" data-pick="${esc(id)}"><div class="bench-face">
     <div class="bench-tool"><h2><button class="bench-open" type="button" data-open="info" aria-expanded="false" aria-controls="info-${id}" aria-label="${esc(name)}" aria-describedby="brief-label-${id}" title="${esc(owner + '/' + name)}"><span>${esc(name)}</span><span class="brief-label" id="brief-label-${id}">Key questions <span class="bench-chevron" aria-hidden="true">⌄</span></span></button></h2>
-    <p class="bench-purpose" data-kind title="${esc(purpose)}">${esc(purpose)}</p><div class="bench-tags">${tagButtons(tags)}</div></div>
-    <div class="bench-result"><div class="bench-fact"><small>Trial</small> <strong data-technical>${esc(technicalFinding(history, repo.vmTrial))}</strong></div>
-      <div class="bench-fact"><small>Decision</small> <strong data-decision>${esc(decisionLabel(repo))}</strong></div>
+    <p class="bench-purpose" data-kind title="${esc(purpose)}">${esc(excerpt(purpose))}</p><div class="bench-tags">${tagButtons(tags)}</div></div>
+    <div class="bench-result"><div class="bench-fact" data-tone="${evidence.tone || ''}"><strong data-technical>${esc(evidence.status)}</strong></div>
+      ${evidence.result ? `<span class="bench-observed" title="${esc(evidence.result)}">${esc(excerpt(evidence.result))}</span>` : ''}
+      ${evidence.open ? `<span class="bench-open-question" title="${esc(evidence.open)}"><b>${evidence.next ? 'Next check' : 'Still open'}</b> ${esc(excerpt(evidence.open, !evidence.next))}</span>` : ''}
+      ${showDecision ? `<div class="bench-fact"><small>Decision</small> <strong data-decision>${esc(decisionLabel(repo))}</strong></div>` : ''}
       ${personal && rated && !waiting && scope ? `<span>${esc(scope)}</span>` : ''}
       ${subtitle ? `<span class="need-description">${subtitle}</span>` : ''}<div data-need-signal>${signalText(repo)}</div>
+      <a class="matched-report" hidden></a>
       <span class="bench-delta" title="${since ? 'Compared with ' + esc(since) : ''}"><span data-repo="${id}">${esc(changeSummary(repo))}</span></span>
     </div>
     <div class="bench-rating${rated && personal && repo.reviewStatus === 'current' ? ' rated' : ''}">
       ${rated && !personal && !waiting ? `<small>${esc(scoreHeading)}</small>` : ''}
       ${action}${reviewBadge(repo)}
-      ${repo.vmTrial ? `<a class="finding-link" href="#vm/${esc(repo.vmTrial.id)}">VM report →</a>` : ''}
-      ${running || (first && !waiting) ? `<div class="score-help">${scoreAction(rated ? score.label : 'Why no score?')}</div>` : ''}
-      ${latest && !running && !(leagueLink && subtitle === leagueLink && latest.id === repo.leagueFinding.runId) ? `<a class="finding-link" href="#probe/${esc(latest.id)}">${reportTitle} →</a>` : ''}
+      ${repo.vmTrial && !primaryVM ? `<a class="finding-link" href="#vm/${esc(repo.vmTrial.id)}">VM report →</a>` : ''}
+      ${primaryVM && !vm.checking && !vm.reviewing ? vm.deleted
+        ? `<a class="finding-link" href="#vm-new/${id}">New VM trial</a>`
+        : vm.state === 'ready' && vm.revision ? `<a class="finding-link" href="#vm/${esc(vm.id)}/followup">Follow up</a>` : '' : ''}
+      ${secondaryScore ? `<div class="score-help">${scoreAction(rated ? score.label : 'Why no score?')}</div>` : ''}
+      ${latest && !running && !primaryMeasurement && !(leagueLink && subtitle === leagueLink && latest.id === repo.leagueFinding.runId) ? `<a class="finding-link" href="#probe/${esc(latest.id)}">${vm ? 'Standard report' : reportTitle} →</a>` : ''}
     </div>
     <div class="bench-tools"><a href="#repo/${id}">Details</a>
+      ${!running && !repo.vmTrial?.checking && !['running','deleting'].includes(repo.vmTrial?.state) ? `<a href="#verwerfen/${id}">Archive</a>` : ''}
       <button type="button" class="subtle" data-more data-open="actions" aria-expanded="false" aria-controls="actions-${id}" aria-label="Actions for ${esc(name)}">More <span class="bench-chevron" aria-hidden="true">⌄</span></button></div>
     </div>
     <p role="alert" class="error" data-trial-error hidden></p>
@@ -155,14 +208,14 @@ function row(repo, tags, changeSummary, hasProfile) {
         : ''
     }
     <div class="brief-links">${latest ? reportLink(latest, 'Read latest report') : ''}<a href="#repo/${id}">Open tool details →</a></div></section>
-    <section class="bench-panel" id="score-${id}" hidden><h3>${esc(scoreHeading)} · ${esc(name)}</h3>
+    <section class="bench-panel" id="score-${id}" hidden><h3>${esc(vm && !rated ? 'Why no personal score?' : scoreHeading)} · ${esc(name)}</h3>
     ${waiting ? `<p><strong>${esc(decisionLabel(repo))}</strong> · ${needNote(repo)} No automatic retest.</p>` : ''}
     ${repo.need.mode === 'confirmed' ? `<p>${needNote(repo)}</p>` : ''}
     ${!personal && insight?.rating ? `<p class="need-caption">${repo.need.testedRunId === source?.id
       ? 'You confirmed the tested project need. Re-evaluate to compare it with the original score.'
       : 'This score describes the task tested in the original report. It does not establish a current need.'}</p>` : ''}${score.body}
     ${leagueContext(repo.leagueFinding)}
-    <p>${bibliography || (latest ? reportLink(latest, 'Open trial report') : `<a href="#repo/${id}">Go to tool →</a>`)}</p>
+    ${vm && !latest ? '' : `<p>${bibliography || (latest ? reportLink(latest, 'Open trial report') : `<a href="#repo/${id}">Go to tool →</a>`)}</p>`}
     ${blocked && !waiting && !running ? trial : ''}${reviewHistory(repo)}</section></article>`;
 }
 
@@ -190,7 +243,7 @@ export function mountWorkbench(
     filters.tag = back.tag;
     history.replaceState({ ...history.state, workbench: null }, '');
   }
-  const entries = new Map(list.map((repo) => [repo.id, { repo, tags: tagsFor(repo) }]));
+  const entries = new Map(list.map((repo) => [repo.id, { repo, tags: tagsFor(repo), index:searchEntry(repo) }]));
   const hint = projectHints(projects);
   function showBrief(item) {
     const brief = item.querySelector('[data-brief]');
@@ -202,7 +255,7 @@ export function mountWorkbench(
       entry.brief = html;
     }
   }
-  root.innerHTML = `<div class="bench-toolbar"><input type="search" aria-label="Search tools" id="filter-tools" value="${esc(filters.term)}" placeholder="Search tools">
+  root.innerHTML = `<div class="bench-toolbar"><input type="search" aria-label="Search tools" id="filter-tools" value="${esc(filters.term)}" placeholder="Tool or task">
     <select id="bench-filter" aria-label="Filter by tag"></select>
     <span role="status" id="bench-count"></span></div>
     ${comparePractice(list, back?.compare || location.hash === '#repos/compare')}<div class="bench-rows">${list.map((repo) => row(repo, entries.get(repo.id).tags, changeSummary, hasProfile)).join('')}</div>
@@ -236,31 +289,22 @@ export function mountWorkbench(
     select.value = filters.tag;
   }
   function filter() {
-    const term = key(filters.term);
+    const terms = searchTerms(filters.term);
     let shown = 0;
     for (const el of rows) {
-      const { repo, tags } = entries.get(el.dataset.pick);
-      const text = [
-        repo.url,
-        tr(repo.insight?.category),
-        repo.insight?.summary,
-        repo.need?.project,
-        repo.need?.project?.replace(/[-_]/g, ' '),
-        repo.testedNeed?.project,
-        ...repo.links.map((link) => link.name),
-        repo.need?.text,
-        repo.need?.note,
-        repo.need?.keyword,
-        decisionLabel(repo),
-        toolPurpose(repo),
-        technicalFinding(repo.history, repo.vmTrial),
-        repo.snapshot?.description,
-        repo.snapshot?.language,
-        ...tags.keys(),
-      ]
-        .filter(Boolean)
-        .join(' ');
-      el.hidden = (filters.tag !== '' && !tags.has(filters.tag)) || !key(text).includes(term);
+      const { index, tags } = entries.get(el.dataset.pick);
+      const remaining = terms.filter(term => !index.text.includes(term));
+      const literal = filters.term.trim().toLowerCase();
+      const match = remaining.length
+        ? index.reports.find(report => remaining.every(term => report.text.includes(term)))
+        : literal && index.reports.find(report => report.question?.toLowerCase().includes(literal));
+      el.hidden = (filters.tag !== '' && !tags.has(filters.tag)) || (remaining.length > 0 && !match);
+      const link = el.querySelector('.matched-report');
+      link.hidden = !match;
+      if (match) {
+        link.href = match.href;
+        link.textContent = 'Matched report · ' + (excerpt(match.question) || when(match.date)) + ' →';
+      }
       if (!el.hidden) shown++;
       for (const button of el.querySelectorAll('[data-tag]'))
         button.setAttribute('aria-pressed', String(button.dataset.tag === filters.tag));
@@ -349,6 +393,11 @@ export function mountWorkbench(
         document.getElementById(control.getAttribute('aria-controls')).hidden = !expanded;
       }
       showBrief(item);
+      if (opening && event.isTrusted) {
+        const panel = document.getElementById(button.getAttribute('aria-controls'));
+        if (panel.getBoundingClientRect().top > innerHeight - 200)
+          panel.scrollIntoView({ block: 'start' });
+      }
     }
   });
 
@@ -385,7 +434,11 @@ export function mountWorkbench(
   let workers = 0;
   function updateRow(el, entry, latest) {
     el.closest('[data-pick]').querySelector('[data-need-signal]').innerHTML = signalText(latest);
+    latest.vmTrials = entry.repo.vmTrials;
     latest.vmTrial = entry.repo.vmTrial;
+    const saved = new Map(entry.repo.history.map(r => [r.id, r.measurements]));
+    for (const run of latest.history) run.measurements = saved.get(run.id);
+    entry.index = searchEntry(latest);
     el.textContent =
       changeSummary(latest) + (latest.error && latest.snapshot ? ' · Last refresh failed' : '');
     entry.repo = latest;
@@ -393,9 +446,10 @@ export function mountWorkbench(
     const tags = tagsFor(latest);
     const face = el.closest('.bench-face');
     const purpose = face.querySelector('[data-kind]');
-    purpose.textContent = purpose.title = toolPurpose(latest);
-    face.querySelector('[data-technical]').textContent = technicalFinding(latest.history, latest.vmTrial);
-    face.querySelector('[data-decision]').textContent = decisionLabel(latest);
+    purpose.title = toolPurpose(latest);
+    purpose.textContent = excerpt(purpose.title);
+    const decision = face.querySelector('[data-decision]');
+    if (decision) decision.textContent = decisionLabel(latest);
     if (JSON.stringify([...tags]) !== JSON.stringify([...entry.tags])) {
       entry.tags = tags;
       face.querySelector('.bench-tags').innerHTML = tagButtons(tags);

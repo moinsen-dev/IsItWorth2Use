@@ -1,10 +1,7 @@
 import { api, esc, when } from './common.js';
+import { measuredLine, shortQuestion } from './trial-evidence.js';
 
 const names = { codex: 'Codex', claude: 'Claude Code', agy: 'Google Antigravity' };
-function measuredLine(check) {
-  const last = check?.output?.trim().split('\n').at(-1);
-  return last && last.length <= 180 && /\b\d+\s*\/\s*\d+\b/.test(last) ? last : '';
-}
 
 // Allow only simple text emphasis and lists; model output never supplies HTML.
 function answerHtml(text) {
@@ -17,7 +14,7 @@ function answerHtml(text) {
       : '<p>' + lines.map(inline).join('<br>') + '</p>';
   }).join('');
 }
-export function mountAdvisor(root, path, vm) {
+export function mountAdvisor(root, path, vm, followup = false) {
   root.innerHTML = `${vm ? '<section class="card section" data-review><h2>Should I use it?</h2><p role="status">Reading the trial assessment…</p></section>' : ''}
     <section class="card section report-chat"><h2>Ask Codex about this trial</h2>
       <p class="hint">Your local Codex CLI sends your question, trial evidence and recent messages to Codex. The conversation is saved with this report.</p>
@@ -64,7 +61,7 @@ export function mountAdvisor(root, path, vm) {
       root.querySelector('[data-review]').innerHTML = `<p class="metadata">VM RESULT · ${esc(data.outcome)}</p><h2>Should I use it?</h2>
         ${result ? `<h3>${esc(result.decision)}</h3><p>${esc(result.use)}</p>
           <dl>${result.comparison ? `<dt>What changed after the follow-up</dt><dd>${esc(result.comparison)}</dd>` : ''}
-          ${observed ? `<dt>Measured in this VM</dt><dd><samp>${esc(observed)}</samp></dd>` : ''}
+          ${observed ? `<dt>Measured in this VM${reviewedCheck.finished ? ' · ' + esc(when(reviewedCheck.finished)) : ''}</dt><dd><samp>${esc(observed)}</samp></dd>` : ''}
           <dt>What remains open</dt><dd>${esc(result.limitation)}</dd>
           <dt>What the trial showed</dt><dd>${esc(result.finding)}</dd>
           <dt>Next useful check</dt><dd>${esc(result.next)}</dd></dl>
@@ -83,7 +80,7 @@ export function mountAdvisor(root, path, vm) {
           const result = f.assessment?.result;
           const state = f.state === 'running' ? 'Running in this VM…' : f.state === 'interrupted' ? f.error
             : f.code === 0 ? 'Command passed' : 'Command failed · exit ' + f.code;
-          const title = f.question.match(/^.+?\?(?=\s)/s)?.[0] || f.question;
+          const title = shortQuestion(f.question);
           const verdict = f.before?.decision === result?.decision ? 'Recommendation retained · ' + result?.decision
             : f.before ? f.before.decision + ' → ' + result?.decision : result?.decision;
           return `<article class="chat-turn"><small><time datetime="${esc(f.created)}">${esc(when(f.created))}</time> · ${esc(state)}</small>
@@ -109,6 +106,12 @@ export function mountAdvisor(root, path, vm) {
       if (atEnd) list.scrollTop = list.scrollHeight;
     }
     pending = data.turns.find(t => t.state === 'working');
+    if (followup && data.canFollowup) {
+      followup = false;
+      form.elements.question.value = r?.result?.next || '';
+      form.elements.question.focus({preventScroll:true});
+      form.scrollIntoView({block:'center'});
+    }
     root.querySelectorAll('[data-plan-turn]').forEach(b => {
       b.onclick = () => preparePlan(data.turns.find(t => t.key === b.dataset.planTurn).question, b.dataset.planTurn);
     });

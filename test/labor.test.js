@@ -24,6 +24,11 @@ test('Separate benefit observations survive reopening and belong only to their c
     assert.throws(() => db.recordBenefitCheck(job.id, { ...check, commit: 'b'.repeat(40) }), /same revision/);
     db.recordBenefitCheck(job.id, check);
     db.recordBenefitCheck(job.id, check);
+    const [measurement] = db.workspace().repositories[0].history[0].measurements;
+    assert.equal(measurement.result, check.result);
+    assert.equal(measurement.limitation, check.limit);
+    assert.equal(measurement.command, undefined);
+    assert.equal(measurement.output, undefined);
     assert.throws(() => db.recordBenefitCheck(job.id, { ...check, result: 'Something else' }), /different evidence/);
     const other = openStore(dir);
     try { assert.deepEqual(other.benefitChecks(job.id), [check]); } finally { other.close(); }

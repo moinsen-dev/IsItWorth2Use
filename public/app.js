@@ -1,4 +1,5 @@
 import { mountAdvisor } from './report-advisor.js';
+import { attachTrials } from './trial-evidence.js';
 import { vmLabView, vmReportView } from './vm.js';
 import { updateShell, bindIntake, historyView } from './shell.js';
 import { reportBrief } from './repository-brief.js';
@@ -225,7 +226,8 @@ function environmentPanel(job) {
   const heading = waiting ? blocker[env.issue] || 'Set up this trial' : env.state === 'checking' ? 'Checking the test environment' : 'Preparing the test environment';
   return `<section class="card environment-panel" aria-labelledby="environment-heading">
     <h2 id="environment-heading">${heading}</h2>
-    ${waiting ? `<p>${env.issue === 'images' ? 'Prepare the images to continue this trial, or review the source without running tests.' : esc(env.message)}</p>
+    ${waiting ? `<p>${env.issue === 'images' ? 'Prepare the images to continue this trial, or review the source without running tests.'
+      : env.issue === 'docker' ? 'Start Docker, then check again to resume the trial. The trial stays paused until you choose an action.' : esc(env.message)}</p>
       ${env.missing?.length ? `<p>Required images · <code>${esc(env.missing.join(', '))}</code></p>` : ''}
       ${env.error ? `<p role="alert" class="error">${esc(env.error)}</p>` : ''}
       <div class="environment-actions">
@@ -279,7 +281,7 @@ function report(job, example, repo) {
   const phases = ['checkout', 'test', 'auswertung'];
   const summary = a?.summary?.replace(/^[^·\n]{1,90} · (?:Fertig|Läuft|Braucht dich|Blockiert) · /, '');
   main.innerHTML = `<a class="back" href="#${job.repositoryId ? 'repo/' + job.repositoryId : 'repos'}">← ${job.repositoryId ? 'Back to repository' : 'Saved repositories'}</a><div class="report-head">
-    <p class="metadata">${example || job.example ? 'EXAMPLE REPORT · FICTIONAL PROFILE' : 'TRIAL REPORT'} · ${esc(when(job.created))}</p><h1>${esc(nameOf(job.url).split('/')[1])}</h1>
+    <p class="metadata">${example || job.example ? 'EXAMPLE REPORT · FICTIONAL PROFILE' : inProgress ? 'ACTIVE TRIAL' : 'TRIAL REPORT'} · ${esc(when(job.created))}</p><h1>${esc(nameOf(job.url).split('/')[1])}</h1>
     <a href="${esc(job.url)}" rel="noreferrer" target="_blank">${esc(nameOf(job.url))}</a> ${job.nextTrialKind && repo && !example && !paused(repo) ? `<a href="#next-trial" id="next-jump">Go to the next trial ↓</a>` : ''} ${example ? `<button class="subtle" id="keep-example">Save with example report</button>` : ''}</div>
     ${decision}
     ${followupHeading(job)}
@@ -300,7 +302,7 @@ function report(job, example, repo) {
     ${sharingReceipt(job.community)}
     ${preparation(job)}
     ${t?.scenario ? `<div><b>Functional trial</b><a class="pill ${t.scenario.state === 'bestanden' ? '' : t.scenario.state === 'fehlgeschlagen' ? 'failed' : 'pending'}" href="#scenario-detail" id="scenario-jump">${esc(localStatus(t.scenario.state))}</a><p>${esc(tr(t.scenario.scope))}</p></div>` : ''}
-    <div><b>Software test</b>${t ? `<span class="pill ${t.state === 'fehlgeschlagen' ? 'failed' : t.state === 'bestanden' ? '' : 'pending'}">${esc(localStatus(t.state))}</span><p>${esc(tr(t.scope))}</p>` : 'Pending'}</div>
+    <div><b>Software test</b>${t?.collectionBlocked ? '<span class="pill pending">Blocked</span><p>Python imports prevented test collection.</p>' : t ? `<span class="pill ${t.state === 'fehlgeschlagen' ? 'failed' : t.state === 'bestanden' ? '' : 'pending'}">${esc(localStatus(t.state))}</span><p>${esc(tr(t.scope))}</p>` : 'Pending'}</div>
     ${t?.command ? `<div><b>Test command</b><code>${esc(t.command)}</code></div>` : ''}
     ${t?.image ? `<div><b>Environment</b><code>${esc(t.image)}</code>${t.imageId ? `<br><code>${esc(t.imageId.slice(0, 19))}…</code>` : ''}</div>` : ''}
     ${t?.seconds != null ? `<div><b>Test duration / exit code</b>${t.seconds} s · Exit ${esc(t.code ?? '—')}</div>` : ''}
@@ -332,6 +334,7 @@ async function render() {
     if (!current()) return;
     system = available;
     profile = settings;
+    attachTrials(space);
     const repoId = ['probe', 'pruefdateien'].includes(route)
       ? space.repositories.find((r) => r.history.some((run) => run.id === id))?.id
       : id;
@@ -349,8 +352,9 @@ async function render() {
             : 'projekte';
     updateShell(route, route === 'vm' || route === 'vm-new' ? 'vm' : nav, space, profile, system, id);
     main.onclick = null;
-    if (route === 'vm' && id) return await vmReportView(main, id, current);
-    if (route === 'vm' || route === 'vm-new') return await vmLabView(main, space, id, current);
+    if (route === 'vm' && id) return await vmReportView(main, id, current, question === 'followup');
+    if (route === 'vm' || route === 'vm-new')
+      return await vmLabView(main, space, id, current, system.providers[profile?.provider || 'codex']?.label);
     if (route === 'community') return await communityView(main, space, current);
     if (route === 'stars') return await starsView(main, space, profile, current, id, say, question);
     if (route === 'trials') return historyView(main, space);
@@ -394,16 +398,17 @@ async function render() {
         say,
       );
     if (route === 'repo') {
-      const repo = await api('/api/repositories/' + encodeURIComponent(id));
-      if (!current()) return;
+      const repo = space.repositories.find(r => r.id === id);
+      if (!repo) throw new Error('Repository not found.');
       return repositoryView(space, repo, profile, current, render);
     }
     if (route === 'beispiel' || route === 'probe') {
       const job = await api(route === 'beispiel' ? '/mimvox.json' : '/api/runs/' + encodeURIComponent(id));
       if (!current()) return;
       const repo = space.repositories.find((r) => r.id === job.repositoryId);
+      if (job.trial) job.trial.collectionBlocked = repo?.history.find(r => r.id === job.id)?.collectionBlocked;
       report(job, route === 'beispiel', repo);
-      main.querySelector('.report-head').insertAdjacentHTML('afterend', reportBrief(job, repo, route === 'beispiel') + environmentPanel(job));
+      main.querySelector('.report-head').insertAdjacentHTML('afterend', environmentPanel(job) + reportBrief(job, repo, route === 'beispiel'));
       if (repo && route === 'probe') main.querySelector('.report-head').insertAdjacentHTML('beforeend', ` <a href="#vm-new/${esc(repo.id)}">Try in a local VM →</a>`);
       if (route === 'probe' && !job.example && !active(job.status)) {
         const panel = document.createElement('div');

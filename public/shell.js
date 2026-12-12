@@ -3,6 +3,7 @@ import { api, esc, when } from './common.js';
 import { paused, decisionLabel, watches } from './need-options.js';
 import { localStatus, tr } from './language.js';
 import { finding } from './followup.js';
+import { latestVM, reportFields, searchIndex, searchTerms, shortQuestion, vmFinding } from './trial-evidence.js';
 
 const paths = {
   vm: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
@@ -146,12 +147,13 @@ export function updateShell(route, section, workspace, settings, system, id) {
     else link.removeAttribute('aria-current');
     link.querySelector('small').textContent = counts[target] ?? '';
   }
-  const running = space.repositories.flatMap((r) => r.history).find(active);
+  const activeRepo = space.repositories.find(r => r.history.some(active));
+  const running = activeRepo?.history.find(active);
   const live = document.getElementById('running-link');
   live.hidden = !running || (route === 'probe' && running.id === id);
   if (running) {
     live.href = '#probe/' + running.id;
-    live.textContent = 'View active trial →';
+    live.textContent = (running.environmentState === 'waiting' ? 'Resume ' : 'Active trial · ') + activeRepo.url.split('/').pop() + ' →';
   }
   if (!profile && !form.elements.provider) {
     const providers = Object.entries(system.providers);
@@ -205,10 +207,14 @@ function showPreviousDecision() {
   form.querySelector('[value=vm]').hidden = review;
   firstProfile.hidden = !!profile || review;
   projectPicker.hidden = review || !!project || !!profile || !space?.projects.length;
-  match.hidden = !review;
+  const vm = known && latestVM(known);
+  const trial = known?.history.find(run => !run.example);
+  match.hidden = !review && !vm && !trial;
   match.innerHTML = review
     ? `<strong>${esc(decisionLabel(known))}</strong> · ${esc(known.archived?.reason || known.need.note || watches[known.need.condition])}
-      · ${esc(when(known.archived?.created || known.need.since))} · No automatic retest.` : '';
+      · ${esc(when(known.archived?.created || known.need.since))} · No automatic retest.`
+    : vm ? `<a href="#vm/${esc(vm.id)}">${esc(vmFinding(vm))} · VM report →</a> ${esc(vm.measured)}`
+    : trial ? `<a href="#probe/${esc(trial.id)}">${running ? 'View active trial' : 'Read previous report'} →</a>` : '';
 }
 export function bindIntake(say) {
   form.onsubmit = async (event) => {
@@ -289,24 +295,25 @@ export function bindIntake(say) {
 export function historyView(main, space) {
   const entries = [...trialList(space), ...(space.vmTrials || []).map(job => ({ vm: job }))]
     .sort((a, b) => (b.run || b.vm).created.localeCompare((a.run || a.vm).created));
-  const normalize = (value) => value.toLocaleLowerCase('en').replace(/[-_]+/g, ' ');
   const row = ({ repo, run, number, vm }) => {
     if (vm) {
       const repository = vm.url.slice('https://github.com/'.length);
-      return `<a href="#vm/${esc(vm.id)}" data-search="${esc(normalize([repository, 'VM trial', vm.phase].join(' ')))}"><div><small>${esc(repository)} · VM trial</small><strong>${esc(vm.phase)}</strong></div><div><small>${esc(when(vm.created))}</small>${vm.deleted ? 'VM removed' : 'View report'} →</div></a>`;
+      const search = searchIndex([repository, 'VM trial', vm.phase, vmFinding(vm), ...reportFields(vm)]);
+      const result = [shortQuestion(vm.question) || vm.use, vm.measured].filter(Boolean).join(' · ');
+      const archived = space.repositories.find(r => r.id === vm.repoId)?.archived;
+      return `<a href="#vm/${esc(vm.id)}" data-search="${esc(search)}"><div><small>${esc(repository)} · VM trial${archived ? ' · Archived' : ''}${vm.deleted ? ' · VM removed' : ''}</small><strong>${esc(vmFinding(vm))}</strong>${result ? `<span>${esc(result)}</span>` : ''}</div><div><small>${esc(when(vm.created))}</small>View report →</div></a>`;
     }
     const projects = [...new Set([run.followupProject, ...(run.assessedProjects || [])].filter(Boolean))];
     const project = projects.slice(0, 2).join(', ');
     const type = run.example ? 'Example' : run.parentId ? 'Follow-up' : 'Trial';
-    const question = tr(run.followupQuestion);
+    const question = run.measurements?.[0]?.result || tr(run.followupQuestion);
     const repository = repo.url.slice('https://github.com/'.length);
     const verdict = finding(run);
-    const findingText = verdict !== 'Open' ? verdict : run.test === 'ungeprüft' && !run.scenario
+    const findingText = run.collectionBlocked ? 'Tests blocked · Python imports'
+      : verdict !== 'Open' ? verdict : run.test === 'ungeprüft' && !run.scenario
       ? 'No software test result' : 'Recommendation still open';
-    const search = [repository, findingText, ...projects, question, type, localStatus(run.status)]
-      .filter(Boolean)
-      .join(' ');
-    return `<a href="#probe/${esc(run.id)}" data-search="${esc(normalize(search))}"><div><small>${esc(repository)} · ${type} #${number}${project ? ' · ' + esc(project) : ''}${repo.archived ? ' · Archived' : ''}</small>
+    const search = searchIndex([repository, findingText, ...projects, question, type, localStatus(run.status), ...reportFields(run)]);
+    return `<a href="#probe/${esc(run.id)}" data-search="${esc(search)}"><div><small>${esc(repository)} · ${type} #${number}${project ? ' · ' + esc(project) : ''}${repo.archived ? ' · Archived' : ''}</small>
       <strong>${esc(findingText)}</strong>${question ? `<span>${esc(question)}</span>` : ''}</div>
       <div><small>${esc(when(run.created))}</small><span>${esc(localStatus(run.status))} →</span></div></a>`;
   };
@@ -314,7 +321,7 @@ export function historyView(main, space) {
   const filter = main.querySelector('input');
   if (filter)
     filter.oninput = () => {
-      const terms = normalize(filter.value.trim()).split(/\s+/);
+      const terms = searchTerms(filter.value);
       let shown = 0;
       for (const link of main.querySelectorAll('.history-list a')) {
         link.hidden = !terms.every((term) => link.dataset.search.includes(term));

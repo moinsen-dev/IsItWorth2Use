@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+12. Dezember 2026 · **Die lokale Werkbank 0.1.8 findet gespeicherte Proben über die Aufgabe und zeigt Ergebnis und Grenzen in der Werkzeugzeile.** [Werkbank](http://127.0.0.1:4382/#repos) · [Tachyon](http://127.0.0.1:4382/#vm/041b8737-421f-400b-a5ca-4435d2ea9f11) · [Teamempfehlungen](docs/DECISIONS.md)
+
+1. Umgesetzt und geprüft. Werkbank, Sterneneingang und Verlauf durchsuchen lokal Fragen, frühere Befunde, Messungen und Grenzen. Die Suche kombiniert Wörter mit einem kleinen deutsch-englischen Wortschatz. „Tippfehler“, „Lindenmuseum“ und „typo-tolerant place search“ finden Tachyon ohne Projekt. Eine aufbewahrte VM führt zur editierbaren Folgefrage. Bei entfernter VM bleibt der alte Bericht lesbar und die neue Probe öffnet die Einrichtung.
+2. Geprüft. Tachyons W-Fragen belegen zwei exakte Kontrollen und sechs korrekte erste Treffer bei Tippfehlern an zwei künstlichen Orten. Ein größerer Index mit ähnlichen Namen bleibt offen. SleepyToken zeigt den separaten Zeitvergleich. Die persönliche Punktewertung bleibt getrennt. Der fortgesetzte [Hindsight-Bericht](http://127.0.0.1:4382/#probe/bac5baf0-253e-46db-98fc-06a7ebcd91de) endet mit acht Importfehlern beim Einsammeln der Tests und ohne Codex-Urteil. Die Werkbank kennzeichnet die blockierte Prüfung. Das fehlende Docker-Image wurde mit dem mitgelieferten Dockerfile und einer temporären Konfiguration für öffentliche Downloads erstellt. Die vorhandene Docker-Konfiguration blieb unverändert.
+3. 146 Tests, Browserablauf und Installertest bestanden. Nach der Bildprüfung wurden mobil aufgeklappte Antworten sichtbar gemacht, gekürzte Befunde verbessert und getestete Revision und spätere Veröffentlichung getrennt. Die installierte Version wurde mit den vorhandenen Daten hell und dunkel geprüft. Prüfsummen der gespeicherten Berichte, Messungen und Gespräche vor und nach dem Update stimmen überein. Kein öffentlicher Rollout.
+
+## Vorheriger Stand zur Folgeprobe
+
 11. Dezember 2026 · **Die lokale Werkbank 0.1.7 startet Folgeproben aus dem Berichtschat in derselben VM.** [Tachyon mit Folgeprobe und aktualisierter Empfehlung](http://127.0.0.1:4382/#vm/041b8737-421f-400b-a5ca-4435d2ea9f11).
 
 1. Aus einer neuen Frage oder einer früheren Antwort schlägt Codex ein Erfolgskriterium und einen editierbaren Gastbefehl vor. Erst der Startknopf führt ihn unter dem vorhandenen Gastkonto an der gespeicherten Revision aus. Frühere Schritte, Prüfergebnis und Empfehlung bleiben erhalten. Die Folgeprobe speichert Frage, Befehl, Ausgabe und begründeten Vorher-nachher-Vergleich. Das erneute Anfordern einer fehlgeschlagenen Auswertung wiederholt nur den KI-Aufruf.

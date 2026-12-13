@@ -1049,6 +1049,31 @@ try {
   await page.goBack();
   await lookup.waitFor();
   assert.equal(await lookup.inputValue(), 'typo-tolerant place search');
+  // Inspect a saved service result without starting a real guest during UI tests.
+  const serviceRepo = await (await page.request.post(origin + '/api/repositories', {data:{url:'https://github.com/example/notebook'}})).json();
+  const serviceId = crypto.randomUUID();
+  const serviceDb = new DatabaseSync(join(home, 'labor.sqlite'));
+  try {
+    const useCase = { method:'api', runtime:'npm', entry:'package.json', args:[], task:'Find a saved fact after restarting.',
+      state:'verified', matches:2, writes:2, reason:'Test storage.', quote:'Store a fact.', source:'README', limit:'Two queries only.',
+      example:{input:'Where are the keys?', stored:'Locker LAB-1234567890', expected:'LAB-1234567890'},
+      control:{input:'Where is the bike?', stored:'Garage LAB-abcdefghij', expected:'LAB-abcdefghij'},
+      checks:[{name:'example', matched:true, actual:'Locker LAB-1234567890'}, {name:'control', matched:true, actual:'Garage LAB-abcdefghij'}] };
+    serviceDb.prepare('INSERT INTO vm_trials VALUES(?,?,?)').run(serviceId,serviceRepo.id,JSON.stringify({
+      ...vmTrial, id:serviceId, repoId:serviceRepo.id, url:serviceRepo.url, followups:[], useCase,
+    }));
+    serviceDb.prepare('INSERT INTO report_reviews VALUES(?,?,?)').run('vm',serviceId,JSON.stringify({
+      finished:vmTrial.finished, state:'ready', provider:'codex', result:{decision:'Try for this use',use:'Find notes.',
+        finding:'Two hits', limitation:'Two facts only.',next:'Test other queries.',sources:[]},
+    }));
+  } finally { serviceDb.close(); }
+  await page.goto(origin + '/#vm/' + serviceId);
+  await page.getByRole('heading', { name:'Try for this use' }).waitFor();
+  await page.locator('.use-case summary').click();
+  assert.match(await page.locator('.use-samples').innerText(),/First hit after restart/);
+  assert.equal(await page.locator('[data-practice]').count(),0);
+  await page.goBack();
+  await lookup.waitFor();
   const demoStore = openStore(home, { communityUrl });
   try {
     const example = demoStore.start('https://github.com/example/converter');
@@ -1085,6 +1110,7 @@ try {
     'Werkbank mit Zeilenklick, Tagfilter, Score und Quellbericht, Projekte, Änderungen, mobile Dateivorschau, Abbruch, Archivierung, Bericht, Wiedererkennen und Wiederaufnahme auf Englisch geprüft. Direkteingabe, Berichtssuche, Sterne, Projektfilter, Ausblenden, Speichern und Probestart mit isoliertem Checkout geprüft.',
   );
 } finally {
+  for (const context of browser?.contexts() || []) await context.close();
   await browser?.close();
   server.kill();
   await exited;

@@ -7,6 +7,7 @@ import { repoUrl } from './repository-url.js';
 import { z } from 'zod';
 import { atomic } from './library.js';
 import { invocation, verifyUseCase } from './use-case.js';
+import { runServiceTrial } from './service-trial.js';
 
 const conflict = message => Object.assign(new Error(message), { status: 409 });
 const now = () => new Date().toISOString();
@@ -94,7 +95,16 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}, plan
   const lima = (args, options) => execute('limactl', args, { env, ...options });
   async function runFollowup(id, check) {
     const shell = ['shell', '--workdir=/', nameOf(id), ...guest];
+    let started = false;
     try {
+      if (get(id).useCase?.runtime) {
+        const status = await lima(['list', '--format={{.Status}}', nameOf(id)], { timeout: 8000 });
+        if (status.code === 0 && status.stdout.trim() === 'Stopped') {
+          const boot = await lima(['start', '--tty=false', nameOf(id)], { timeout: 180000 });
+          if (boot.code !== 0) throw Error('Could not start the retained VM.');
+          started = true;
+        }
+      }
       const revision = await lima([...shell, 'git', '-C', repoDir, 'rev-parse', 'HEAD'], { timeout: 10000 });
       if (revision.code !== 0 || revision.stdout.trim() !== check.commit)
         throw Error('Could not verify the saved revision in this VM. The command was not run.');
@@ -111,6 +121,13 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}, plan
     } catch (error) {
       check.state = 'interrupted';
       check.error = error.message;
+    }
+    if (started) {
+      const stopped = await lima(['stop', nameOf(id)], { timeout: 90000 });
+      if (stopped.code !== 0) {
+        check.state = 'interrupted';
+        check.error = 'Could not shut down the retained VM. Review its state before cleanup.';
+      }
     }
     check.finished = now();
     atomic(db, () => {
@@ -152,7 +169,10 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}, plan
         // Ignore implicit forwarding of other guest ports; reserve only the demo.
         const config = '.images |= map(select(.digest != null)) | .ssh.loadDotSSHPubKeys = false | .ssh.forwardAgent = false | .propagateProxyEnv = false | .portForwards = ' +
           JSON.stringify([{ guestPort: 8080, hostIP: '127.0.0.1', hostPort: port }, { guestIP: '0.0.0.0', proto: 'any', ignore: true }]);
-        await step('Boot VM', ['start', '--tty=false', '--name=' + name, '--mount-none', '--containerd=none', '--cpus=2', '--memory=2', '--disk=10', '--set', config, 'template:ubuntu-24.04'], 'Ubuntu 24.04 · 2 CPUs · 2 GiB RAM · 10 GiB disk limit', 900_000);
+        const [cpus, memory, disk] = /\/(?:hindsightai|vectorize-io)\/hindsight$/i.test(job.url) ? [3,5,14] : [2,2,10];
+        await step('Boot VM', ['start', '--tty=false', '--name=' + name, '--mount-none', '--containerd=none',
+          '--cpus=' + cpus, '--memory=' + memory, '--disk=' + disk, '--set', config, 'template:ubuntu-24.04'],
+          `Ubuntu 24.04 · ${cpus} CPUs · ${memory} GiB RAM · ${disk} GiB disk limit`, 900_000);
         await step('Prepare guest', [...shell, 'sudo', '-n', 'bash', '-c', setup], 'Create isolated trial account and install Git and network rules');
         await step('Clone repository', [...shell, ...guest, 'git', 'clone', '--depth=1', '--', job.url, repoDir], 'git clone --depth=1 ' + job.url);
       }
@@ -173,9 +193,22 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}, plan
         const files = new Set(tree.code === 0 && !tree.truncated ? tree.stdout.split('\0')
           .filter(row => /^100(?:644|755) blob /.test(row)).map(row => row.slice(row.indexOf('\t') + 1)) : []);
         const docs = job.sourceReadme ? { README: job.sourceReadme } : {};
-        job.useCase = await plan(files, { docs }, job.needText, signal);
+        for (const file of ['package.json', 'index.html', 'main.py', 'app.py', 'src/App.tsx', 'src/App.jsx', 'src/App.vue', 'app.js']) {
+          if (!files.has(file)) continue;
+          const result = await lima(inRepo('git show HEAD:' + file + ' | head -c 4500'), { signal, timeout: 8000, limit: 5000 });
+          if (result.code === 0 && !result.truncated) docs[file] = result.stdout;
+        }
+        job.useCase = await plan(files, { docs, url: job.url }, job.needText, signal);
         signal.throwIfAborted();
         save(job);
+        if (job.useCase.runtime && job.useCase.state === 'planned') {
+          job.useCase = await runServiceTrial(job.useCase, { shell, inRepo, step,
+            save(update) { Object.assign(job.useCase, update); save(job); } });
+          await step('Shut down VM', ['stop', name], 'Keep the disk for follow-ups and release memory', 90000);
+          job.state = 'ready';
+          job.phase = 'Trial complete · VM shut down';
+          return;
+        }
       }
       if (recipe.packages.length) {
         const packages = recipe.packages.join(' ');
@@ -223,7 +256,7 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}, plan
       if (checkError) job.checkFailed = true;
     } catch (error) {
       if (job.useCase?.state === 'planned')
-        job.useCase = { ...job.useCase, state: 'open', error: 'The VM stopped before verification finished.' };
+        job.useCase = { ...job.useCase, state: 'open', error: signal.aborted ? 'Trial stopped.' : error.message };
       job.phase = 'Stopping VM';
       save(job);
       const stopped = await lima(['stop', '--force', name], { timeout: 90_000 });
@@ -326,7 +359,7 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}, plan
     },
     continueTrial(id, test = '') {
       const job = get(id);
-      if (job.state !== 'ready' || job.deleted || !job.commit || job.port || job.followups?.length || job.steps.some(s => s.label === 'Run check'))
+      if (job.state !== 'ready' || job.deleted || !job.commit || job.port || job.useCase?.runtime || job.followups?.length || job.steps.some(s => s.label === 'Run check'))
         throw conflict('This VM is not awaiting a first functional check.');
       if (typeof test !== 'string' || test.length > 2000 || test.includes('\0')) throw Error('Invalid guest command.');
       job.commands.test = test.trim();

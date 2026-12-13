@@ -48,6 +48,8 @@ export function caseStatus(check) {
 export function sampleResult(check) {
   const record = check?.checks?.[0];
   if (!record || record.error || !record.actual || !check.example) return '';
+  if (check.state === 'verified' && check.method === 'browser') return 'Both entries were visible after the page reloaded.';
+  if (check.state === 'verified' && check.example.stored) return 'Both questions retrieved the right fact first after a service restart.';
   let input = check.example.input, output = record.actual.trim();
   if (check.method?.endsWith('-function')) {
     const args = JSON.parse(input);

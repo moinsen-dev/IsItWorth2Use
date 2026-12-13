@@ -61,7 +61,7 @@ try {
   await bundle('public/app.js', 'public/app.js', true);
   for (const name of [
     'public/index.html', 'public/style.css', 'public/shell.css', 'public/stars.css', 'public/community.css',
-    'examples/mimvox.json', 'src/star-vectors.py', 'runner/Dockerfile', 'runner/trial-files.py',
+    'examples/mimvox.json', 'src/star-vectors.py', 'runner/Dockerfile', 'runner/trial-files.py', 'runner/service-probe.py',
     'runner/mimvox-import.py', 'runner/corvinos-feedback.py', 'runner/nakama-demo.mjs',
     'skills/evaluate-repository/SKILL.md', 'skills/find-project-tools/SKILL.md', 'skills/review-evidence/SKILL.md',
   ]) await include(name, await readFile(name));

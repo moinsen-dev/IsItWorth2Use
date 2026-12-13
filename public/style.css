@@ -1136,11 +1136,12 @@ main:has(.workbench) {
 .use-sample { background:var(--surface); padding:.9rem; min-width:0; border:1px solid var(--line); border-radius:6px }
 .use-sample dl, .use-sample dd { margin:0 }
 .use-sample dt { margin-top:.6rem }
-.use-sample code, .use-sample pre { white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word }
+.use-sample dd, .use-sample pre { white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word }
 .use-case blockquote { margin:.65rem 0; padding-left:.9rem; border-left:2px solid var(--line) }
 .use-case h3 { text-wrap:balance }
 .use-case details + p { margin-top:.85rem }
-.use-sample code { white-space:break-spaces }
+.use-sample dd { white-space:break-spaces }
+.use-sample samp { display:inline-block; font-size:.94em; font-weight:600 }
 .use-case[data-state="verified"] .use-sample span { color:var(--green) }
 .report-head a { display:inline-block; max-width:100%; overflow-wrap:anywhere; padding-block:.2rem }
 .bench-open .brief-label { margin-inline-start:.35rem }

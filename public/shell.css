@@ -1329,7 +1329,9 @@ body:has(.review-dialog[open]) { overflow: hidden; }
 .chat-turn p { white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0 .85rem; }
 [data-review] dt { font-weight: 650; }
 [data-review] dd { margin: .25rem 0 .9rem; }
-.advisor-ref { font-size: inherit; }
+.advisor-ref { font-size: inherit; margin-right: .55rem; min-height: 2rem; }
+[data-service-decision] { margin: .55rem 0; }
+.vm-form summary { cursor: pointer; }
 
 .report-head time { white-space: nowrap; }
 .report-head a + a, .report-head button { margin-inline-start: .45rem; }

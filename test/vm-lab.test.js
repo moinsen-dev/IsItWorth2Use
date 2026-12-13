@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as pause } from 'node:timers/promises';
 import { createVmLab } from '../src/vm-lab.js';
+import { planVmUseCase } from '../src/service-plan.js';
 
 const repo = { id: 'public-repo', url: 'https://github.com/example/public-repo' };
 const ok = (stdout = '') => ({ code: 0, stdout, stderr: '', ms: 1 });
@@ -171,4 +172,50 @@ test('automatic VM trial freezes both expected values and runs a package CLI off
     assert.ok(args.includes('slugify') && args.includes('-m'));
     assert.ok(!args.includes('green-day') && !args.includes('test-name'));
   }
+});
+
+test('a nested memory API takes precedence over npm and its retained VM wakes only for a follow-up', async t => {
+  const home = await mkdtemp(join(tmpdir(), 'worth-api-vm-'));
+  const db = new DatabaseSync(':memory:');
+  t.after(async () => { db.close(); await rm(home,{recursive:true,force:true}); });
+  const url = 'https://github.com/hindsightai/hindsight';
+  const calls = [];
+  let blocked = false;
+  const execute = async (_cmd, args) => {
+    calls.push(args);
+    const command = args.at(-1);
+    if (args[0] === '--version') return ok('limactl version 2.3.1');
+    if (args[0] === 'list') return ok('Stopped');
+    if (command.endsWith('git rev-parse HEAD') || command === 'HEAD') return ok('a'.repeat(40));
+    if (command.includes('git ls-tree --name-only')) return ok('Hindsight is an agent memory system. retain / recall / reflect');
+    if (command.includes('echo static;')) return ok('node');
+    if (command.endsWith('git ls-tree -rz HEAD')) return ok('100644 blob abcd\thindsight-api-slim/pyproject.toml\0');
+    if (args.includes('-I')) {
+      const action = args.at(-2);
+      if (action === 'ready') return ok('true');
+      if (action === 'before') return ok('[null,null]');
+      if (action === 'write') return ok('[true,true]');
+      if (blocked) return { ...ok(), code: 1, stderr: 'unavailable' };
+      const {useCase} = JSON.parse(db.prepare('SELECT data FROM vm_trials ORDER BY rowid DESC').get().data);
+      return ok(JSON.stringify([useCase.example.stored, useCase.control.stored]));
+    }
+    return ok();
+  };
+  const lab = createVmLab(db, home, execute, undefined, (files, evidence, need, signal) =>
+    planVmUseCase({}, files, evidence, need, signal, async () => { throw Error('offline'); }));
+  const saved = await finished(lab, (await lab.start({ ...repo, url })).id);
+  assert.equal(saved.useCase.state, 'verified');
+  assert.ok(!calls.some(args => args.join(' ').includes('npm install')));
+  assert.equal(calls.at(-1)[0], 'stop');
+  assert.throws(() => lab.continueTrial(saved.id), /not awaiting/);
+  lab.followup(saved.id, {key:crypto.randomUUID(),question:'Check the revision?',criterion:'Same revision',command:'git rev-parse HEAD'});
+  await pause(10);
+  assert.deepEqual(calls.slice(-5).map(a => a[0]), ['list','start','shell','shell','stop']);
+  assert.equal(lab.get(saved.id).followups[0].state,'complete');
+  blocked = true;
+  const failed = await finished(lab, (await lab.start({ id: 'another', url })).id);
+  assert.equal(failed.state, 'failed');
+  assert.equal(failed.useCase.state, 'open');
+  assert.equal(failed.useCase.restarted, true);
+  assert.match(failed.useCase.error, /Check first results/);
 });

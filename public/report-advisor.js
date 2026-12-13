@@ -14,7 +14,7 @@ function answerHtml(text) {
       : '<p>' + lines.map(inline).join('<br>') + '</p>';
   }).join('');
 }
-export function mountAdvisor(root, path, vm, followup = false) {
+export function mountAdvisor(root, path, vm, followup = false, serviceDecision) {
   root.innerHTML = `${vm ? '<section class="card section" data-review><h2>Should I use it?</h2><p role="status">Reading the trial assessment…</p></section>' : ''}
     <section class="card section report-chat"><h2>Ask Codex about this trial</h2>
       <p class="hint">Your local Codex CLI sends your question, trial evidence and recent messages to Codex. The conversation is saved with this report.</p>
@@ -50,7 +50,7 @@ export function mountAdvisor(root, path, vm, followup = false) {
       return vm && item.step != null
         ? `<button type="button" class="subtle advisor-ref" data-step="${item.step}">${esc(label)}</button>`
         : `<button type="button" class="subtle advisor-ref" data-citation="${esc(citation)}">${esc(label)}</button>`;
-    }).join(' · ');
+    }).join(' ');
     const r = data.review;
     const reviewedCheck = data.followups?.find(f => f.key === r?.followupKey);
     const observed = measuredLine(reviewedCheck);
@@ -58,7 +58,12 @@ export function mountAdvisor(root, path, vm, followup = false) {
     if (vm && lastReview !== reviewKey) {
       lastReview = reviewKey;
       const result = r?.result;
-      root.querySelector('[data-review]').innerHTML = `<p class="metadata">VM RESULT · ${esc(data.outcome)}</p><h2>${esc(result?.decision || 'Should I use it?')}</h2>
+      const headline = serviceDecision && result && !r.followupKey;
+      if (serviceDecision) {
+        serviceDecision.hidden = !headline;
+        serviceDecision.textContent = headline ? result.decision : '';
+      }
+      root.querySelector('[data-review]').innerHTML = `<p class="metadata">${headline ? 'AI ASSESSMENT · ' + esc(names[r.provider]) : 'VM RESULT · ' + esc(data.outcome)}</p><h2>${headline ? 'Evidence and limits' : esc(result?.decision || 'Should I use it?')}</h2>
         ${result ? `${answerHtml(result.use)}
           <dl>${result.comparison ? `<dt>What changed after the follow-up</dt><dd>${esc(result.comparison)}</dd>` : ''}
           ${observed ? `<dt>Measured in this VM${reviewedCheck.finished ? ' · ' + esc(when(reviewedCheck.finished)) : ''}</dt><dd><samp>${esc(observed)}</samp></dd>` : ''}

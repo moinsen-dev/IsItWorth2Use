@@ -40,6 +40,7 @@ function taskState({ taskId, updated, job }, base) {
       status,
       error,
       trial: trial && { state: trial.state, scope: trial.scope },
+      useCase: job.useCase,
       assessment,
       score: breakdown(assessment),
     };

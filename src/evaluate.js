@@ -10,6 +10,7 @@ import { nakamaImages } from './nakama.js';
 import { runnerImage } from '../runner/image.js';
 import { seasonTrial } from './followup.js';
 import { assess, assessSeason } from './assess.js';
+import { planUseCase } from './use-case.js';
 
 async function review(store, job, getAssessment) {
   job.status = 'auswertung';
@@ -67,10 +68,24 @@ export async function evaluate(store, home, job, signal, environment) {
       signal?.throwIfAborted();
       const runTests = job.environment?.state !== 'sources' &&
         (!environment || await environment.check(job, requiredImages(source, job, health.release?.tag)));
+      if (runTests && !job.followup && !job.revisit) {
+        job.useCase = { state: 'planning' };
+        store.save(job);
+        job.useCase = await planUseCase(job.profile, source.files, source.evidence,
+          job.need?.mode === 'confirmed' ? job.need.text : undefined, signal);
+        signal?.throwIfAborted();
+        store.save(job);
+      }
       job.trial = runTests
         ? await automatedTrial(store, job, source, health, { signal })
         : { state: 'ungeprüft', scope: 'Source analysis only', log: 'You chose source analysis only. No installation, software test or demo was run.' };
       signal?.throwIfAborted();
+      if (job.trial.useCase) {
+        job.useCase = job.trial.useCase;
+        delete job.trial.useCase;
+      } else if (job.useCase?.state === 'planned') {
+        job.useCase = { ...job.useCase, state: 'open', error: 'Setup stopped before the examples could run.' };
+      }
       await review(store, job, () => assess(job, { ...source.evidence, engineering: job.engineering }, undefined, signal));
     }
   } catch (e) {
@@ -85,6 +100,8 @@ export async function evaluate(store, home, job, signal, environment) {
     delete job.assessment;
   }
   job.finished = new Date().toISOString();
+  if (['planning', 'planned'].includes(job.useCase?.state))
+    job.useCase = { ...job.useCase, state: 'open', error: 'The trial ended before verification finished.' };
   store.save(job, null);
   return job;
 }

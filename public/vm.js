@@ -1,4 +1,5 @@
 import { mountAdvisor } from './report-advisor.js';
+import { useCaseView } from './use-case.js';
 import { api, esc, when } from './common.js';
 import { repoUrl } from './repository-url.js';
 
@@ -26,6 +27,7 @@ export async function vmLabView(main, space, repoId, current, provider) {
       : `<form class="card vm-form" id="vm-start"><h2>Start a VM trial</h2>
       <label>Public repository<input name="url" required maxlength="250" placeholder="GitHub URL or owner/name" value="${esc(repo ? name(repo.url) : '')}"></label>
       ${repo?.vmTrial?.next ? `<p><b>Suggested check from the last trial</b><br>${esc(repo.vmTrial.next)}<br><small>Automatic setup runs the detected tests. Customize commands to test this suggestion.</small></p>` : ''}
+      <p class="hint">With automatic setup, the AI selects a documented use and predicts two outputs. The VM runs supported examples offline. Custom commands replace this check.</p>
       <details><summary>Customize commands</summary>
       <p>By default the lab installs npm or Python packages, runs detected npm, Python or Rust tests and starts an npm or static HTML demo. Your selected AI reviews the evidence after the trial. Override a step below. Commands run in the repository as an unprivileged Linux user.</p>
       <label>Install command<input name="install" maxlength="2000" spellcheck="false" placeholder="Automatic"></label>
@@ -67,6 +69,7 @@ export async function vmReportView(main, id, current, followup = false) {
     <div class="report-head"><p class="metadata">VM TRIAL REPORT · <time>${esc(when(job.created))}</time></p><h1>${esc(name(job.url))}</h1>
     <a href="#repo/${esc(job.repoId)}">Repository details</a>
     ${job.commit ? ` · <a href="${esc(job.url)}/tree/${esc(job.commit)}" target="_blank" rel="noreferrer">Revision ${esc(job.commit.slice(0, 10))}</a>` : ''}</div>
+    ${useCaseView(job.useCase, job.commit)}
     <section class="card" data-vm-controls><h2>${esc(job.phase)}</h2><p>${esc(state(job))}</p>
     ${job.deleted ? `<p>VM files removed on ${esc(when(job.deleted))}. Their allocated size before removal was ${size(job.allocatedBytes)}. The report is saved here.</p>`
       : `${job.state === 'ready' && job.port ? `<p>HTTP check passed on guest port 8080. <a href="${path}/demo" target="_blank" rel="noreferrer">Open demo in browser ↗</a></p>` : ''}

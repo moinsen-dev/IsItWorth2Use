@@ -164,7 +164,7 @@ export function updateShell(route, section, workspace, settings, system, id) {
   context.textContent =
     (project ? 'For ' + project.name + ' · ' : '') +
     (profile
-      ? 'Assessment with ' +
+      ? 'Use case selection and assessment with ' +
         (system.providers[profile.provider]?.label || profile.provider) +
         (!project && !profile.includeKajuto && space.projects.some(p => p.kajutoPresent)
           ? ' · Uses linked projects or selects matches from Kajuto.'

@@ -439,7 +439,7 @@ try {
     followupStore.close();
   }
   await page.goto(origin + '/#probe/' + seed.id);
-  await page.getByRole('link', { name: 'Go to the next trial' }).click();
+  await page.getByRole('link', { name: 'Suggested follow-up' }).click();
   assert.equal(await page.locator('#next-trial').evaluate((el) => el === document.activeElement), true);
   const followupResponse = page.waitForResponse(
     (r) => r.request().method() === 'POST' && r.url().endsWith('/followup'),
@@ -1049,6 +1049,26 @@ try {
   await page.goBack();
   await lookup.waitFor();
   assert.equal(await lookup.inputValue(), 'typo-tolerant place search');
+  const demoStore = openStore(home, { communityUrl });
+  try {
+    const example = demoStore.start('https://github.com/example/converter');
+    demoStore.save({ ...example, status:'teilweise', finished:new Date().toISOString(),
+      trial:{state:'ungeprüft', scope:'No suite'},
+      useCase:{task:'Normalize fruit labels', state:'verified', matches:2, limit:'Two inputs only.',
+        method:'node-cli', args:['@input'], entry:'index.js', format:'text', source:'README', quote:'Uppercase names',
+        reason:'Check the main command.',example:{input:'apple',expected:'APPLE'},control:{input:'pear',expected:'PEAR'},
+        checks:[{name:'example',matched:true,actual:'APPLE'},{name:'control',matched:true,actual:'PEAR'}]}
+    }, null);
+  } finally { demoStore.close(); }
+  await page.reload();
+  await lookup.fill('fruit labels');
+  await located.getByText('2/2 examples matched').waitFor();
+  await located.getByRole('link', {name:/Open report/}).click();
+  await page.locator('.use-case summary').click();
+  assert.equal(await page.locator('.use-sample').count(),2);
+  assert.match(await page.locator('.use-samples').innerText(),/PEAR/);
+  await page.goBack();
+  await lookup.waitFor();
   const single = 'https://github.com/example/one-click';
   const savedSingle = await page.request.post(origin + '/api/repositories', { data: { url: single } });
   assert.ok(savedSingle.ok());

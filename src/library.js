@@ -111,6 +111,7 @@ export function createLibrary(db, normalizeUrl) {
     data ->> '$.assessment.keyQuestions.problem.text' AS problem,
     data ->> '$.assessment.benefitObservation.explanation' AS observation,
     data ->> '$.assessment.benefitPlan.task' AS proposedTask,
+    data -> '$.useCase' AS useCase,
     data ->> '$.assessment.next' AS nextCheck,
     data ->> '$.assessment.limits[0]' AS limitation,
     data ->> '$.assessment.summary' AS summary,
@@ -145,7 +146,11 @@ export function createLibrary(db, normalizeUrl) {
       decisions.map((event) => ({ ...event, result: JSON.parse(event.result) })),
       (event) => event.repoId,
     );
-    for (const run of runs) run.assessedProjects = JSON.parse(run.assessedProjects);
+    for (const run of runs) {
+      run.assessedProjects = JSON.parse(run.assessedProjects);
+      if (run.useCase) run.useCase = JSON.parse(run.useCase);
+      else delete run.useCase;
+    }
     const byRepo = Map.groupBy(runs, (run) => run.repositoryId);
     const reviews = Map.groupBy(
       q(

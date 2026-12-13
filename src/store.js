@@ -11,6 +11,7 @@ import { profileSchema } from './profile.js';
 
 import { createReportAdvisor, vmSummary } from './report-advisor.js';
 import { createVmLab } from './vm-lab.js';
+import { planUseCase } from './use-case.js';
 import { repoUrl } from './repository-url.js';
 import { preparePreference } from './need.js';
 import { scoringNeed } from './reevaluation.js';
@@ -76,7 +77,9 @@ export function openStore(home, { communityUrl } = {}) {
     const saved = JSON.parse(db.prepare('SELECT body FROM settings WHERE id=1').get()?.body ?? 'null');
     return saved && { ...saved, locale: 'en', projects: library.manualProjects() };
   }
-  const vm = createVmLab(db, home, undefined, id => advisor.review(id));
+  const vm = createVmLab(db, home, undefined, id => advisor.review(id),
+    (files, evidence, need, signal) =>
+      planUseCase({ provider: profile()?.provider || 'codex' }, files, evidence, need, signal));
   const advisor = createReportAdvisor(db, (kind, id) => {
     if (kind === 'vm') return vm.get(id);
     const job = store.get(id);

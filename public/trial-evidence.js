@@ -33,7 +33,34 @@ export function vmFinding(vm) {
   if (vm.state !== 'ready') return vm.phase;
   if (vm.checking) return 'Running follow-up';
   if (vm.reviewing) return 'Reviewing results';
-  return vm.decision || vm.outcome || vm.phase;
+  return (!vm.question && caseStatus(vm.useCase)) || vm.decision || vm.outcome || vm.phase;
+}
+
+export function caseStatus(check) {
+  if (!check) return '';
+  if (check.state === 'planning') return 'Choosing a use case…';
+  if (check.state === 'planned') return 'Testing the use case…';
+  if (check.state === 'verified') return '2/2 examples matched';
+  if (check.state === 'mismatch') return 'Output mismatch · ' + check.matches + '/2 matched';
+  return check.task ? 'Use case unverified' : '';
+}
+
+export function sampleResult(check) {
+  const record = check?.checks?.[0];
+  if (!record || record.error || !record.actual || !check.example) return '';
+  let input = check.example.input, output = record.actual.trim();
+  if (check.method?.endsWith('-function')) {
+    const args = JSON.parse(input);
+    if (typeof args[0] === 'string') input = args[0];
+    const value = JSON.parse(output);
+    if (typeof value === 'string') output = value;
+  }
+  if (input.length + output.length > 130) return '';
+  return input.trim() + ' → ' + output;
+}
+
+export function caseLimit(check) {
+  return check?.error || check?.checks?.find(c => c.error)?.error || check?.limit || check?.reason;
 }
 
 export function vmLimit(vm) {
@@ -57,15 +84,15 @@ export function excerpt(text, last = false) {
 }
 
 export function runTask(run) {
-  return run?.measurements?.[0]?.subject || run?.followupQuestion || run?.needText || run?.problem || run?.purpose;
+  return run?.measurements?.[0]?.subject || run?.useCase?.task || run?.followupQuestion || run?.needText || run?.problem || run?.purpose;
 }
 
 export function runResult(run) {
-  return run?.measurements?.[0]?.result || run?.observation || run?.followupFinding;
+  return run?.measurements?.[0]?.result || run?.useCase?.task || run?.observation || run?.followupFinding;
 }
 
 export function runLimit(run) {
-  const text = run?.measurements?.[0]?.limitation || run?.nextCheck || run?.limitation;
+  const text = run?.measurements?.[0]?.limitation || caseLimit(run?.useCase) || run?.nextCheck || run?.limitation;
   return text?.replace(/^Open question:\s*/i, '');
 }
 
@@ -100,6 +127,7 @@ export function searchTerms(text) {
 
 export function reportFields(run) {
   return [run.question, run.use, run.decision, run.measured, run.finding, run.limitation, run.next,
+    run.useCase?.task, run.useCase?.quote, run.useCase?.limit, caseStatus(run.useCase),
     run.needText, run.followupQuestion, run.followupFinding, run.followupProject, run.problem,
     run.observation, run.proposedTask, run.purpose, run.nextCheck, run.summary, run.testScope, run.scenarioScope,
     ...(run.assessedProjects || []),

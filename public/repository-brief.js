@@ -2,7 +2,8 @@ import { esc, when } from './common.js';
 import { locale, localStatus, number, tr } from './language.js';
 import { leagueVerdict, practiceVerdict } from './followup.js';
 import { projectIndex } from './project-matches.js';
-import { latestVM, shortQuestion, vmFinding, vmLimit } from './trial-evidence.js';
+import { caseStatus, latestVM, shortQuestion, vmFinding, vmLimit } from './trial-evidence.js';
+import { useCaseView } from './use-case.js';
 
 const labels = { documented: 'Documented', tested: 'Tested here', open: 'Open', proposed: 'Proposed check', recorded: 'Measured separately' };
 const date = (iso) => new Date(iso).toLocaleDateString(locale, { dateStyle: 'medium' });
@@ -28,6 +29,8 @@ function benefitEvidence(job, example) {
         <code>${esc(check.command)}</code><pre>${esc(check.output)}</pre></details>`
     ).join('') + (proposed ? `<details><summary>Another way to measure it</summary>${proposed}</details>` : '');
   }
+  if (job.useCase?.task)
+    return answer('proposed', 'To measure time saved, repeat the same task with your current workflow. Compare correct results, hands-on time and corrections.');
   const observed = job.assessment?.benefitObservation;
   if (!example && observed?.quote) return answer('tested', observed.explanation) +
     `<blockquote>${esc(observed.quote)}</blockquote>` + (proposed || '');
@@ -142,10 +145,17 @@ function tests(repo, { runs, official, practice, software, scenario }) {
   const lines = [];
   const vm = repo.vmTrial;
   if (vm) {
-    const tested = ['Check passed', 'Check failed', 'HTTP demo responded'].includes(vm.outcome);
-    const evidence = [shortQuestion(vm.question), vm.measured || vm.finding || vmFinding(vm)].filter(Boolean).join(' · ');
+    const tested = ['Check failed', 'HTTP demo responded', 'Use case verified', 'Output mismatch'].includes(vm.outcome) || !!vm.measured;
+    const evidence = [shortQuestion(vm.question) || vm.useCase?.task, vm.measured || vm.finding || vmFinding(vm)].filter(Boolean).join(' · ');
     lines.push(answer(tested ? 'tested' : 'open', evidence, '#vm/' + vm.id, 'VM report · ' + date(vm.testedAt)));
     if (vmLimit(vm)) lines.push(open(vmLimit(vm)));
+  }
+  const automatic = runs.find(r => r.useCase?.task);
+  if (automatic && !repo.report) {
+    const check = automatic.useCase;
+    lines.push(answer(['verified', 'mismatch'].includes(check.state) ? 'tested' : 'open',
+      caseStatus(check) + ' · ' + check.task, '#probe/' + automatic.id, 'Report · ' + date(automatic.created)));
+    lines.push(open(check.limit));
   }
   const measured = runs.find(r => r.measurements?.length);
   if (measured) {
@@ -320,7 +330,8 @@ export function repositoryBrief(repo, hint) {
   const what = question('What is it?', description);
   const vm = latestVM(repo);
   const run = checks.runs.find(r => r.problem);
-  const use = vm?.use && vm.outcome === 'Check passed'
+  const use = vm?.use && (vm.outcome === 'Use case verified' ||
+    (vm.measured && vm.decision === 'Try for this use'))
     ? answer('tested', vm.use, '#vm/' + vm.id, 'VM report')
     : run ? answer('documented', run.problem, '#probe/' + run.id, 'Trial report') : '';
   const problem = question('What problem does it solve?', use || sourced('problem') ||
@@ -340,7 +351,8 @@ export function repositoryBrief(repo, hint) {
     let setup = sourceAnswer(repo.report.assessment?.installation);
     if (doc && install) {
       const brew = install.commands?.find(command => command.startsWith('brew install '));
-      setup += answer('documented', install.instruction || (brew ? 'With Homebrew installed, run the command below.' : install.heading), doc + '#L' + install.line, 'README ↗');
+      if (!setup || install.instruction || brew)
+        setup += answer('documented', install.instruction || (brew ? 'With Homebrew installed, run the command below.' : install.heading), doc + '#L' + install.line, 'README ↗');
       if (install.commands?.length) {
         const commands = install.commands.map(command => command.replace(/^([\w./:@= \t-]+?)\s+#\s*or:.*$/i, '$1'));
         setup += `<pre class="install-command"><code>${esc(commands.join('\n'))}</code></pre><button type="button" class="subtle copy-install" data-copy-install>Copy command${commands.length > 1 ? 's' : ''}</button><span class="copy-status" role="status"></span>`;
@@ -350,6 +362,7 @@ export function repositoryBrief(repo, hint) {
     const benefit = sourced('problem') || (purpose ? excerpt(purpose, '') : description);
     return `<section class="card report-brief" aria-labelledby="report-questions">
       <h2 id="report-questions">Using this tool</h2>
+      ${useCaseView(repo.report.useCase, repo.report.commit)}
       <dl class="brief-questions tool-questions">
       ${question('What can I use it for?', benefit)}
       ${question('How do I install it?', setup)}

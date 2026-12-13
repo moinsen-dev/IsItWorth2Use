@@ -25,7 +25,7 @@ export function repositoryContext(url, workspace, stars) {
   const star = stars.find((r) => key(r.url) === address);
   const blocked = trialBlock(repo, star);
   if (!repo || star?.private) return { url: address, blocked };
-  const { id, need, reviewStatus, insight, history, links } = repo;
+  const { id, need, reviewStatus, insight, links } = repo;
   return {
     url: address,
     id,
@@ -34,8 +34,14 @@ export function repositoryContext(url, workspace, stars) {
     reviewStatus,
     links,
     assessment: insight && { ...insight, score: breakdown(insight) },
-    recentTrials: history.slice(0, 5),
+    recentTrials: recentTrials(repo, workspace.vmTrials).slice(0, 5),
   };
+}
+
+export function recentTrials(repo, vmTrials = []) {
+  const vms = vmTrials.filter(vm => vm.repoId === repo.id).map(vm => ({ ...vm, kind: 'vm' }));
+  const time = r => r.measurements?.[0]?.testedAt || r.testedAt || r.finished || r.created || '';
+  return [...repo.history, ...vms].sort((a, b) => time(b).localeCompare(time(a)));
 }
 
 export function searchStars({ query = '', project, limit = 8 }, workspace, rows) {

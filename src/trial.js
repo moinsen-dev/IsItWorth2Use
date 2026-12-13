@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { run } from './process.js';
 import { runnerImage } from '../runner/image.js';
 import { pytestCollectionBlocked } from '../public/trial-evidence.js';
+import { entryPoints, invocation, verifyUseCase } from './use-case.js';
 
 function goImage(docs) {
   const version = /^go\s+(\d+\.\d+)(?:\.\d+)?\s*$/m.exec(docs['go.mod'] || '')?.[1] || '1.26';
@@ -133,7 +134,11 @@ function plansFor(source, url, question, overrideDemo) {
 
 export function requiredImages(source, job, releaseTag) {
   const { trial, requested, nakama, demo } = plansFor(source, job.url, job.followup?.question);
-  return [trial?.image, ...(nakama && !requested ? nakamaImages(releaseTag) : [demo?.image])].filter(Boolean);
+  const images = [trial?.image, ...(nakama && !requested ? nakamaImages(releaseTag) : [demo?.image])].filter(Boolean);
+  if (!job.followup && !job.revisit && !images.includes(runnerImage) &&
+      entryPoints(source.files).some(p => /\.(?:[cm]?js|py)$/.test(p)) && !trial)
+    images.push(runnerImage);
+  return images;
 }
 export async function tryRepository(source, id, revisit, url, releaseTag, question, automation) {
   const { nakama, requested, demo, trial } = plansFor(source, url, question, automation?.demo);
@@ -152,8 +157,9 @@ export async function tryRepository(source, id, revisit, url, releaseTag, questi
     ];
   }
   let bundle, dependencyError;
+  const useCase = automation?.useCase;
   const needsBundle = (plan) => ['npm', 'node'].includes(plan?.command[0]);
-  if (needsBundle(trial) || needsBundle(demo)) {
+  if (needsBundle(trial) || needsBundle(demo) || useCase?.method.startsWith('node')) {
     try {
       bundle = await nodeBundle(source);
       if (bundle && automation?.legacyPeers) bundle.legacyPeers = true;
@@ -183,6 +189,19 @@ export async function tryRepository(source, id, revisit, url, releaseTag, questi
   if (practical && !requested && !automation?.demo)
     practical.standardCheck = nakama ? 'nakama-demo' : 'demo';
   if (practical && (requested || !result.scenario)) result.scenario = practical;
+  if (useCase) {
+    const runtime = useCase.method.split('-')[0];
+    const prepared = runtime === 'node' ? bundle : runtime === 'python' ? automation.python : null;
+    const image = runtime === 'rust' ? 'rust:1-bookworm' : runtime === 'go' ? goImage(source.evidence.docs) : runnerImage;
+    result.useCase = await verifyUseCase(useCase, async (input, name) => {
+      if (runtime === 'node' && dependencyError) return { code: 78, stderr: dependencyError };
+      const step = await runTrial(prepared?.path || source.archive, id + '-' + name, {
+        title: useCase.task, image, command: invocation(useCase, input),
+        capture: true, runtime, signal: automation.signal,
+      }, prepared);
+      return step.captured || { code: null, stderr: step.log };
+    }, automation.signal);
+  }
   return result;
 }
 async function runSuite(source, id, revisit, nakama, trial, execute) {
@@ -298,7 +317,7 @@ export async function runTrial(archive, id, trial, bundle) {
     ...(python?.importPaths?.length
       ? ['-e', 'PYTHONPATH=' + python.importPaths.map((path) => '/tmp/work/' + path).join(':')]
       : []),
-    ...(trial.command[0] === 'go' || trial.command[0] === 'cargo'
+    ...(['go', 'rust'].includes(trial.runtime) || trial.command[0] === 'go' || trial.command[0] === 'cargo'
       ? [
           '--tmpfs',
           '/tmp/build:rw,exec,nosuid,nodev,size=384m,mode=1777',
@@ -334,17 +353,20 @@ export async function runTrial(archive, id, trial, bundle) {
     '180',
     'sh',
     '-c',
-    setup + '; result=$?; [ "$result" = 0 ] || exit 78; exec "$@"',
+    (trial.capture ? '{ ' + setup + '; } >&2' : setup) + '; result=$?; [ "$result" = 0 ] || exit 78; exec "$@"',
     'trial',
     ...trial.command,
   ];
   const result = await run('docker', [...docker, ...args], {
     inputFile: archive,
+    signal: trial.signal,
     onStdout: trial.onStdout,
     timeout: 205_000,
     limit: 9000,
   });
-  if (result.timedOut) await run('docker', [...docker, 'rm', '-f', name], { timeout: 10_000 });
+  if (result.timedOut || trial.signal?.aborted) await run('docker', [...docker, 'rm', '-f', name], { timeout: 10_000 });
+  trial.signal?.throwIfAborted();
+  if (trial.capture) return { captured: { ...result, seconds: Math.round(result.ms / 1000) } };
   const noRun = result.timedOut || [78, 124, 125, 126, 127, 137].includes(result.code) || result.code == null;
   const log = [result.stdout, result.stderr].filter(Boolean).join('\n').trim().slice(-11000);
   const empty = trial.command.includes('pytest')

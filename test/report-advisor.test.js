@@ -100,3 +100,24 @@ test('reassessing uses the follow-up output, persists the comparison and retries
   assert.equal(advisor.read('vm',job.id).canFollowup,false);
   assert.equal(advisor.read('vm',job.id).followups[0].before.use,result.use);
 });
+
+test('zero correct hits never unlock a positive decision, while a cited, measured follow-up can', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  for (const [hits, expected] of [[0,'Evidence insufficient'], [2,'Try for this use']]) {
+    const key = crypto.randomUUID();
+    const job = { ...vm, id:crypto.randomUUID(), followups:[{
+      key, question:'Do both labels match?', criterion:'2/2 expected', command:'compare',
+      code:0, state:'complete', output:hits + '/2 correct first hits'
+    }] };
+    const lab = createReportAdvisor(db, () => job, () => 'codex', async (_, format) => {
+      const proposed = {...result, decision:'Try for this use', comparison:'Two labels.', sources:['F-' + key]};
+      return format.safeParse(proposed).success ? proposed : format.parse({...proposed,decision:'Evidence insufficient'});
+    });
+    lab.review(job.id);
+    await flush();
+    const report = lab.read('vm',job.id);
+    assert.equal(report.outcome,'Command completed');
+    assert.equal(report.review.result.decision,expected);
+  }
+});

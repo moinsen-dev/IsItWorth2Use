@@ -70,7 +70,7 @@ serveStdio(() => {
   );
   tool(
     'get_repository_context',
-    'Read saved decisions, workbench score and recent trials for a GitHub URL or owner/repository.',
+    'Read decisions, personal score and recent standard and VM trials, including automatic use cases and their limits.',
     z.object({ url: z.string().max(250) }),
     true,
     (input) => request('/api/mcp/context', 'POST', input),

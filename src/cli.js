@@ -100,8 +100,12 @@ function printResult(name, data) {
       console.log(data.url + ' · ' + data.id);
       console.log('Collection: ' + (data.archived ? 'Archived · ' + data.archived.reason : 'Active'));
       console.log('Need: ' + (data.need.text || data.need.note || data.need.mode));
-      console.log('Trials: ' + data.history.length);
-      if (data.history[0]) console.log('Latest report: ' + labOrigin() + '/#probe/' + data.history[0].id);
+      console.log('Trials: ' + data.recentTrials.length);
+      if (data.recentTrials[0]) {
+        const latest = data.recentTrials[0];
+        console.log('Latest report: ' + labOrigin() + (latest.kind === 'vm' ? '/#vm/' : '/#probe/') + latest.id);
+        printUseCase(latest.useCase);
+      }
       break;
     case 'repo add': console.log('Saved ' + data.url + ' · ' + data.id); break;
     case 'repo update': console.log('Updated ' + data.url + ' · ' + (data.need.text || data.need.mode)); break;
@@ -112,12 +116,18 @@ function printResult(name, data) {
       break;
     case 'trial get':
       console.log(data.url + ' · ' + data.status + '\n' + labOrigin() + '/#probe/' + data.id);
+      printUseCase(data.useCase);
       if (data.trial) console.log([data.trial.scope, data.trial.state].filter(Boolean).join(' · '));
       if (data.assessment?.summary) console.log(data.assessment.summary);
       if (data.error) console.log(data.error);
       break;
     case 'trial cancel': console.log('Cancellation requested. Use trial get to check the run.'); break;
   }
+}
+
+function printUseCase(check) {
+  if (!check) return;
+  console.log(['Use case', check.state, check.task || check.reason, check.limit].filter(Boolean).join(' · '));
 }
 async function launch(command, args) {
   const packaged = process.env.ISITWORTH2USE_BUILD === 'installer';

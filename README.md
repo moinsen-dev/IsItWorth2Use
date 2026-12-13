@@ -63,6 +63,16 @@ Paste a GitHub URL or `owner/repository` and press **Enter** or **Run trial**. T
 
 Every trial report opens with **Using this tool**. It shows the claimed benefit, installation instructions linked to the inspected revision, and a way to measure the benefit without assigning a project. A proposed check describes a task and its success criterion. An observed outcome cites the actual test output. **Check evidence** opens the command and captured output of a separately recorded local check.
 
+### Automatic use case checks
+
+On a new **Run trial**, the selected AI looks for a useful task in the checked-out documentation or code. A confirmed need guides the choice but a project is optional. Before execution, the lab saves the source quote, two distinct inputs and predicted outputs, and the intended scope. This planning step uses the configured provider and can consume additional quota.
+
+The lab controls execution and compares outputs independently of the AI. Supported tasks use a tracked Node.js or Python command or exported function, or a root Rust or Go command with the required tools and dependencies available. Commands take text through stdin, an argument or a temporary file. Functions take JSON arguments. Only the inputs go to the sandbox. The comparison checks the full text (normalizing line endings and ignoring one final newline) or the parsed JSON value. The AI cannot submit a shell script for an automatic case.
+
+**2/2 examples matched** applies to the two displayed examples. **Output mismatch** means a prediction disagreed with the observed output. The prediction itself may need correction. Missing tools, truncated output, unavailable providers, unsupported layouts and unreadable results leave the question open. A passing test suite, successful command or HTTP response alone never verifies this task. A separate personal score still requires a confirmed need.
+
+**Compare inputs and outputs** shows the inputs, predictions, actual values and rationale. The standard runner uses temporary offline containers. A new automatic VM trial checks the examples in the guest with network access disabled for those commands. Custom VM commands, explicit follow-ups, archive retests and source-only reviews keep their own scope. Automatic examples remain local to the lab and its configured AI, outside the community contribution. CLI `repo get --json` and MCP `get_repository_context` include recent standard and VM findings in `recentTrials`.
+
 ## Community pool
 
 Open [Community pool](http://127.0.0.1:4382/#community) to search technical results by GitHub owner or repository. A visitor can also open the [public HTTPS view](https://isitworth2use.moinsen.dev/) without a lab, GitHub account or AI provider. A result in your workbench links to your saved decision. **Set up my trial** prepares the regular intake without starting a paid request.

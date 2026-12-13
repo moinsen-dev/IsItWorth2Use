@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from './store.js';
-import { repositoryContext, searchStars } from './mcp-library.js';
+import { recentTrials, repositoryContext, searchStars } from './mcp-library.js';
 import { githubUpdates, inspectArchiveChanges, inspectGithub } from './github.js';
 import { followupPlan } from './followup.js';
 import { trialEnvironment } from './trial-environment.js';
@@ -91,6 +91,7 @@ const assets = new Map([
   ['/workspace.js', ['public/workspace.js', 'text/javascript']],
   ['/report-advisor.js', ['public/report-advisor.js', 'text/javascript']],
   ['/vm.js', ['public/vm.js', 'text/javascript']],
+  ['/use-case.js', ['public/use-case.js', 'text/javascript']],
   ['/workbench.js', ['public/workbench.js', 'text/javascript']],
   ['/trial-evidence.js', ['public/trial-evidence.js', 'text/javascript']],
   ['/scoring.js', ['public/scoring.js', 'text/javascript']],
@@ -361,8 +362,12 @@ const server = http.createServer(async (req, res) => {
         return json(store.library.unlink(id, await body(req)));
       if (collection === 'repositories' && action === 'fits' && parts.length === 5 && req.method === 'POST')
         return json(store.library.recordFit(id, await body(req)));
-      if (collection === 'repositories' && req.method === 'GET' && parts.length === 4)
-        return json(store.library.repository(id));
+      if (collection === 'repositories' && req.method === 'GET' && parts.length === 4) {
+        const space = store.workspace();
+        const repo = space.repositories.find(r => r.id === id);
+        if (!repo) return json({ error: 'Repository not found.' }, 404);
+        return json({ ...repo, recentTrials: recentTrials(repo, space.vmTrials) });
+      }
       if (
         collection === 'repositories' &&
         action === 'updates' &&
@@ -395,7 +400,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && path === '/api/mcp/context') {
       const { url } = await body(req);
-      return json(repositoryContext(url, store.library.workspace(), store.stars.list()));
+      return json(repositoryContext(url, store.workspace(), store.stars.list()));
     }
     // A task handle grants access to one trial and never appears in the public run history.
     const task = /^\/api\/mcp\/tasks\/([\da-f-]{36})(\/cancel)?$/.exec(path);

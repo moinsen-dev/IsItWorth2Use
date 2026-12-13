@@ -58,13 +58,13 @@ export function mountAdvisor(root, path, vm, followup = false) {
     if (vm && lastReview !== reviewKey) {
       lastReview = reviewKey;
       const result = r?.result;
-      root.querySelector('[data-review]').innerHTML = `<p class="metadata">VM RESULT · ${esc(data.outcome)}</p><h2>Should I use it?</h2>
-        ${result ? `<h3>${esc(result.decision)}</h3><p>${esc(result.use)}</p>
+      root.querySelector('[data-review]').innerHTML = `<p class="metadata">VM RESULT · ${esc(data.outcome)}</p><h2>${esc(result?.decision || 'Should I use it?')}</h2>
+        ${result ? `${answerHtml(result.use)}
           <dl>${result.comparison ? `<dt>What changed after the follow-up</dt><dd>${esc(result.comparison)}</dd>` : ''}
           ${observed ? `<dt>Measured in this VM${reviewedCheck.finished ? ' · ' + esc(when(reviewedCheck.finished)) : ''}</dt><dd><samp>${esc(observed)}</samp></dd>` : ''}
-          <dt>What remains open</dt><dd>${esc(result.limitation)}</dd>
-          <dt>What the trial showed</dt><dd>${esc(result.finding)}</dd>
-          <dt>Next useful check</dt><dd>${esc(result.next)}</dd></dl>
+          <dt>What the trial showed</dt><dd>${answerHtml(result.finding)}</dd>
+          <dt>What remains open</dt><dd>${answerHtml(result.limitation)}</dd>
+          <dt>Next useful check</dt><dd>${answerHtml(result.next)}</dd></dl>
           <small>${esc(names[r.provider])} · ${references(r)}</small>`
         : r?.state === 'working' ? `<p role="status">${esc(names[r.provider])} is reviewing the recorded results…</p>`
         : `<p>${esc(r?.error || 'Request an assessment of this saved trial.')}</p><button type="button" data-review-start>${r ? 'Retry assessment' : 'Assess this trial'}</button>`}`;

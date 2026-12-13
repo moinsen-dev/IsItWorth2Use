@@ -190,7 +190,7 @@ export async function automatedTrial(
       job.url,
       health.release?.tag,
       job.followup?.question,
-      options,
+      job.useCase?.state === 'planned' ? { ...options, useCase: job.useCase, signal } : options,
     );
   };
   const standard = () =>

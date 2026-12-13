@@ -6,6 +6,7 @@ import { run } from './process.js';
 import { repoUrl } from './repository-url.js';
 import { z } from 'zod';
 import { atomic } from './library.js';
+import { invocation, verifyUseCase } from './use-case.js';
 
 const conflict = message => Object.assign(new Error(message), { status: 409 });
 const now = () => new Date().toISOString();
@@ -78,7 +79,7 @@ const defaults = {
   other: { packages: [], install: '', test: '', demo: '' },
 };
 
-export function createVmLab(db, home, execute = run, afterTrial = () => {}) {
+export function createVmLab(db, home, execute = run, afterTrial = () => {}, plan) {
   db.exec(`CREATE TABLE IF NOT EXISTS vm_trials(id TEXT PRIMARY KEY, repo_id TEXT NOT NULL, data TEXT NOT NULL)`);
   db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS vm_per_repo ON vm_trials(repo_id) WHERE json_extract(data,'$.deleted') IS NULL`);
   const root = join(home, 'vms');
@@ -165,6 +166,17 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}) {
       const kind = await step('Inspect project', inRepo(detect), 'Check root manifests, Cargo.toml and index.html');
       const recipe = defaults[kind];
       if (!recipe) throw Error('Could not identify the project layout.');
+      if (plan && !resume && !Object.values(job.commands).some(Boolean)) {
+        job.phase = 'Choosing a practical use case';
+        save(job);
+        const tree = await lima(inRepo('git ls-tree -rz HEAD'), { signal, timeout: 10000, limit: 3_000_000 });
+        const files = new Set(tree.code === 0 && !tree.truncated ? tree.stdout.split('\0')
+          .filter(row => /^100(?:644|755) blob /.test(row)).map(row => row.slice(row.indexOf('\t') + 1)) : []);
+        const docs = job.sourceReadme ? { README: job.sourceReadme } : {};
+        job.useCase = await plan(files, { docs }, job.needText, signal);
+        signal.throwIfAborted();
+        save(job);
+      }
       if (recipe.packages.length) {
         const packages = recipe.packages.join(' ');
         await step('Install guest tools', [...shell, 'sudo', '-n', 'bash', '-ec',
@@ -179,6 +191,21 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}) {
       }
       const demo = job.commands.demo || (kind === 'node' && !scripts.start ? '' : recipe.demo);
       if (install && !(resume && job.steps.some(s => s.label === 'Install repository' && s.code === 0))) await step('Install repository', inRepo(install), install);
+      if (!resume && job.useCase?.state === 'planned') {
+        const selected = job.useCase;
+        // The fixed guest wrapper drops privileges before entering the checkout. No network during probes.
+        job.useCase = await verifyUseCase(selected, async (input, name) => {
+          job.phase = name === 'example' ? 'Running the selected use case' : 'Checking a second input';
+          save(job);
+          const result = await lima([...shell, 'sudo', '-n', 'unshare', '--net', '--',
+            'runuser', '-u', 'trial', '--', 'env', 'HOME=/srv/trial', 'CI=true', 'GIT_TERMINAL_PROMPT=0',
+            'timeout', '--kill-after=3s', '90s', 'sh', '-ec',
+            'cd /srv/trial/repo; export PATH=/srv/trial/repo/.venv/bin:/srv/trial/.cargo/bin:$PATH; exec "$@"',
+            'check', ...invocation(selected, input, true)], { signal, timeout: 100000, limit: 4000 });
+          return { ...result, seconds: Math.round(result.ms / 1000) };
+        }, signal);
+        save(job);
+      }
       let checkError;
       if (test) {
         try { await step('Run check', inRepo(test), test); }
@@ -192,9 +219,11 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}) {
         job.port = port;
       }
       job.state = 'ready';
-      job.phase = checkError || (test || demo ? 'Trial complete' : 'Checkout ready · no functional check ran');
+      job.phase = checkError || (test || demo || job.useCase?.checks ? 'Trial complete' : 'Checkout ready · no functional check ran');
       if (checkError) job.checkFailed = true;
     } catch (error) {
+      if (job.useCase?.state === 'planned')
+        job.useCase = { ...job.useCase, state: 'open', error: 'The VM stopped before verification finished.' };
       job.phase = 'Stopping VM';
       save(job);
       const stopped = await lima(['stop', '--force', name], { timeout: 90_000 });
@@ -267,6 +296,7 @@ export function createVmLab(db, home, execute = run, afterTrial = () => {}) {
       const previous = this.list().find(row => row.repoId === repo.id && !row.deleted);
       if (previous) throw conflict('This repository already has a VM. Review its report and clean it up first.');
       const job = { id: randomUUID(), url: repoUrl(repo.url), repoId: repo.id, state: 'running', owner: process.pid, phase: 'Starting VM', created: now(), commands: values, steps: [] };
+      if (repo.need?.mode === 'confirmed') job.needText = repo.need.text;
       db.prepare('INSERT INTO vm_trials VALUES(?,?,?)').run(job.id, repo.id, JSON.stringify(job));
       const controller = new AbortController();
       controllers.set(job.id, controller);

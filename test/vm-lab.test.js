@@ -135,3 +135,40 @@ test('a chat follow-up reuses the guest and preserves the baseline, including on
   assert.equal(calls.length,3);
   assert.equal(lab.get(id).state,'ready');
 });
+
+test('automatic VM trial freezes both expected values and runs a package CLI offline as the trial user', async t => {
+  const home = await mkdtemp(join(tmpdir(), 'worth-auto-vm-'));
+  const db = new DatabaseSync(':memory:');
+  t.after(async () => { db.close(); await rm(home,{recursive:true,force:true}); });
+  const plan = {
+    state:'planned', task:'Convert names to slugs', method:'python-cli', entry:'slugify/__main__.py',
+    args:['--stdin'], format:'text', example:{input:'Green Day',expected:'green-day'},
+    control:{input:'Test Name',expected:'test-name'},
+  };
+  const captured = [];
+  const execute = async (_cmd, args) => {
+    const command = args.at(-1);
+    if (args[0] === '--version') return ok('limactl version 2.3.1');
+    if (command.endsWith('git rev-parse HEAD')) return ok('a'.repeat(40));
+    if (command.includes('echo static;')) return ok('python');
+    if (command.endsWith('git ls-tree -rz HEAD')) return ok('100644 blob abcd\tslugify/__main__.py\0');
+    if (args.includes('unshare')) {
+      const job = JSON.parse(db.prepare('SELECT data FROM vm_trials').get().data);
+      captured.push({args, savedPlan:job.useCase});
+      return ok(args.includes('Green Day') ? 'green-day' : 'different');
+    }
+    return ok();
+  };
+  const lab=createVmLab(db,home,execute,undefined,async files=>files.has(plan.entry) ? plan : null);
+  const started=await lab.start(repo);
+  const saved=await finished(lab,started.id);
+  assert.equal(saved.useCase.state,'mismatch');
+  assert.equal(saved.useCase.matches,1);
+  assert.equal(captured.length,2);
+  for (const {args,savedPlan} of captured) {
+    assert.deepEqual(savedPlan,plan);
+    assert.ok(args.includes('--net') && args.includes('trial'));
+    assert.ok(args.includes('slugify') && args.includes('-m'));
+    assert.ok(!args.includes('green-day') && !args.includes('test-name'));
+  }
+});

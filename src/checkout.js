@@ -85,12 +85,12 @@ export async function checkout(url, dir, signal) {
     if (!readme && readmeName.test(name)) readme = { format: readmeFormat, path: name, ...readmeFacts(content) };
     if (name === 'package.json') {
       try {
-        const { name: packageName, description, scripts, engines } = JSON.parse(content);
+        const { name: packageName, description, scripts, engines, main, bin, type } = JSON.parse(content);
         docs[name] = JSON.stringify({
           name: packageName,
           description,
           scripts: { test: scripts?.test, demo: scripts?.demo, example: scripts?.example },
-          engines,
+          engines, main, bin, type,
         });
         continue;
       } catch {

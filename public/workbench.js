@@ -3,6 +3,7 @@ import { locale, localStatus, tr } from './language.js';
 import { practiceComparison, rulesLabel } from './scoring.js';
 import { assessmentFor } from './lifecycle.js';
 import { finding } from './followup.js';
+import { caseLimit, caseStatus, sampleResult } from './trial-evidence.js';
 import { active, prepareTrial } from './shell.js';
 import { projectHints, repositoryBrief } from './repository-brief.js';
 import { decisionLabel, paused } from './need-options.js';
@@ -65,7 +66,7 @@ function comparePractice(list, expanded) {
 function toolPurpose(repo) {
   const vm = latestVM(repo);
   const previous = repo.history.find(run => !run.example && runTask(run));
-  return vm?.use || shortQuestion(vm?.question) || previous?.problem || runTask(previous) || repo.snapshot?.description || repo.snapshot?.readme?.purpose ||
+  return (!vm?.question && (vm || previous)?.useCase?.task) || vm?.use || shortQuestion(vm?.question) || previous?.problem || runTask(previous) || repo.snapshot?.description || repo.snapshot?.readme?.purpose ||
     repo.insight?.maturity?.description || repo.snapshot?.readme?.intro || 'Purpose not documented yet';
 }
 
@@ -81,6 +82,7 @@ function technicalFinding(history, vm) {
   }
   if (run.status === 'abgebrochen') return 'Trial interrupted';
   if (run.measurements?.length) return 'Measured separately';
+  if (caseStatus(run.useCase)) return caseStatus(run.useCase);
   if (run.collectionBlocked) return 'Tests blocked · Python imports';
   if (run.environmentState === 'sources') return 'Sources reviewed · No runtime test';
   if (run.officialOutcome || run.seasonOutcome || run.practiceReference) return finding(run);
@@ -98,6 +100,11 @@ function evidenceFor(repo) {
   const vm = latestVM(repo);
   const run = repo.history.find(r => !r.example);
   const status = technicalFinding(repo.history, vm);
+  const check = vm ? !vm.question && vm.useCase : !run?.measurements?.length && run?.useCase;
+  if (check?.task && !['planned', 'planning'].includes(check.state)) return {
+    status, result:sampleResult(check) || 'See the input and output comparison.', open:caseLimit(check), automatic:true,
+    tone:check.state === 'verified' ? 'positive' : 'attention',
+  };
   if (vm) return {
     status, result: vm.measured || vm.finding, open: vm.next || vmLimit(vm), next: !!vm.next,
     tone: vm.decision === 'Try for this use' ? 'positive' : vm.decision === 'Avoid for this use' ? 'attention' : '',
@@ -145,14 +152,14 @@ function row(repo, tags, changeSummary, hasProfile) {
   const scoreAction = (text, label = 'Explain score') =>
     `<button type="button" data-open="score" aria-expanded="false" aria-controls="score-${id}" aria-label="${esc(label + ' for ' + name + ' · ' + scoreLabel)}">${esc(text)} <span class="bench-chevron" aria-hidden="true">⌄</span></button>`;
   const primaryVM = vm && !running && !waiting;
-  const primaryMeasurement = !vm && !running && !waiting && latest?.measurements?.length;
+  const primaryMeasurement = !vm && !running && !waiting && (latest?.measurements?.length || latest?.useCase?.task);
   const action = running ? reportLink(running, 'View trial →')
     : waiting ? scoreAction('Review reason', 'Review reason')
     : vm ? vmLink
     : first ? trial
     : primaryMeasurement ? reportLink(latest, 'Open report →')
     : scoreAction(rated ? score.label.replace(/^Score /, '') : blocked ? 'Why no score?' : score.label);
-  const secondaryScore = running || (!waiting && (first || vm || latest?.measurements?.length));
+  const secondaryScore = running || (!waiting && (first || vm || primaryMeasurement));
   const showDecision = repo.need.mode !== 'unknown' || rated || repo.testedNeed;
   const subtitle = repo.need.mode === 'pass' ? esc(repo.need.note)
     : waiting || repo.need.mode === 'confirmed' || repo.testedNeed ? needNote(repo)
@@ -173,7 +180,7 @@ function row(repo, tags, changeSummary, hasProfile) {
     <p class="bench-purpose" data-kind title="${esc(purpose)}">${esc(excerpt(purpose))}</p><div class="bench-tags">${tagButtons(tags)}</div></div>
     <div class="bench-result"><div class="bench-fact" data-tone="${evidence.tone || ''}"><strong data-technical>${esc(evidence.status)}</strong></div>
       ${evidence.result ? `<span class="bench-observed" title="${esc(evidence.result)}">${esc(excerpt(evidence.result))}</span>` : ''}
-      ${evidence.open ? `<span class="bench-open-question" title="${esc(evidence.open)}"><b>${evidence.next ? 'Next check' : 'Still open'}</b> ${esc(excerpt(evidence.open, !evidence.next))}</span>` : ''}
+      ${evidence.open ? `<span class="bench-open-question" title="${esc(evidence.open)}"><b>${evidence.automatic ? 'Scope' : evidence.next ? 'Next check' : 'Still open'}</b> · ${esc(excerpt(evidence.open, !evidence.next && !evidence.automatic))}</span>` : ''}
       ${showDecision ? `<div class="bench-fact"><small>Decision</small> <strong data-decision>${esc(decisionLabel(repo))}</strong></div>` : ''}
       ${personal && rated && !waiting && scope ? `<span>${esc(scope)}</span>` : ''}
       ${subtitle ? `<span class="need-description">${subtitle}</span>` : ''}<div data-need-signal>${signalText(repo)}</div>
@@ -187,7 +194,7 @@ function row(repo, tags, changeSummary, hasProfile) {
       ${primaryVM && !vm.checking && !vm.reviewing ? vm.deleted
         ? `<a class="finding-link" href="#vm-new/${id}">New VM trial</a>`
         : vm.state === 'ready' && vm.revision ? `<a class="finding-link" href="#vm/${esc(vm.id)}/followup">Follow up</a>` : '' : ''}
-      ${secondaryScore ? `<div class="score-help">${scoreAction(rated ? score.label : 'Why no score?')}</div>` : ''}
+      ${secondaryScore ? `<div class="score-help">${scoreAction(rated ? score.label : evidence.automatic ? 'Personal fit' : 'Why no score?')}</div>` : ''}
       ${latest && !running && !primaryMeasurement && !(leagueLink && subtitle === leagueLink && latest.id === repo.leagueFinding.runId) ? `<a class="finding-link" href="#probe/${esc(latest.id)}">${vm ? 'Standard report' : reportTitle} →</a>` : ''}
     </div>
     <div class="bench-tools"><a href="#repo/${id}">Details</a>

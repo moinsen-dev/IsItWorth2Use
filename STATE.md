@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+13. Dezember 2026 · **[Lokale Werkbank](http://127.0.0.1:4382/#repos) 0.1.9 wählt bei neuen Proben eine belegte Aufgabe aus und prüft zwei vorher festgelegte Erwartungen.** [Bedienung und Grenzen](README.md#automatic-use-case-checks)
+
+1. Umgesetzt. Der gewählte KI-Anbieter schlägt Aufgabe, Quellenzitat, Beispiel, Kontrolle und erwartete Ergebnisse vor. Die Werkbank prüft Quelle und Einstiegspunkt, speichert den Plan und vergleicht Text oder JSON außerhalb des Prüflings. Für kleine lokale Befehle und exportierte Funktionen in unterstützten Umgebungen. Eigene VM-Befehle, Folgeproben, Archivprüfungen und reine Quellanalysen bleiben separat. Die Beispiele verändern den persönlichen Bedarf nicht. Kosten des zusätzlichen KI-Aufrufs und tatsächlich gesparte Arbeitszeit wurden nicht gemessen.
+2. Praktisch geprüft mit Codex in einem separaten Labor. Bei `sindresorhus/camelcase` (`328428291b`) lief das npm-Testskript wegen fehlendem `xo` nicht durch. Beide direkt geprüften Umwandlungen stimmten. Bei `un33k/python-slugify` (`1993bc32d5`) scheiterte zuerst der direkte Start von `__main__.py`. Nach der Korrektur auf Modulstart wurden in einer frischen Lima-VM dieselbe Revision, dieselben zwei Eingaben und Sollwerte geprüft. Beide Ausgaben stimmten, 141 Projekttests bestanden, fünf übersprungen. Beide Test-VMs entfernt. Die Berichte blieben im Testlabor, die persönliche Sammlung blieb unverändert.
+3. Geprüft. 154 Tests, Browserablauf, CLI, installierter MCP-Server und lokaler Installertest bestanden. Die neue Gegenprobe lässt null von zwei Treffern trotz Exit 0 offen. Die Bildprüfung führte zu konkreten Ausgaben und Einheiten in der Werkzeugzeile, besser lesbaren Links, Vergleich und Grenzen. Die mobile Filterfläche und allgemeine Navigation bleiben außerhalb dieses Umbaus. Paketbau mit Installertest zuletzt rund 0,06 Minuten. Lokal aktiviert, Prüfsummen von Berichten, Entscheidungen und Gesprächen unverändert. Kein öffentlicher Rollout.
+
+## Vorheriger Stand zum Produktreview
+
 13. Dezember 2026 · **[Produktreview und Gap-Analyse](docs/produktreview-2026-12-13.md).** Die Werkbank nimmt viel Einrichtungsarbeit ab. Den entscheidenden Nutzentest muss der Anwender häufig noch selbst entwerfen.
 
 1. Geprüft. Produktverlauf, Teamentscheidungen und lokaler Quellstand 0.1.8 mit fünf gespeicherten Fällen abgeglichen. Die stärksten Belege kamen aus einer angepassten VM-Folgeprobe und einem separaten Vergleich. Die aktive Zeitersparnis der Werkbank wurde noch nicht gemessen.

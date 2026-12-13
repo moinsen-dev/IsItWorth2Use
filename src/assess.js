@@ -82,6 +82,7 @@ export function checkedReason(check, trial) {
   );
   if (
     !summaryOnly &&
+    !(check.outcome === 'resolved' && /\b0\s*\/\s*[1-9]\d*\s+(?:correct|matched|passed|successful|hits)\b/i.test(quote)) &&
     ['bestanden', 'fehlgeschlagen'].includes(source?.state) &&
     quote.length >= 8 &&
     source.log?.includes(quote)
@@ -170,6 +171,7 @@ export async function assess(job, evidence, request = requestAssessment, signal)
     'Evaluate the tool on its own for keyQuestions, installation, benefitPlan and benefitObservation. Ignore personal interests, portfolio and project assignments for these fields. State what a person can accomplish. For installation, describe the simplest supported route, its prerequisites and platform, citing the exact source. Never invent commands. For benefitPlan, propose one small representative task with a known input, a baseline or expected output, and a measurable success criterion. A proposed target is not a result. For benefitObservation use only a functional observation from an executed trial or scenario directly testing that task. Cite the exact output and explain the actual result, including partial success. Otherwise use null. Dependency installation, elapsed build time and passing unit tests alone do not measure user benefit.',
     'Use at most three short sentences for the summary and for each section on quality, security and outlook. Write report text without chat headings, status prefixes or Markdown. Identify benefits, effort and relevant licence conditions. A passing suite alone does not establish product quality. Missing lab prerequisites do not establish a product defect. A demonstrated feature can justify trying a tool even if some tests remain open. Identify missing project context separately.',
     'Use the tested revision, commands and practical results. Name what a failed test affects. If a trial could not run, identify the missing requirement. Distinguish elapsed command time from the duration of any generated media. Give actual and expected quantities with verified units.',
+    'useCase is a separate, predeclared task. Its state is authoritative. Explain the exact matches and discrepancies. Only verified supports the stated examples, never a broader claim. A mismatch cannot justify adoption. Open is inconclusive. Keep software tests, personal need and these examples separate. Do not invent a successful observation or infer time savings.',
     'Assess maturity using age, stars as a measure of adoption, releases, archive status, dated maintenance signals and commits in the past 90 days. Cite concrete source files, tests and excerpts for engineeringReview.quality. For security, describe the scope of passive checks, advisory IDs, configuration locations and uncertainty about runtime exposure. A published port in a sample configuration alone is not a vulnerability. For outlook, identify a dated maintenance signal and a remaining risk.',
     'Assess fit against a named capability of the game or project. Distinguish the tested checkout from a release demo and its actual user interactions. A login and leaderboard alone do not demonstrate realtime play or scalability. Only suggest projects from the supplied portfolio. Give concrete uses and answer open questions where the supplied evidence allows it. Prefer active projects to parked or retired ones. Return an empty array when none fits. Frame the next trial as a verifiable question.',
     'Give a short application category and a few factual tags. For each criterion requested by the schema give 0 to 5 points (easy setup = 5) and specific evidence. When a requested criterion lacks practical evidence, set rating to null and state the missing observation in ratingGap. Otherwise set ratingGap to null.',
@@ -195,11 +197,20 @@ export async function assess(job, evidence, request = requestAssessment, signal)
       evidence,
       trial: job.trial,
       preparation: job.automation,
+      useCase: job.useCase,
       earlierDecision: job.revisit,
       followupQuestion: job.followup?.question,
     }),
   ].join('\n');
   const valid = checkNeed(await request(profile, format, prompt, signal), job);
+  if (job.useCase?.task && job.useCase.state !== 'verified') {
+    valid.rating = null;
+    valid.verdict = 'Offen';
+    valid.ratingGap = 'The selected use case did not verify both expected outputs.';
+    if (valid.needCheck?.outcome === 'resolved')
+      valid.needCheck = { ...valid.needCheck, outcome: 'inconclusive', quote: '', explanation: valid.ratingGap };
+    valid.benefitObservation = null;
+  }
   if (valid.installation && !supported(valid.installation)) valid.installation = null;
   if (valid.benefitObservation) {
     const observation = checkedReason(valid.benefitObservation, job.trial);

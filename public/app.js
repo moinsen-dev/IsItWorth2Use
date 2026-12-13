@@ -282,7 +282,7 @@ function report(job, example, repo) {
   const summary = a?.summary?.replace(/^[^·\n]{1,90} · (?:Fertig|Läuft|Braucht dich|Blockiert) · /, '');
   main.innerHTML = `<a class="back" href="#${job.repositoryId ? 'repo/' + job.repositoryId : 'repos'}">← ${job.repositoryId ? 'Back to repository' : 'Saved repositories'}</a><div class="report-head">
     <p class="metadata">${example || job.example ? 'EXAMPLE REPORT · FICTIONAL PROFILE' : inProgress ? 'ACTIVE TRIAL' : 'TRIAL REPORT'} · ${esc(when(job.created))}</p><h1>${esc(nameOf(job.url).split('/')[1])}</h1>
-    <a href="${esc(job.url)}" rel="noreferrer" target="_blank">${esc(nameOf(job.url))}</a> ${job.nextTrialKind && repo && !example && !paused(repo) ? `<a href="#next-trial" id="next-jump">Go to the next trial ↓</a>` : ''} ${example ? `<button class="subtle" id="keep-example">Save with example report</button>` : ''}</div>
+    <a href="${esc(job.url)}" rel="noreferrer" target="_blank">${esc(nameOf(job.url))}</a> ${job.nextTrialKind && repo && !example && !paused(repo) ? `<a href="#next-trial" id="next-jump">Suggested follow-up ↓</a>` : ''} ${example ? `<button class="subtle" id="keep-example">Save with example report</button>` : ''}</div>
     ${decision}
     ${followupHeading(job)}
     ${revisitReport(job, inProgress, repo)}

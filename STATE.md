@@ -2,6 +2,14 @@
 
 ## Übergabe
 
+13. Dezember 2026 · **[Produktreview und Gap-Analyse](docs/produktreview-2026-12-13.md).** Die Werkbank nimmt viel Einrichtungsarbeit ab. Den entscheidenden Nutzentest muss der Anwender häufig noch selbst entwerfen.
+
+1. Geprüft. Produktverlauf, Teamentscheidungen und lokaler Quellstand 0.1.8 mit fünf gespeicherten Fällen abgeglichen. Die stärksten Belege kamen aus einer angepassten VM-Folgeprobe und einem separaten Vergleich. Die aktive Zeitersparnis der Werkbank wurde noch nicht gemessen.
+2. Nachgestellt. Eine VM-Folgeprobe mit null von zwei korrekten Treffern ergab bei erfolgreichem Befehlsende den technischen Status `Check passed`. Der gezielte MCP-Abruf übersah eine reine VM-Probe. 146 bestehende Tests, Browserablauf und lokaler Installertest bestanden. Der öffentliche Installer verweist weiterhin auf 0.1.2.
+3. Vorgeschlagen, noch nicht beschlossen. Zuerst Soll und Ergebnis unabhängig vergleichen und denselben Befund über Werkbank, CLI und MCP anzeigen. Danach einen vollständigen Dateiversuch mit einem unbekannten Werkzeug erproben und die aktive Arbeitszeit gegen den üblichen KI-Auftrag messen. Keine App-Änderung und keine Veröffentlichung.
+
+## Vorheriger Stand zur Aufgabensuche
+
 12. Dezember 2026 · **Die lokale Werkbank 0.1.8 findet gespeicherte Proben über die Aufgabe und zeigt Ergebnis und Grenzen in der Werkzeugzeile.** [Werkbank](http://127.0.0.1:4382/#repos) · [Tachyon](http://127.0.0.1:4382/#vm/041b8737-421f-400b-a5ca-4435d2ea9f11) · [Teamempfehlungen](docs/DECISIONS.md)
 
 1. Umgesetzt und geprüft. Werkbank, Sterneneingang und Verlauf durchsuchen lokal Fragen, frühere Befunde, Messungen und Grenzen. Die Suche kombiniert Wörter mit einem kleinen deutsch-englischen Wortschatz. „Tippfehler“, „Lindenmuseum“ und „typo-tolerant place search“ finden Tachyon ohne Projekt. Eine aufbewahrte VM führt zur editierbaren Folgefrage. Bei entfernter VM bleibt der alte Bericht lesbar und die neue Probe öffnet die Einrichtung.

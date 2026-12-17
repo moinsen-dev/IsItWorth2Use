@@ -30,7 +30,7 @@ services:
         condition: service_healthy
     volumes:
       - ./tunnel.yml:/etc/cloudflared/config.yml:ro
-      - ${HOME}/.cloudflared/6c524a31-bbeb-47e5-8806-38b48bffd14a.json:/etc/cloudflared/credentials.json:ro
+      - /home/udi/.cloudflared/6c524a31-bbeb-47e5-8806-38b48bffd14a.json:/etc/cloudflared/credentials.json:ro
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
